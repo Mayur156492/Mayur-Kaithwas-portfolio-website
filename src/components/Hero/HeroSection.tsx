@@ -238,7 +238,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
           <div className="relative w-full max-w-[360px] aspect-[3/4] border border-[#222428] bg-[#121416] p-2">
             <div className="relative w-full h-full overflow-hidden bg-[#08090A]">
               <img
-                src="https://lh3.googleusercontent.com/aida-public/AB6AXuCDD4B6qqhU7d53aQt70DTq1Ge6fGzodgXsUtoJ7dQfBCeACH5pH5GGuDQAFzkKfUcImHtwyTWT5btp1-eE9u87qUN9NGVupwTQEDsqedf25N3DAdqKBEQeitiRl9mD9OV0Yg5A907Vox93Dlh97rac09izJ3brrhgJanAJUxOLdtIr9YcR8j-yu6w9_u19xkU2sRrYaBns0WFPdWlpV-lQ5jlPNsx65gt1iRVVbTL2AxU3WQQbN73aSvsDAQrPXKwpvF0"
+                src="/portrait.jpg"
                 alt="Portrait of Mayur Kaithwas"
                 className="w-full h-full object-cover object-center filter grayscale contrast-125 opacity-90 transition-transform duration-700 hover:scale-105"
               />

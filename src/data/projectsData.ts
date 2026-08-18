@@ -229,7 +229,7 @@ export const PROJECTS: ProjectMeta[] = [
         id: 1,
         name: 'Sensor Layer Ingestion',
         badge: 'ANALOG / DIGITAL',
-        description: 'DHT11 measures temperature & relative humidity; LDR photoresistor reads ambient ambient lux.',
+        description: 'DHT11 measures temperature & relative humidity; LDR photoresistor reads ambient lux.',
         details: 'DHT11 delivers single-wire digital pulse-width packets while LDR voltage divider feeds into the ESP32 12-bit SAR ADC.'
       },
       {

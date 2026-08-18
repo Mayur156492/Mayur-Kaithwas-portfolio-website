@@ -1,4 +1,4 @@
-import React, { useState, useRef } from 'react';
+import React, { useState, useRef, useEffect } from 'react';
 import { PROJECTS } from '../../data/projectsData';
 import { ProjectMeta } from '../../types';
 import { CityFlowVisualization } from './CityFlowVisualization';
@@ -52,7 +52,9 @@ interface ProjectChapterProps {
 
 const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelectProject }) => {
   const chapterRef = useRef<HTMLDivElement>(null);
+  const vizContainerRef = useRef<HTMLDivElement>(null);
   const [activeStage, setActiveStage] = useState(1);
+  const [hintDismissed, setHintDismissed] = useState(false);
 
   const { progress, isReducedMotion, scrollToStage } = useScrollProgress(chapterRef, {
     totalStages: project.simulationStates.length,
@@ -67,6 +69,25 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
 
   const currentStateData =
     project.simulationStates[activeStage - 1] || project.simulationStates[0];
+
+  useEffect(() => {
+    if (hintDismissed) return;
+    
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setHintDismissed(true);
+        }
+      },
+      { threshold: 0.15 }
+    );
+
+    if (vizContainerRef.current) {
+      observer.observe(vizContainerRef.current);
+    }
+
+    return () => observer.disconnect();
+  }, [hintDismissed]);
 
   return (
     <div
@@ -165,10 +186,23 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
             <ArrowUpRight className="w-4 h-4 text-[#6C8CFF] group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform" />
           </button>
         </div>
+
+        {/* Mobile Discovery Hint */}
+        <div 
+          className={`lg:hidden pt-10 pb-2 flex justify-center transition-opacity duration-1000 ${
+            hintDismissed ? 'opacity-0 pointer-events-none' : 'opacity-100'
+          }`}
+          aria-hidden="true"
+        >
+          <div className={`font-mono text-[10px] tracking-widest flex items-center gap-2 px-3 py-1.5 border border-[#222428] bg-[#0c0e10] ${isReducedMotion ? '' : 'animate-pulse'}`}>
+            <span className="text-[#8e909f]">SCROLL TO SIMULATE</span>
+            <span className="text-[#6C8CFF]">↓</span>
+          </div>
+        </div>
       </div>
 
       {/* Right Column: Pinned Interactive Technical Visualization */}
-      <div className="w-full lg:w-1/2 lg:sticky lg:top-0 min-h-[480px] lg:h-screen bg-[#08090A] border-t lg:border-t-0 lg:border-l border-[#222428] relative overflow-hidden flex items-center justify-center p-3 sm:p-4 md:p-8">
+      <div ref={vizContainerRef} className="w-full lg:w-1/2 lg:sticky lg:top-0 min-h-[480px] lg:h-screen bg-[#08090A] border-t lg:border-t-0 lg:border-l border-[#222428] relative overflow-hidden flex items-center justify-center p-3 sm:p-4 md:p-8">
         <div className="w-full h-full max-h-[85vh] relative flex flex-col">
           {project.id === 'cityflow-command' && (
             <CityFlowVisualization

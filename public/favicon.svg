@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
+  <rect width="32" height="32" rx="4" fill="#08090A"/>
+  <rect x="1" y="1" width="30" height="30" rx="3" stroke="#222428" stroke-width="1"/>
+  <!-- M letterform in accent blue -->
+  <path d="M7 23V9l9 10 9-10v14" stroke="#6C8CFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+  <!-- Accent dot bottom-right -->
+  <circle cx="25" cy="25" r="2" fill="#6C8CFF"/>
+</svg>

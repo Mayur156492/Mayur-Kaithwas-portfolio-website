@@ -1,14 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ProjectMeta } from '../../types';
 import { Play, Pause, ChevronRight, ChevronLeft, CheckCircle2, Wifi } from 'lucide-react';
-import {
-  rangeProgress,
-  rangeProgressCubic,
-  staggerRange,
-  clamp,
-  lerp,
-  smoothstep,
-} from '../../utils/interpolation';
+import { clamp, lerp } from '../../utils/interpolation';
+import { useMotionDirector } from '../../hooks/useMotionDirector';
+import { getOptiTriageFrame } from '../../choreography/OptiTriageModel';
 
 interface OptiTriageVisualizationProps {
   project: ProjectMeta;
@@ -30,6 +25,9 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
   const [internalState, setInternalState] = useState(1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [animTime, setAnimTime] = useState(0);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isVisibleRef = useRef(false);
 
   const totalStates = project.simulationStates.length; // 10 states
 
@@ -54,23 +52,43 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
   // Subtle time wave animation loop
   useEffect(() => {
     if (isReducedMotion) return;
-    let animId: number;
+    let animId: number | null = null;
     let lastTime = performance.now();
 
     const loop = (time: number) => {
+      if (!isVisibleRef.current) {
+        animId = null;
+        return; // Suspend React state updates when off-screen
+      }
+      
       const delta = (time - lastTime) * 0.001;
       lastTime = time;
       setAnimTime((t) => (t + delta) % 100);
       animId = requestAnimationFrame(loop);
     };
 
-    animId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(animId);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isVisibleRef.current = entry.isIntersecting;
+        if (entry.isIntersecting && animId === null) {
+          lastTime = performance.now();
+          animId = requestAnimationFrame(loop);
+        }
+      },
+      { threshold: 0.05 }
+    );
+
+    if (containerRef.current) observer.observe(containerRef.current);
+
+    return () => {
+      observer.disconnect();
+      if (animId !== null) cancelAnimationFrame(animId);
+    };
   }, [isReducedMotion]);
 
   // Auto-play timer
   useEffect(() => {
-    let interval: any;
+    let interval: ReturnType<typeof setInterval>;
     if (isPlaying) {
       interval = setInterval(() => {
         setInternalState((prev) => (prev >= totalStates ? 1 : prev + 1));
@@ -85,63 +103,45 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
   // =========================================================================
   // CHOREOGRAPHED MOTION TIMELINE (0.00 -> 1.00)
   // =========================================================================
-
-  // 1. Camera Frame -> Face Outline (0.00 -> 0.16)
-  const cameraFrameOpacity = rangeProgress(sp, 0.00, 0.08);
-  const faceOutlineProgress = rangeProgressCubic(sp, 0.04, 0.16);
-  const faceDashTotal = 500;
-  const faceDashOffset = faceDashTotal * (1 - faceOutlineProgress);
-
-  // 2. Face -> Landmarks: Anatomical Groups (0.13 -> 0.27)
-  const landmarksEyes = rangeProgress(sp, 0.13, 0.18);
-  const landmarksNose = rangeProgress(sp, 0.16, 0.21);
-  const landmarksMouth = rangeProgress(sp, 0.19, 0.24);
-  const landmarksContour = rangeProgress(sp, 0.22, 0.27);
-
-  // 3. Landmarks -> ROI Rectangles Sequence (0.24 -> 0.38)
-  const roiForehead = rangeProgressCubic(sp, 0.24, 0.30);
-  const roiLeftCheek = rangeProgressCubic(sp, 0.28, 0.34);
-  const roiRightCheek = rangeProgressCubic(sp, 0.32, 0.38);
-
-  // 4. ROI -> RGB Technical Extraction Paths (0.35 -> 0.50)
-  const extractionPathProgress = rangeProgressCubic(sp, 0.35, 0.44);
-  const rgbWaveformsEmergence = rangeProgress(sp, 0.40, 0.50);
-
-  // 5. RGB -> CHROM Centerpiece Morphing (0.47 -> 0.63)
-  // Vertical separation converges, RGB opacities fade, CHROM gains amplitude
-  const chromConvergence = rangeProgressCubic(sp, 0.47, 0.60);
-  const rgbFade = 1 - rangeProgress(sp, 0.52, 0.63);
-  const rgbVisibility = rgbWaveformsEmergence * rgbFade;
-  const chromAmplitude = rangeProgress(sp, 0.47, 0.60);
-  const chromDominance = rangeProgress(sp, 0.58, 0.63);
-
-  // 6. CHROM -> FFT Spectral Transformation (0.60 -> 0.75)
-  const chromCompression = rangeProgress(sp, 0.64, 0.70);
-  const chromFaintBackground = 1 - rangeProgress(sp, 0.68, 0.75) * 0.75;
-  const fftBarsGrow = rangeProgressCubic(sp, 0.66, 0.73);
-  const fftDominance = rangeProgress(sp, 0.70, 0.75);
-
-  // 7. FFT -> Vitals Derivation Sequence (0.72 -> 0.84)
-  const peakEmphasis = rangeProgress(sp, 0.72, 0.77);
-  const vitalHROpacity = rangeProgress(sp, 0.74, 0.79);
-  const vitalHRTranslateY = lerp(8, 0, vitalHROpacity);
-
-  const vitalHRVOpacity = rangeProgress(sp, 0.77, 0.82);
-  const vitalHRVTranslateY = lerp(8, 0, vitalHRVOpacity);
-
-  const vitalRROpacity = rangeProgress(sp, 0.80, 0.84);
-  const vitalRRTranslateY = lerp(8, 0, vitalRROpacity);
-
-  // 8. Vitals -> SQI Validation (0.82 -> 0.91)
-  const sqiEvaluating = rangeProgress(sp, 0.82, 0.86);
-  const sqiHighQuality = rangeProgress(sp, 0.86, 0.91);
-
-  // 9. Triage -> Doctor Telemetry (0.89 -> 1.00)
-  const triageStabilized = rangeProgress(sp, 0.89, 0.95);
-  const telemetrySignalProgress = rangeProgressCubic(sp, 0.92, 1.00);
+  const frame = useMotionDirector(sp, animTime, isReducedMotion, getOptiTriageFrame);
+  const {
+    cameraFrameOpacity,
+    faceOutlineProgress,
+    faceDashOffset,
+    landmarksEyes,
+    landmarksNose,
+    landmarksMouth,
+    landmarksContour,
+    roiForehead,
+    roiLeftCheek,
+    roiRightCheek,
+    extractionPathProgress,
+    rgbVisibility,
+    chromConvergence,
+    rgbRedOffset,
+    rgbGreenOffset,
+    rgbBlueOffset,
+    rgbAmpMultiplier,
+    chromAmplitude,
+    chromDominance,
+    chromCompression,
+    chromFaintBackground,
+    fftBarsGrow,
+    peakEmphasis,
+    vitalHROpacity,
+    vitalHRTranslateY,
+    vitalHRVOpacity,
+    vitalHRVTranslateY,
+    vitalRROpacity,
+    vitalRRTranslateY,
+    sqiEvaluating,
+    sqiHighQuality,
+    triageStabilized,
+    telemetrySignalProgress
+  } = frame;
 
   // Dynamic Signal Waveform Generation
-  const t = isReducedMotion ? 0 : animTime * 3.5;
+  const t = frame.isReducedMotion ? 0 : frame.animTime * 3.5;
   const width = 340;
   const pointsCount = 40;
 
@@ -179,7 +179,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
   ];
 
   return (
-    <div className="w-full h-full flex flex-col justify-between bg-[#08090A] border border-[#222428] relative overflow-hidden select-none">
+    <div ref={containerRef} className="w-full h-full flex flex-col justify-between bg-[#08090A] border border-[#222428] relative overflow-hidden select-none">
       {/* Top Telemetry Header */}
       <div className="flex flex-wrap items-center justify-between p-4 border-b border-[#222428] bg-[#0c0e10] font-mono text-xs">
         <div className="flex items-center gap-3">
@@ -222,7 +222,13 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
       <div className="relative flex-1 min-h-[340px] md:min-h-[380px] p-4 flex flex-col lg:flex-row items-center justify-center gap-4 bg-tech-grid overflow-hidden">
         {/* Left Viewport: Video Feed & Facial Landmarking */}
         <div className="w-full lg:w-1/2 h-full min-h-[220px] max-h-[300px] border border-[#222428] bg-[#08090A] relative flex items-center justify-center p-3">
-          <svg viewBox="0 0 300 240" className="w-full h-full" preserveAspectRatio="xMidYMid meet">
+          <svg 
+            viewBox="0 0 300 240" 
+            className="w-full h-full" 
+            preserveAspectRatio="xMidYMid meet"
+            role="img"
+            aria-label="OptiTriage camera signal processing visualization showing facial regions, RGB signal extraction, CHROM processing, FFT analysis, and derived vital signs"
+          >
             <defs>
               <linearGradient id="opti-scan" x1="0%" y1="0%" x2="0%" y2="100%">
                 <stop offset="0%" stopColor="#00E5FF" stopOpacity="0" />
@@ -399,7 +405,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
             {/* Forehead ROI */}
             {roiForehead > 0.02 && (
               <g
-                transform={`translate(150, 73) scale(${lerp(0.9, 1.0, roiForehead)}) translate(-150, -73)`}
+                transform={`translate(150, 73) scale(${lerp(0.0, 1.0, roiForehead)}) translate(-150, -73)`}
                 opacity={roiForehead}
               >
                 <rect
@@ -426,7 +432,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
             {/* Left Cheek ROI */}
             {roiLeftCheek > 0.02 && (
               <g
-                transform={`translate(125, 133) scale(${lerp(0.9, 1.0, roiLeftCheek)}) translate(-125, -133)`}
+                transform={`translate(125, 133) scale(${lerp(0.0, 1.0, roiLeftCheek)}) translate(-125, -133)`}
                 opacity={roiLeftCheek}
               >
                 <rect
@@ -445,7 +451,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
             {/* Right Cheek ROI */}
             {roiRightCheek > 0.02 && (
               <g
-                transform={`translate(175, 133) scale(${lerp(0.9, 1.0, roiRightCheek)}) translate(-175, -133)`}
+                transform={`translate(175, 133) scale(${lerp(0.0, 1.0, roiRightCheek)}) translate(-175, -133)`}
                 opacity={roiRightCheek}
               >
                 <rect
@@ -539,7 +545,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                 <g opacity={rgbVisibility}>
                   {/* Red Channel */}
                   <path
-                    d={generateWavePath(lerp(35, 60, chromConvergence), 12, 0, 1.0)}
+                    d={generateWavePath(rgbRedOffset, 12 * rgbAmpMultiplier, 0, 1.0)}
                     fill="none"
                     stroke="#F44336"
                     strokeWidth="1.5"
@@ -547,7 +553,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                   />
                   {/* Green Channel (Highest Pulse Amplitude) */}
                   <path
-                    d={generateWavePath(60, 16, 0.6, 1.0)}
+                    d={generateWavePath(rgbGreenOffset, 16 * rgbAmpMultiplier, 0.6, 1.0)}
                     fill="none"
                     stroke="#00E676"
                     strokeWidth="1.8"
@@ -555,7 +561,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                   />
                   {/* Blue Channel */}
                   <path
-                    d={generateWavePath(lerp(85, 60, chromConvergence), 10, 1.2, 1.0)}
+                    d={generateWavePath(rgbBlueOffset, 10 * rgbAmpMultiplier, 1.2, 1.0)}
                     fill="none"
                     stroke="#2979FF"
                     strokeWidth="1.5"
@@ -755,6 +761,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                 disabled={currentStageIndex === 1}
                 className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
                 title="Previous Stage"
+                aria-label="Previous stage"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -785,6 +792,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                 disabled={currentStageIndex === totalStates}
                 className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
                 title="Next Stage"
+                aria-label="Next stage"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

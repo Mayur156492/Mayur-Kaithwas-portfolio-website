@@ -1,13 +1,9 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ProjectMeta } from '../../types';
 import { Play, Pause, ChevronRight, ChevronLeft } from 'lucide-react';
-import {
-  rangeProgress,
-  rangeProgressCubic,
-  clamp,
-  lerp,
-  smoothstep,
-} from '../../utils/interpolation';
+import { clamp, lerp } from '../../utils/interpolation';
+import { useMotionDirector } from '../../hooks/useMotionDirector';
+import { getSmartClassroomFrame } from '../../choreography/SmartClassroomModel';
 
 interface SmartClassroomVisualizationProps {
   project: ProjectMeta;
@@ -29,6 +25,9 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
   const [internalState, setInternalState] = useState(1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [animTime, setAnimTime] = useState(0);
+
+  const containerRef = useRef<HTMLDivElement>(null);
+  const isVisibleRef = useRef(false);
 
   const totalStates = project.simulationStates.length; // 8 states
 
@@ -53,23 +52,43 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
   // Subtle time animation for electrical pulses & motor rotation
   useEffect(() => {
     if (isReducedMotion) return;
-    let animId: number;
+    let animId: number | null = null;
     let lastTime = performance.now();
 
     const loop = (time: number) => {
+      if (!isVisibleRef.current) {
+        animId = null;
+        return; // Suspend React state updates when off-screen
+      }
+
       const delta = (time - lastTime) * 0.001;
       lastTime = time;
       setAnimTime((t) => (t + delta) % 100);
       animId = requestAnimationFrame(loop);
     };
 
-    animId = requestAnimationFrame(loop);
-    return () => cancelAnimationFrame(animId);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        isVisibleRef.current = entry.isIntersecting;
+        if (entry.isIntersecting && animId === null) {
+          lastTime = performance.now();
+          animId = requestAnimationFrame(loop);
+        }
+      },
+      { threshold: 0.05 }
+    );
+
+    if (containerRef.current) observer.observe(containerRef.current);
+
+    return () => {
+      observer.disconnect();
+      if (animId !== null) cancelAnimationFrame(animId);
+    };
   }, [isReducedMotion]);
 
   // Auto-play timer
   useEffect(() => {
-    let interval: any;
+    let interval: ReturnType<typeof setInterval>;
     if (isPlaying) {
       interval = setInterval(() => {
         setInternalState((prev) => (prev >= totalStates ? 1 : prev + 1));
@@ -84,54 +103,33 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
   // =========================================================================
   // CHOREOGRAPHED MOTION TIMELINE (0.00 -> 1.00)
   // =========================================================================
-
-  // 1. Sensors establish (0.00 -> 0.15)
-  const sensorIntro = rangeProgress(sp, 0.00, 0.12);
-  const samplingIndicator = rangeProgress(sp, 0.05, 0.15);
-
-  // 2. Data Flow: Staggered packet movement along wires (0.12 -> 0.30)
-  const dht11Pulse = rangeProgressCubic(sp, 0.12, 0.24);
-  const ldrPulse = rangeProgressCubic(sp, 0.18, 0.30);
-  const dataFlowActive = rangeProgress(sp, 0.12, 0.32);
-
-  // 3. ESP32 Logic Processing: Subtle register activation (0.26 -> 0.42)
-  const processingActive = rangeProgress(sp, 0.26, 0.42);
-
-  // 4. Fire Threshold Temperature Sweep & Causality (0.40 -> 0.60)
-  // Temperature reaches threshold 30°C at 0.50, reaches 32°C at 0.56
-  // Buzzer activates AFTER 30°C threshold is reached (0.52 -> 0.60)
-  const tempStage1 = lerp(24.0, 32.0, rangeProgress(sp, 0.40, 0.56));
-  const buzzerActivation = rangeProgressCubic(sp, 0.52, 0.60);
-
-  // 5. Motor Threshold (0.57 -> 0.78)
-  // Temperature continues 32°C -> 35.4°C (0.57 -> 0.68)
-  const tempStage2 = lerp(32.0, 35.4, rangeProgress(sp, 0.57, 0.68));
-  const currentTemp = sp < 0.4 ? 24.0 : sp < 0.57 ? tempStage1 : tempStage2;
-
-  // Pulse travels ESP32 -> L293D -> Motor
-  const espToDriverPulse = rangeProgressCubic(sp, 0.66, 0.72);
-  const driverToMotorPulse = rangeProgressCubic(sp, 0.71, 0.76);
-  const motorFanActive = rangeProgress(sp, 0.74, 0.82);
-
-  // 6. Emergency Override Command (0.75 -> 0.88)
-  // Dashboard -> ESP32 -> Buzzer
-  const overrideActive = rangeProgress(sp, 0.75, 0.86);
-
-  // 7. Progressive JSON Telemetry Stream (0.86 -> 1.00)
-  const jsonField1 = rangeProgress(sp, 0.86, 0.90); // temp
-  const jsonField2 = rangeProgress(sp, 0.89, 0.93); // fire
-  const jsonField3 = rangeProgress(sp, 0.92, 0.96); // motor
-  const jsonField4 = rangeProgress(sp, 0.95, 1.00); // override
-
-  const isFireAlert = currentTemp >= 30.0 && buzzerActivation > 0.1;
-  const isMotorRunning = currentTemp >= 35.0 && motorFanActive > 0.1;
-  const isOverridden = overrideActive > 0.3;
-
-  // Subtle ambient pulse along wires when active
-  const pulseOffset = isReducedMotion ? 0 : (animTime * 1.5) % 1.0;
+  const frame = useMotionDirector(sp, animTime, isReducedMotion, getSmartClassroomFrame);
+  const {
+    sensorIntro,
+    samplingIndicator,
+    dht11Pulse,
+    ldrPulse,
+    dataFlowActive,
+    processingActive,
+    currentTemp,
+    isFireAlert,
+    buzzerIntensity,
+    isMotorRunning,
+    motorDriveVoltage,
+    motorRotationAngle,
+    espToDriverPulse,
+    driverToMotorPulse,
+    overrideActive,
+    isOverridden,
+    jsonField1,
+    jsonField2,
+    jsonField3,
+    jsonField4,
+    pulseOffset
+  } = frame;
 
   return (
-    <div className="w-full h-full flex flex-col justify-between bg-[#08090A] border border-[#222428] relative overflow-hidden select-none">
+    <div ref={containerRef} className="w-full h-full flex flex-col justify-between bg-[#08090A] border border-[#222428] relative overflow-hidden select-none">
       {/* Telemetry Header */}
       <div className="flex flex-wrap items-center justify-between p-4 border-b border-[#222428] bg-[#0c0e10] font-mono text-xs">
         <div className="flex items-center gap-3">
@@ -180,6 +178,8 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
           viewBox="0 0 780 400"
           className="w-full h-full max-h-[440px]"
           preserveAspectRatio="xMidYMid meet"
+          role="img"
+          aria-label="Smart Classroom IoT control visualization showing temperature sensing, threshold detection, buzzer activation, motor control, and telemetry"
         >
           <defs>
             <filter id="circuit-glow" x="-20%" y="-20%" width="140%" height="140%">
@@ -417,7 +417,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
             <circle
               cx="55"
               cy="48"
-              r={isFireAlert ? '16' : '12'}
+              r={lerp(12, 16, buzzerIntensity)}
               fill={isFireAlert || isOverridden ? '#F44336' : '#1a1c1e'}
               stroke="#222428"
               strokeWidth="2"
@@ -471,15 +471,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
             />
             {/* Fan Blades (Rotates only when active) */}
             <g
-              transform={`translate(40, 40) rotate(${
-                isReducedMotion
-                  ? isMotorRunning
-                    ? 45
-                    : 0
-                  : isMotorRunning
-                  ? animTime * 360
-                  : 0
-              })`}
+              transform={`translate(40, 40) rotate(${motorRotationAngle})`}
             >
               <line
                 x1="-25"
@@ -563,6 +555,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
                 disabled={currentStageIndex === 1}
                 className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
                 title="Previous Stage"
+                aria-label="Previous stage"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
@@ -593,6 +586,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
                 disabled={currentStageIndex === totalStates}
                 className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
                 title="Next Stage"
+                aria-label="Next stage"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
