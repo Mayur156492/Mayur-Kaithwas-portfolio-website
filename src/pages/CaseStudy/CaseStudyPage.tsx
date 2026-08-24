@@ -180,10 +180,10 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
             </div>
           </div>
 
-          <h1 className="font-display text-4xl md:text-6xl lg:text-7xl font-bold text-white tracking-tighter mb-4">
+          <h1 className="font-display text-4xl md:text-6xl lg:text-7xl font-bold text-white tracking-tighter mb-4 leading-[0.95]">
             {caseStudy.title}
           </h1>
-          <p className="font-mono text-xs md:text-sm text-[#6C8CFF] uppercase tracking-widest mb-8">
+          <p className="font-mono text-xs md:text-sm text-[#6C8CFF] font-medium uppercase tracking-widest mb-8">
             {caseStudy.subtitle}
           </p>
 
@@ -287,10 +287,10 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
               <div className="font-mono text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
                 01 // OVERVIEW
               </div>
-              <h2 className="font-display text-2xl md:text-3xl font-bold text-white mb-6">
+              <h2 className="font-display text-2xl md:text-3xl font-semibold text-white mb-6 leading-[1.1]">
                 Executive Summary &amp; Scope
               </h2>
-              <p className="text-lg text-[#e2e2e5] leading-relaxed mb-6">
+              <p className="font-sans text-lg md:text-[19px] text-[#e2e2e5] leading-[1.65] mb-6 font-normal">
                 {caseStudy.overview.summary}
               </p>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6 mt-8 font-sans text-sm text-[#8e909f]">
@@ -314,7 +314,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
               <div className="font-mono text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
                 02 // THE PROBLEM
               </div>
-              <h2 className="font-display text-2xl md:text-3xl font-bold text-white mb-6">
+              <h2 className="font-display text-2xl md:text-3xl font-semibold text-white mb-6 leading-[1.1]">
                 {caseStudy.theProblem.headline}
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
@@ -323,10 +323,10 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
                     <div className="font-mono text-xs text-[#6C8CFF] mb-2 font-bold">
                       ISSUE 0{idx + 1}
                     </div>
-                    <h3 className="font-display text-base font-bold text-white mb-2">
+                    <h3 className="font-display text-base font-semibold text-white mb-2">
                       {c.title}
                     </h3>
-                    <p className="text-xs text-[#8e909f] leading-relaxed">
+                    <p className="font-sans text-xs text-[#8e909f] leading-relaxed">
                       {c.description}
                     </p>
                   </div>
@@ -339,10 +339,10 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
               <div className="font-mono text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
                 03 // SYSTEM ARCHITECTURE
               </div>
-              <h2 className="font-display text-2xl md:text-3xl font-bold text-white mb-6">
+              <h2 className="font-display text-2xl md:text-3xl font-semibold text-white mb-6 leading-[1.1]">
                 {caseStudy.systemArchitecture.headline}
               </h2>
-              <p className="text-base text-[#8e909f] leading-relaxed mb-8">
+              <p className="font-sans text-base md:text-[18px] text-[#8e909f] leading-[1.65] mb-8 font-normal">
                 {caseStudy.systemArchitecture.description}
               </p>
 
@@ -391,10 +391,10 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
                 <Cpu className="w-3.5 h-3.5" />
                 <span>INTERACTIVE SYSTEM SIMULATOR</span>
               </div>
-              <h2 className="font-display text-2xl md:text-3xl font-bold text-white mb-6">
+              <h2 className="font-display text-2xl md:text-3xl font-semibold text-white mb-6 leading-[1.1]">
                 Live State Progression Testbed
               </h2>
-              <p className="text-sm text-[#8e909f] mb-6">
+              <p className="font-sans text-sm md:text-base text-[#8e909f] mb-6 leading-[1.65]">
                 Step through each operational state of the {caseStudy.title} pipeline to inspect state machines, signal flows, and telemetry outputs.
               </p>
 
@@ -428,16 +428,16 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
               <div className="font-mono text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
                 04 // TECHNICAL APPROACH
               </div>
-              <h2 className="font-display text-2xl md:text-3xl font-bold text-white mb-6">
+              <h2 className="font-display text-2xl md:text-3xl font-semibold text-white mb-6 leading-[1.1]">
                 {caseStudy.technicalApproach.headline}
               </h2>
               <div className="space-y-6">
                 {caseStudy.technicalApproach.points.map((p, idx) => (
                   <div key={idx} className="p-6 border border-[#222428] bg-[#121416]">
-                    <h3 className="font-display text-lg font-bold text-white mb-2">
+                    <h3 className="font-display text-lg font-semibold text-white mb-2">
                       {p.title}
                     </h3>
-                    <p className="font-sans text-sm text-[#8e909f] leading-relaxed">
+                    <p className="font-sans text-sm text-[#8e909f] leading-[1.6]">
                       {p.detail}
                     </p>
                   </div>
@@ -450,7 +450,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
               <div className="font-mono text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
                 05 // IMPLEMENTATION
               </div>
-              <h2 className="font-display text-2xl md:text-3xl font-bold text-white mb-6">
+              <h2 className="font-display text-2xl md:text-3xl font-semibold text-white mb-6 leading-[1.1]">
                 {caseStudy.implementation.headline}
               </h2>
 
@@ -458,10 +458,10 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
                 {caseStudy.implementation.modules.map((m, idx) => (
                   <div key={idx} className="p-4 border border-[#222428] bg-[#0c0e10]">
                     <div className="flex justify-between items-center mb-2">
-                      <span className="font-display text-sm font-bold text-white">{m.name}</span>
+                      <span className="font-display text-sm font-semibold text-white">{m.name}</span>
                       <span className="chip text-[9px]">{m.technology}</span>
                     </div>
-                    <p className="font-sans text-xs text-[#8e909f] leading-relaxed">
+                    <p className="font-sans text-xs text-[#8e909f] leading-[1.6]">
                       {m.details}
                     </p>
                   </div>
@@ -488,14 +488,14 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
               <div className="font-mono text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
                 06 // ENGINEERING CHALLENGES
               </div>
-              <h2 className="font-display text-2xl md:text-3xl font-bold text-white mb-6">
+              <h2 className="font-display text-2xl md:text-3xl font-semibold text-white mb-6 leading-[1.1]">
                 {caseStudy.engineeringChallenges.headline}
               </h2>
 
               <div className="space-y-6">
                 {caseStudy.engineeringChallenges.challenges.map((ch, idx) => (
                   <div key={idx} className="p-6 border border-[#222428] bg-[#121416]">
-                    <h3 className="font-display text-base font-bold text-white mb-3">
+                    <h3 className="font-display text-base font-semibold text-white mb-3">
                       CHALLENGE 0{idx + 1}: {ch.title}
                     </h3>
                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
@@ -503,13 +503,13 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
                         <div className="font-mono text-[10px] text-[#F44336] uppercase font-bold mb-1">
                           SYSTEM IMPACT
                         </div>
-                        <p className="text-[#8e909f] leading-relaxed">{ch.impact}</p>
+                        <p className="font-sans text-[#8e909f] leading-[1.6]">{ch.impact}</p>
                       </div>
                       <div className="p-3 bg-[#08090A] border border-[#222428]">
                         <div className="font-mono text-[10px] text-[#00E676] uppercase font-bold mb-1">
                           ENGINEERED RESOLUTION
                         </div>
-                        <p className="text-[#8e909f] leading-relaxed">{ch.solution}</p>
+                        <p className="font-sans text-[#8e909f] leading-[1.6]">{ch.solution}</p>
                       </div>
                     </div>
                   </div>
@@ -522,7 +522,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
               <div className="font-mono text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
                 07 // SYSTEM LIMITATIONS
               </div>
-              <h2 className="font-display text-2xl md:text-3xl font-bold text-white mb-6">
+              <h2 className="font-display text-2xl md:text-3xl font-semibold text-white mb-6 leading-[1.1]">
                 Honest Engineering Boundaries
               </h2>
               <div className="space-y-3">
@@ -532,7 +532,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
                     className="p-4 border border-[#222428] bg-[#0c0e10] flex items-start gap-3 font-sans text-xs text-[#8e909f]"
                   >
                     <span className="font-mono text-[#F44336] font-bold">0{idx + 1}.</span>
-                    <span className="leading-relaxed">{lim}</span>
+                    <span className="leading-[1.6]">{lim}</span>
                   </div>
                 ))}
               </div>
@@ -543,7 +543,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
               <div className="font-mono text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
                 08 // FUTURE DIRECTIONS
               </div>
-              <h2 className="font-display text-2xl md:text-3xl font-bold text-white mb-6">
+              <h2 className="font-display text-2xl md:text-3xl font-semibold text-white mb-6 leading-[1.1]">
                 Architectural Roadmap
               </h2>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
@@ -552,7 +552,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
                     <div className="font-mono text-[10px] text-[#6C8CFF] mb-2 font-bold">
                       ROADMAP 0{idx + 1}
                     </div>
-                    <p className="text-xs text-[#8e909f] leading-relaxed">{dir}</p>
+                    <p className="font-sans text-xs text-[#8e909f] leading-[1.6]">{dir}</p>
                   </div>
                 ))}
               </div>
@@ -563,7 +563,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
               <div className="font-mono text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
                 09 // KEY LEARNINGS
               </div>
-              <h2 className="font-display text-2xl md:text-3xl font-bold text-white mb-6">
+              <h2 className="font-display text-2xl md:text-3xl font-semibold text-white mb-6 leading-[1.1]">
                 Core Takeaways &amp; Systems Insights
               </h2>
               <div className="space-y-4">
@@ -573,7 +573,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
                     className="p-5 border border-[#222428] bg-[#0c0e10] flex items-start gap-4 font-sans text-sm text-[#e2e2e5]"
                   >
                     <CheckCircle className="w-4 h-4 text-[#6C8CFF] shrink-0 mt-0.5" />
-                    <p className="leading-relaxed">{lrn}</p>
+                    <p className="leading-[1.6]">{lrn}</p>
                   </div>
                 ))}
               </div>

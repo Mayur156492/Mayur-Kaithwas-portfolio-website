@@ -207,7 +207,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
             <span className="text-white">SYSTEMS.</span>
           </h1>
 
-          <p className="font-sans text-base md:text-lg text-[#8e909f] max-w-xl leading-relaxed mb-10 font-normal">
+          <p className="font-sans text-lg md:text-[19px] text-[#8e909f] max-w-xl leading-[1.65] mb-10 font-normal">
             Developer with a systems-oriented mindset, exploring the intersection of artificial intelligence, embedded hardware, and rigorous engineering to solve complex, real-world problems.
           </p>
 

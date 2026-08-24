@@ -1,4 +1,4 @@
-import { ProjectMeta, CaseStudyData, SystemNode } from '../types';
+import { ProjectMeta, CaseStudyData, SystemNode } from '../types/index';
 
 export const PROJECTS: ProjectMeta[] = [
   {

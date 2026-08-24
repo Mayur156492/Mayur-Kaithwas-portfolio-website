@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { SYSTEM_NODES } from '../../data/projectsData';
-import { SystemNode } from '../../types';
+import { SystemNode } from '../../types/index';
 import { Cpu, Network, Layers, Sparkles, Terminal, Activity } from 'lucide-react';
 
 interface SystemsGraphProps {
@@ -32,10 +32,10 @@ export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) =
             <div className="w-8 h-[1px] bg-[#6C8CFF] mt-2 mb-4"></div>
           </div>
           <div className="md:col-span-9">
-            <h3 className="font-display text-2xl md:text-3xl font-bold text-white mb-4">
+            <h3 className="font-display text-2xl md:text-3xl font-semibold text-white mb-4 leading-[1.1]">
               Interconnected Systems Architecture
             </h3>
-            <p className="font-sans text-base text-[#8e909f] max-w-2xl leading-relaxed">
+            <p className="font-sans text-base md:text-[18px] text-[#8e909f] max-w-2xl leading-[1.65] font-normal">
               Engineering across boundaries. Select or hover over nodes in the topological graph to inspect competencies, signal pathways, and production architectures.
             </p>
           </div>

@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ProjectMeta } from '../../types';
+import { ProjectMeta } from '../../types/index';
 import { Play, Pause, ChevronRight, ChevronLeft, CheckCircle2, Wifi } from 'lucide-react';
 import { clamp, lerp } from '../../utils/interpolation';
 import { useMotionDirector } from '../../hooks/useMotionDirector';
-import { getOptiTriageFrame } from '../../choreography/OptiTriageModel';
+import { getOptiTriageFrame } from '../../models/OptiTriageModel';
 
 interface OptiTriageVisualizationProps {
   project: ProjectMeta;

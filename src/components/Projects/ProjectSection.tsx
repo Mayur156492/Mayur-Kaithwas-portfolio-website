@@ -1,6 +1,6 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { PROJECTS } from '../../data/projectsData';
-import { ProjectMeta } from '../../types';
+import { ProjectMeta } from '../../types/index';
 import { CityFlowVisualization } from './CityFlowVisualization';
 import { OptiTriageVisualization } from './OptiTriageVisualization';
 import { SmartClassroomVisualization } from './SmartClassroomVisualization';
@@ -20,7 +20,7 @@ export const ProjectSection: React.FC<ProjectSectionProps> = ({ onSelectProject 
           <div className="font-mono text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
             03 // TECHNICAL IMPLEMENTATIONS
           </div>
-          <h2 className="font-display text-3xl md:text-5xl font-bold text-white tracking-tight">
+          <h2 className="font-display text-3xl md:text-4xl lg:text-5xl font-semibold text-white tracking-tight leading-[1.1]">
             SELECTED SYSTEMS
           </h2>
         </div>
@@ -106,18 +106,18 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
           </div>
 
           {/* Project Title & Statement */}
-          <h3 className="font-display text-3xl md:text-5xl lg:text-6xl font-bold text-white mb-4 tracking-tighter leading-none">
+          <h3 className="font-display text-4xl md:text-5xl lg:text-6xl font-bold text-white mb-4 tracking-tighter leading-[0.95]">
             {project.title}
           </h3>
 
-          <p className="font-mono text-xs md:text-sm text-[#6C8CFF] uppercase tracking-wider mb-6">
+          <p className="font-mono text-xs md:text-sm text-[#6C8CFF] font-medium uppercase tracking-wider mb-6">
             {project.id === 'cityflow-command' && 'AI-DRIVEN TRAFFIC MANAGEMENT & EMERGENCY-PRIORITY ROUTING'}
             {project.id === 'optitriage' && 'CONTACTLESS VITAL SIGN DERIVATION & CLINICAL TRIAGE PROTOTYPE'}
             {project.id === 'smart-classroom' && 'HARDWARE-ISOLATED EMBEDDED CONTROL & WEB TELEMETRY'}
           </p>
 
           {/* Core Concept */}
-          <p className="font-sans text-base md:text-lg text-[#8e909f] leading-relaxed mb-8 max-w-xl">
+          <p className="font-sans text-base md:text-[18px] text-[#8e909f] leading-[1.65] mb-8 max-w-xl font-normal">
             {project.shortDescription}
           </p>
 

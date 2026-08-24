@@ -24,13 +24,13 @@ export const IntroductionSection: React.FC = () => {
         <div className="md:col-span-9">
           <h2
             id="intro-headline"
-            className="font-display font-bold text-white text-fluid-headline tracking-tight mb-16 leading-[1.05]"
+            className="font-display font-semibold text-white text-fluid-headline tracking-tight mb-16 leading-[1.1]"
           >
             <span className="text-white">CURIOUS</span> BY DEFAULT.<br />
             <span className="text-[#6C8CFF]">SYSTEMS</span> BY NATURE.
           </h2>
 
-          <div className="grid grid-cols-1 md:grid-cols-2 gap-12 font-sans text-base md:text-lg text-[#8e909f] leading-relaxed">
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-12 font-sans text-base md:text-[18px] text-[#8e909f] leading-[1.65] font-normal">
             <div>
               <p className="mb-6">
                 Developer with a systems-oriented mindset, interested in AI, emerging technologies, and the engineering behind complex digital systems. Curious by nature, I enjoy learning new technologies and turning ideas into working systems.

@@ -20,11 +20,11 @@ export const AboutSection: React.FC = () => {
 
         {/* Content */}
         <div className="md:col-span-9">
-          <h3 className="font-display text-3xl md:text-5xl font-bold text-white mb-8 tracking-tight">
+          <h3 className="font-display text-3xl md:text-4xl lg:text-5xl font-semibold text-white mb-8 tracking-tight leading-[1.1]">
             Bridging Hardware Constraints &amp; Algorithmic Software
           </h3>
 
-          <p className="font-sans text-base md:text-lg text-[#8e909f] leading-relaxed mb-12 max-w-3xl">
+          <p className="font-sans text-base md:text-[18px] text-[#8e909f] leading-[1.65] mb-12 max-w-3xl font-normal">
             Software does not operate in an abstract mathematical void. It executes on physical silicon, receives noisy optical or electrical sensor inputs, and interacts with real-world users and environments. My approach centers on building robust, deterministic systems that account for physical latency, network jitter, and electrical isolation.
           </p>
 

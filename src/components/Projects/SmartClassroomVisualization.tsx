@@ -1,9 +1,9 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ProjectMeta } from '../../types';
+import { ProjectMeta } from '../../types/index';
 import { Play, Pause, ChevronRight, ChevronLeft } from 'lucide-react';
 import { clamp, lerp } from '../../utils/interpolation';
 import { useMotionDirector } from '../../hooks/useMotionDirector';
-import { getSmartClassroomFrame } from '../../choreography/SmartClassroomModel';
+import { getSmartClassroomFrame } from '../../models/SmartClassroomModel';
 
 interface SmartClassroomVisualizationProps {
   project: ProjectMeta;

@@ -1,20 +1,96 @@
-<div align="center">
-<img width="1200" height="475" alt="GHBanner" src="https://ai.google.dev/static/site-assets/images/share-ais-513315318.png" />
-</div>
+# Mayur Kaithwas — Engineering Portfolio & Systems Showcase
 
-# Run and deploy your AI Studio app
+An interactive, high-performance portfolio showcasing systems engineering, computer vision, AI pipelines, and embedded hardware architectures by **Mayur Kaithwas**.
 
-This contains everything you need to run your app locally.
+---
 
-View your app in AI Studio: https://ai.studio/apps/29345fd7-f249-4e04-a8dd-5c894b4f3891
+## 🚀 Key Features & Highlights
 
-## Run Locally
+- **Interactive System Simulations**: Live vector & canvas animations demonstrating real-time pipelines:
+  - **CityFlow**: Adaptive traffic control & emergency corridor pathfinding (A* & predictive queue modeling).
+  - **OptiTriage**: Non-contact remote photoplethysmography (rPPG) vitals extraction from facial video feeds.
+  - **SmartClassroom**: Edge IoT telemetry, multi-sensor thresholds, and automated actuation logic.
+- **Deep-Dive Case Studies**: End-to-end breakdown of architecture, mathematical formulations, hardware specs, and telemetry metrics.
+- **Interactive Systems Graph**: Interactive relationship diagram connecting core competencies, projects, and underlying tech stacks.
+- **Ultra-Responsive Aesthetics**: Built with a sleek dark aesthetic, dynamic micro-interactions, responsive typography, and accessibility-first motion reduction options.
 
-**Prerequisites:**  Node.js
+---
 
+## 🛠️ Tech Stack
 
-1. Install dependencies:
-   `npm install`
-2. Set the `GEMINI_API_KEY` in [.env.local](.env.local) to your Gemini API key
-3. Run the app:
-   `npm run dev`
+- **Framework**: [React 19](https://react.dev/) + [TypeScript](https://www.typescriptlang.org/)
+- **Bundler & Tooling**: [Vite](https://vitejs.dev/)
+- **Styling**: [Tailwind CSS v4](https://tailwindcss.com/) + Custom Glassmorphism System
+- **Animation & Motion**: Custom parametric interpolation models & Lucide Icons
+
+---
+
+## 📂 Project Structure
+
+```text
+Mayur-portfolio/
+├── public/                 # Static assets (Favicon, OpenGraph previews, photography)
+├── src/
+│   ├── components/         # Modular UI components
+│   │   ├── About/          # Background, philosophy, and experience
+│   │   ├── Contact/        # Contact endpoints and communication channels
+│   │   ├── Footer/         # Global footer
+│   │   ├── Hero/           # Interactive landing hero & intro statements
+│   │   ├── Introduction/   # Summary statement & technical competencies
+│   │   ├── Navigation/     # Sticky navigation & routing header
+│   │   ├── Projects/       # Interactive project showcases & simulation canvas
+│   │   └── Systems/        # Interactive node architecture visualizer
+│   ├── data/               # Project case studies & system graph metadata
+│   ├── hooks/              # Reusable React hooks (scroll tracking, motion direction)
+│   ├── models/             # Mathematical simulation models & animation choreography
+│   ├── pages/              # Primary view pages (Home, CaseStudy)
+│   ├── types/              # Centralized TypeScript definitions and schemas
+│   ├── utils/              # Interpolation, math helpers, and geometry utilities
+│   ├── App.tsx             # Main client router & shell component
+│   ├── index.css           # Global Tailwind & design system theme rules
+│   └── main.tsx            # Application entry point
+├── package.json            # Dependencies & build scripts
+├── tsconfig.json           # TypeScript configuration
+└── vite.config.ts          # Vite bundler configuration
+```
+
+---
+
+## 💻 Getting Started
+
+### Prerequisites
+- Node.js (v18+ recommended)
+- npm or bun
+
+### Installation
+
+1. **Clone repository**:
+   ```bash
+   git clone https://github.com/Mayur156492/Mayur-portfolio.git
+   cd Mayur-portfolio
+   ```
+
+2. **Install dependencies**:
+   ```bash
+   npm install
+   ```
+
+3. **Start local development server**:
+   ```bash
+   npm run dev
+   ```
+
+4. **Build for production**:
+   ```bash
+   npm run build
+   ```
+
+5. **Typecheck & Lint**:
+   ```bash
+   npm run lint
+   ```
+
+---
+
+## 📄 License
+This project is licensed under the [Apache-2.0 License](LICENSE).

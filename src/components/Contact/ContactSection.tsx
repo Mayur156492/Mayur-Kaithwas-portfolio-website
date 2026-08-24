@@ -20,12 +20,12 @@ export const ContactSection: React.FC = () => {
 
         {/* Content */}
         <div className="md:col-span-9">
-          <h3 className="font-display text-3xl md:text-5xl lg:text-6xl font-bold text-white mb-6 tracking-tight leading-tight">
+          <h3 className="font-display text-3xl md:text-4xl lg:text-5xl font-semibold text-white mb-6 tracking-tight leading-[1.1]">
             Let's Engineer <br />
             <span className="text-[#6C8CFF]">Intelligent Systems</span> Together.
           </h3>
 
-          <p className="font-sans text-base md:text-lg text-[#8e909f] leading-relaxed mb-12 max-w-2xl">
+          <p className="font-sans text-base md:text-[18px] text-[#8e909f] leading-[1.65] mb-12 max-w-2xl font-normal">
             Interested in building complex software architectures, edge computer vision pipelines, or embedded hardware solutions? Connect via official engineering channels.
           </p>
 

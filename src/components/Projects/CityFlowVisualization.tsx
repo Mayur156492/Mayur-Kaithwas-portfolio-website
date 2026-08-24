@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ProjectMeta } from '../../types';
+import { ProjectMeta } from '../../types/index';
 import { Play, Pause, ChevronRight, ChevronLeft } from 'lucide-react';
 import { clamp, lerp, rangeProgress } from '../../utils/interpolation';
-import { getCityFlowFrame, CityFlowFrame } from '../../choreography/CityFlowModel';
+import { getCityFlowFrame, CityFlowFrame } from '../../models/CityFlowModel';
 
 interface CityFlowVisualizationProps {
   project: ProjectMeta;
