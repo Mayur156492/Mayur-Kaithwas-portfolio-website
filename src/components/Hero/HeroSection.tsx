@@ -1,12 +1,15 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { ArrowDown } from 'lucide-react';
+import gsap from 'gsap';
 
 interface HeroSectionProps {
   onExploreWork: () => void;
 }
 
 export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
+  const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const portraitRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -176,8 +179,72 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
     };
   }, []);
 
+  // Phase 1: Coordinated GSAP Hero Entrance Choreography
+  useLayoutEffect(() => {
+    const section = sectionRef.current;
+    const portraitEl = portraitRef.current;
+    if (!section) return;
+
+    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReducedMotion) {
+      portraitEl?.classList.add('visible');
+      return;
+    }
+
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        defaults: { ease: 'power3.out' },
+      });
+
+      tl.from('.hero-identity', {
+        y: 14,
+        opacity: 0,
+        duration: 0.65,
+        clearProps: 'transform,opacity',
+      }, 0.05)
+        .from('.hero-line', {
+          yPercent: 105,
+          duration: 0.9,
+          stagger: 0.1,
+          ease: 'power4.out',
+          clearProps: 'transform',
+        }, 0.12)
+        .call(
+          () => {
+            portraitEl?.classList.add('visible');
+          },
+          [],
+          0.24
+        )
+        .from('.hero-copy', {
+          y: 18,
+          opacity: 0,
+          duration: 0.75,
+          clearProps: 'transform,opacity',
+        }, 0.42)
+        .from('.hero-cta', {
+          y: 14,
+          opacity: 0,
+          duration: 0.65,
+          clearProps: 'transform,opacity',
+        }, 0.55)
+        .from('.hero-scroll-indicator', {
+          y: 8,
+          opacity: 0,
+          duration: 0.6,
+          clearProps: 'transform,opacity',
+        }, 0.72);
+    }, section);
+
+    return () => {
+      ctx.revert();
+      portraitEl?.classList.remove('visible');
+    };
+  }, []);
+
   return (
     <section
+      ref={sectionRef}
       id="hero-section"
       className="relative min-h-[92vh] md:min-h-screen flex items-center justify-center px-6 md:px-16 pt-28 md:pt-32 pb-20 overflow-hidden border-b border-[#222428]"
     >
@@ -194,7 +261,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
         {/* Left Column: Typography & Positioning */}
         <div className="lg:col-span-8 flex flex-col justify-center">
           {/* Identity Tag */}
-          <div className="inline-flex flex-wrap items-center gap-3 font-mono text-xs text-[#8e909f] uppercase tracking-widest mb-6">
+          <div className="hero-identity inline-flex flex-wrap items-center gap-3 font-mono text-xs text-[#8e909f] uppercase tracking-widest mb-6">
             <span className="w-1.5 h-1.5 bg-[#6C8CFF]"></span>
             <span className="text-white font-medium">MAYUR KAITHWAS</span>
             <span className="text-[#444653]">|</span>
@@ -202,16 +269,22 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
           </div>
 
           <h1 className="font-display font-bold text-white text-fluid-hero tracking-tighter mb-8 leading-[0.92]">
-            I BUILD <br />
-            <span className="text-white">INTELLIGENT</span> <br />
-            <span className="text-white">SYSTEMS.</span>
+            <span className="block overflow-hidden">
+              <span className="hero-line block">I BUILD</span>
+            </span>
+            <span className="block overflow-hidden">
+              <span className="hero-line block text-white">INTELLIGENT</span>
+            </span>
+            <span className="block overflow-hidden">
+              <span className="hero-line block text-white">SYSTEMS.</span>
+            </span>
           </h1>
 
-          <p className="font-sans text-lg md:text-[19px] text-[#8e909f] max-w-xl leading-[1.65] mb-10 font-normal">
+          <p className="hero-copy font-sans text-lg md:text-[19px] text-[#8e909f] max-w-xl leading-[1.65] mb-10 font-normal">
             Developer with a systems-oriented mindset, exploring the intersection of artificial intelligence, embedded hardware, and rigorous engineering to solve complex, real-world problems.
           </p>
 
-          <div className="flex flex-wrap items-center gap-4">
+          <div className="hero-cta flex flex-wrap items-center gap-4">
             <button
               id="hero-explore-work-btn"
               onClick={onExploreWork}
@@ -235,7 +308,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
 
         {/* Right Column: Approved Editorial Portrait */}
         <div className="lg:col-span-4 flex justify-start lg:justify-end">
-          <div className="relative w-full max-w-[360px] aspect-[3/4] border border-[#222428] bg-[#121416] p-2">
+          <div
+            ref={portraitRef}
+            className="clip-reveal relative w-full max-w-[360px] aspect-[3/4] border border-[#222428] bg-[#121416] p-2"
+          >
             <div className="relative w-full h-full overflow-hidden bg-[#08090A]">
               <img
                 src="/portrait.jpg"
@@ -264,7 +340,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
       </div>
 
       {/* Scroll indicator */}
-      <div className="absolute bottom-8 left-6 md:left-16 flex items-center gap-3 text-[#8e909f]">
+      <div className="hero-scroll-indicator absolute bottom-8 left-6 md:left-16 flex items-center gap-3 text-[#8e909f]">
         <div className="w-1.5 h-1.5 bg-[#6C8CFF] rounded-full animate-ping"></div>
         <span className="font-mono text-[10px] uppercase tracking-widest">
           SCROLL TO EXPLORE ARCHITECTURE
