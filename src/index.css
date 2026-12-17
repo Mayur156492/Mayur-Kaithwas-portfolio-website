@@ -16,6 +16,7 @@
   --color-on-surface: #ffffff;
   --color-on-surface-muted: #e2e2e5;
   --color-on-surface-variant: #8e909f;
+  --color-on-surface-subtle: #858999;
 }
 
 @layer base {
@@ -31,7 +32,7 @@
     color: #e2e2e5;
     font-family: var(--font-sans);
     font-weight: 400;
-    overflow-x: hidden;
+    overflow-x: clip;
   }
 }
 
@@ -156,6 +157,26 @@
 :focus-visible {
   outline: 2px solid #6C8CFF;
   outline-offset: 2px;
+}
+
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  background-color: #08090A;
+  color: #ffffff;
+  border: 1px solid #6C8CFF;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  transition: top 150ms ease;
+}
+
+.skip-link:focus-visible {
+  top: 16px;
 }
 
 /* Reduced Motion Mode */

@@ -14,7 +14,7 @@ export const IntroductionSection: React.FC = () => {
               01 // INTRODUCTION
             </span>
             <div className="w-8 h-[1px] bg-[#6C8CFF] mt-2 mb-6"></div>
-            <p className="font-mono text-[11px] text-[#444653] leading-relaxed hidden md:block uppercase tracking-wider">
+            <p className="font-mono text-[11px] text-[#858999] leading-relaxed hidden md:block uppercase tracking-wider">
               PHILOSOPHY &amp; CORE APPROACH
             </p>
           </div>

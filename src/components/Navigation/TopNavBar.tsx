@@ -1,5 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Menu, X, ArrowLeft } from 'lucide-react';
+import { getFeaturedProjects } from '../../data/projects';
+import { getScrollBehavior, useReducedMotion } from '../../hooks/useReducedMotion';
 
 interface TopNavBarProps {
   currentRoute: string;
@@ -18,11 +20,15 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ currentRoute, onNavigate }
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [activeSection, setActiveSection] = useState<string | null>(null);
 
+  const isReducedMotion = useReducedMotion();
   const activeSectionRef = useRef<string | null>(null);
   const isClickingRef = useRef<boolean>(false);
   const clickTimeoutRef = useRef<number | null>(null);
+  const menuToggleRef = useRef<HTMLButtonElement>(null);
+  const mobileDrawerRef = useRef<HTMLDivElement>(null);
 
   const isHome = currentRoute === '/' || currentRoute === '';
+  const projectCount = getFeaturedProjects().length;
 
   useEffect(() => {
     let rafId: number | null = null;
@@ -101,6 +107,47 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ currentRoute, onNavigate }
     };
   }, [isHome]);
 
+  useEffect(() => {
+    if (!mobileMenuOpen) return;
+
+    const firstButton = mobileDrawerRef.current?.querySelector('button');
+    firstButton?.focus();
+
+    const handleKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        setMobileMenuOpen(false);
+        menuToggleRef.current?.focus();
+        return;
+      }
+
+      if (event.key === 'Tab' && mobileDrawerRef.current) {
+        const focusables = Array.from(
+          mobileDrawerRef.current.querySelectorAll(
+            'button, a[href], [tabindex]:not([tabindex="-1"])'
+          )
+        ) as HTMLElement[];
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+
+        if (event.shiftKey) {
+          if (!active || active === first || !mobileDrawerRef.current.contains(active)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (active === last || !mobileDrawerRef.current.contains(active)) {
+          event.preventDefault();
+          first.focus();
+        }
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [mobileMenuOpen]);
+
   const handleNavClick = (hash: string) => {
     setMobileMenuOpen(false);
     if (!isHome) {
@@ -116,7 +163,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ currentRoute, onNavigate }
           clearTimeout(clickTimeoutRef.current);
         }
 
-        element.scrollIntoView({ behavior: 'smooth' });
+        element.scrollIntoView({ behavior: getScrollBehavior(isReducedMotion) });
 
         clickTimeoutRef.current = window.setTimeout(() => {
           isClickingRef.current = false;
@@ -128,6 +175,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ currentRoute, onNavigate }
   return (
     <nav
       id="top-navigation"
+      aria-label="Primary navigation"
       className={`fixed top-0 left-0 w-full z-50 transition-all duration-300 ${
         scrolled
           ? 'bg-[#08090A]/90 border-b border-[#222428] backdrop-blur-md py-4'
@@ -163,7 +211,9 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ currentRoute, onNavigate }
           return (
             <button
               key={item.id}
+              type="button"
               onClick={() => handleNavClick(item.id)}
+              aria-current={isActive ? 'location' : undefined}
               className={`transition-colors duration-150 py-1 relative ${
                 isActive
                   ? 'text-[#6C8CFF] font-medium'
@@ -188,49 +238,65 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ currentRoute, onNavigate }
 
       {/* Mobile Hamburger Button */}
       <button
+        ref={menuToggleRef}
         id="mobile-nav-toggle"
+        type="button"
         onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
         className="md:hidden text-[#8e909f] hover:text-white p-2"
-        aria-label="Toggle navigation menu"
+        aria-label={mobileMenuOpen ? 'Close navigation menu' : 'Open navigation menu'}
+        aria-expanded={mobileMenuOpen}
+        aria-controls="mobile-menu-drawer"
       >
-        {mobileMenuOpen ? <X className="w-5 h-5" /> : <Menu className="w-5 h-5" />}
+        {mobileMenuOpen ? <X className="w-5 h-5" aria-hidden="true" /> : <Menu className="w-5 h-5" aria-hidden="true" />}
       </button>
 
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div
+          ref={mobileDrawerRef}
           id="mobile-menu-drawer"
+          role="dialog"
+          aria-modal="true"
+          aria-label="Mobile navigation menu"
           className="absolute top-full left-0 w-full bg-[#08090A] border-b border-[#222428] px-6 py-6 flex flex-col gap-4 md:hidden font-mono text-xs uppercase tracking-widest text-[#8e909f] shadow-2xl"
         >
           <button
+            type="button"
             onClick={() => handleNavClick('systems')}
+            aria-current={isHome && activeSection === 'systems' ? 'location' : undefined}
             className={`text-left py-2 transition-colors flex justify-between items-center border-b border-[#1a1c1e] ${
               isHome && activeSection === 'systems' ? 'text-[#6C8CFF] font-bold' : 'hover:text-[#6C8CFF]'
             }`}
           >
             <span>02 // SYSTEMS</span>
-            <span className="text-[#444653]">GRAPH</span>
+            <span className="text-[#858999]">GRAPH</span>
           </button>
           <button
+            type="button"
             onClick={() => handleNavClick('work')}
+            aria-current={isHome && activeSection === 'work' ? 'location' : undefined}
             className={`text-left py-2 transition-colors flex justify-between items-center border-b border-[#1a1c1e] ${
               isHome && activeSection === 'work' ? 'text-[#6C8CFF] font-bold' : 'hover:text-[#6C8CFF]'
             }`}
           >
             <span>03 // WORK</span>
-            <span className="text-[#444653]">3 PROJECTS</span>
+            <span className="text-[#858999]">{projectCount} PROJECTS</span>
           </button>
           <button
+            type="button"
             onClick={() => handleNavClick('about')}
+            aria-current={isHome && activeSection === 'about' ? 'location' : undefined}
             className={`text-left py-2 transition-colors flex justify-between items-center border-b border-[#1a1c1e] ${
               isHome && activeSection === 'about' ? 'text-[#6C8CFF] font-bold' : 'hover:text-[#6C8CFF]'
             }`}
           >
             <span>04 // ABOUT</span>
-            <span className="text-[#444653]">RIGOR</span>
+            <span className="text-[#858999]">RIGOR</span>
           </button>
           <button
+            type="button"
             onClick={() => handleNavClick('contact')}
+            aria-current={isHome && activeSection === 'contact' ? 'location' : undefined}
             className={`text-left py-2 transition-colors flex justify-between items-center ${
               isHome && activeSection === 'contact' ? 'text-[#6C8CFF] font-bold' : 'hover:text-[#6C8CFF]'
             }`}

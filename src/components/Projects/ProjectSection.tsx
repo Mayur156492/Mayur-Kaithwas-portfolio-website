@@ -1,9 +1,7 @@
-import React, { useState, useRef, useEffect } from 'react';
-import { PROJECTS } from '../../data/projectsData';
-import { ProjectMeta } from '../../types/index';
-import { CityFlowVisualization } from './CityFlowVisualization';
-import { OptiTriageVisualization } from './OptiTriageVisualization';
-import { SmartClassroomVisualization } from './SmartClassroomVisualization';
+import React, { useState, useRef, useEffect, useCallback } from 'react';
+import { getFeaturedProjects } from '../../data/projects';
+import { ProjectEntry } from '../../types/index';
+import { ProjectVisualizationRenderer } from './visualizationRegistry';
 import { ArrowUpRight } from 'lucide-react';
 import { useScrollProgress } from '../../hooks/useScrollProgress';
 
@@ -12,6 +10,8 @@ interface ProjectSectionProps {
 }
 
 export const ProjectSection: React.FC<ProjectSectionProps> = ({ onSelectProject }) => {
+  const featuredProjects = getFeaturedProjects();
+
   return (
     <section id="work" className="border-t border-[#222428] bg-[#08090A]">
       {/* Section Header */}
@@ -31,7 +31,7 @@ export const ProjectSection: React.FC<ProjectSectionProps> = ({ onSelectProject 
 
       {/* Sequential Project Chapters */}
       <div className="divide-y divide-[#222428]">
-        {PROJECTS.map((project, idx) => (
+        {featuredProjects.map((project, idx) => (
           <ProjectChapter
             key={project.id}
             project={project}
@@ -45,7 +45,7 @@ export const ProjectSection: React.FC<ProjectSectionProps> = ({ onSelectProject 
 };
 
 interface ProjectChapterProps {
-  project: ProjectMeta;
+  project: ProjectEntry;
   index: number;
   onSelectProject: (slug: string) => void;
 }
@@ -56,15 +56,23 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
   const [activeStage, setActiveStage] = useState(1);
   const [hintDismissed, setHintDismissed] = useState(false);
 
-  const { progress, isReducedMotion, scrollToStage } = useScrollProgress(chapterRef, {
-    totalStages: project.simulationStates.length,
-    onProgressChange: (prog) => {
+  const totalStages = project.simulationStates.length;
+
+  const handleProgressChange = useCallback(
+    (prog: number) => {
+      if (totalStages <= 0) return;
       const stageIdx = Math.min(
-        project.simulationStates.length,
-        Math.floor(prog * (project.simulationStates.length - 0.001)) + 1
+        totalStages,
+        Math.floor(prog * (totalStages - 0.001)) + 1
       );
       setActiveStage(stageIdx);
     },
+    [totalStages]
+  );
+
+  const { progress, isReducedMotion, scrollToStage } = useScrollProgress(chapterRef, {
+    totalStages: Math.max(1, totalStages),
+    onProgressChange: handleProgressChange,
   });
 
   const currentStateData =
@@ -100,8 +108,8 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
         <div>
           {/* Metadata Index */}
           <div className="font-mono text-xs text-[#8e909f] uppercase tracking-widest mb-4 flex items-center gap-3">
-            <span className="text-[#6C8CFF] font-bold">03 // 0{index}</span>
-            <span className="text-[#444653]">—</span>
+            <span className="text-[#6C8CFF] font-bold">03 // {String(index).padStart(2, '0')}</span>
+            <span className="text-[#858999]" aria-hidden="true">—</span>
             <span>{project.category}</span>
           </div>
 
@@ -111,9 +119,7 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
           </h3>
 
           <p className="font-mono text-xs md:text-sm text-[#6C8CFF] font-medium uppercase tracking-wider mb-6">
-            {project.id === 'cityflow-command' && 'AI-DRIVEN TRAFFIC MANAGEMENT & EMERGENCY-PRIORITY ROUTING'}
-            {project.id === 'optitriage' && 'CONTACTLESS VITAL SIGN DERIVATION & CLINICAL TRIAGE PROTOTYPE'}
-            {project.id === 'smart-classroom' && 'HARDWARE-ISOLATED EMBEDDED CONTROL & WEB TELEMETRY'}
+            {project.tagline || project.subtitle}
           </p>
 
           {/* Core Concept */}
@@ -122,49 +128,54 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
           </p>
 
           {/* Interactive Pipeline State Highlight */}
-          <div className="p-5 border border-[#222428] bg-[#0c0e10] mb-8">
-            <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest mb-3">
-              <span className="text-[#8e909f]">SCROLL PIPELINE PROGRESS</span>
-              <span className="text-[#6C8CFF] font-bold">
-                {String(activeStage).padStart(2, '0')} / {String(project.simulationStates.length).padStart(2, '0')} · {(progress * 100).toFixed(0)}%
-              </span>
-            </div>
+          {totalStages > 0 && currentStateData && (
+            <div className="p-5 border border-[#222428] bg-[#0c0e10] mb-8">
+              <div className="flex items-center justify-between font-mono text-[10px] uppercase tracking-widest mb-3">
+                <span className="text-[#8e909f]">SCROLL PIPELINE PROGRESS</span>
+                <span className="text-[#6C8CFF] font-bold">
+                  {String(activeStage).padStart(2, '0')} / {String(totalStages).padStart(2, '0')} · {(progress * 100).toFixed(0)}%
+                </span>
+              </div>
 
-            {/* Continuous Progress Bar */}
-            <div className="w-full h-1 bg-[#1a1c1e] mb-4 overflow-hidden rounded-full">
-              <div
-                className="h-full bg-[#6C8CFF] transition-all duration-75"
-                style={{ width: `${progress * 100}%` }}
-              />
-            </div>
+              {/* Continuous Progress Bar */}
+              <div className="w-full h-1 bg-[#1a1c1e] mb-4 overflow-hidden rounded-full">
+                <div
+                  className="h-full bg-[#6C8CFF] transition-all duration-75"
+                  style={{ width: `${progress * 100}%` }}
+                />
+              </div>
 
-            <div className="font-display text-base font-bold text-white mb-1.5 flex items-center gap-2">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#6C8CFF]"></span>
-              <span>{currentStateData.name}</span>
-            </div>
+              <div className="font-display text-base font-bold text-white mb-1.5 flex items-center gap-2">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#6C8CFF]"></span>
+                <span>{currentStateData.name}</span>
+              </div>
 
-            <p className="font-sans text-xs text-[#8e909f] leading-relaxed mb-4">
-              {currentStateData.description}
-            </p>
+              <p className="font-sans text-xs text-[#8e909f] leading-relaxed mb-4">
+                {currentStateData.description}
+              </p>
 
-            {/* Quick Stage Navigation Selectors */}
-            <div className="flex flex-wrap gap-1.5 pt-3 border-t border-[#1a1c1e]">
-              {project.simulationStates.map((st) => (
-                <button
-                  key={st.id}
-                  onClick={() => scrollToStage(st.id)}
-                  className={`font-mono text-[10px] px-2.5 py-1 transition-all border ${
-                    st.id === activeStage
-                      ? 'border-[#6C8CFF] text-white bg-[#6C8CFF]/20 font-bold'
-                      : 'border-[#1a1c1e] text-[#8e909f] hover:border-[#444653] hover:text-white bg-[#08090A]'
-                  }`}
-                  title={`Scroll to Stage ${st.id}: ${st.name}`}
-                >
-                  {String(st.id).padStart(2, '0')}
-                </button>
-              ))}
+              {/* Quick Stage Navigation Selectors */}
+              <div className="flex flex-wrap gap-1.5 pt-3 border-t border-[#1a1c1e]" role="group" aria-label={`Stages for ${project.title}`}>
+                {project.simulationStates.map((st) => (
+                  <button
+                    key={st.id}
+                    type="button"
+                    onClick={() => scrollToStage(st.id)}
+                    aria-pressed={st.id === activeStage}
+                    aria-label={`Scroll to Stage ${st.id}: ${st.name}`}
+                    className={`font-mono text-[10px] px-2.5 py-1 transition-all border ${
+                      st.id === activeStage
+                        ? 'border-[#6C8CFF] text-white bg-[#6C8CFF]/20 font-bold'
+                        : 'border-[#1a1c1e] text-[#8e909f] hover:border-[#444653] hover:text-white bg-[#08090A]'
+                    }`}
+                    title={`Scroll to Stage ${st.id}: ${st.name}`}
+                  >
+                    {String(st.id).padStart(2, '0')}
+                  </button>
+                ))}
+              </div>
             </div>
-          </div>
+          )}
 
           {/* Technical Chips */}
           <div className="flex flex-wrap gap-2 mb-8">
@@ -204,35 +215,14 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
       {/* Right Column: Pinned Interactive Technical Visualization */}
       <div ref={vizContainerRef} className="w-full lg:w-1/2 lg:sticky lg:top-0 min-h-[480px] lg:h-screen bg-[#08090A] border-t lg:border-t-0 lg:border-l border-[#222428] relative overflow-hidden flex items-center justify-center p-3 sm:p-4 md:p-8">
         <div className="w-full h-full max-h-[85vh] relative flex flex-col">
-          {project.id === 'cityflow-command' && (
-            <CityFlowVisualization
-              project={project}
-              scrollProgress={progress}
-              activeStateIndex={activeStage}
-              onStateChange={setActiveStage}
-              isReducedMotion={isReducedMotion}
-            />
-          )}
-
-          {project.id === 'optitriage' && (
-            <OptiTriageVisualization
-              project={project}
-              scrollProgress={progress}
-              activeStateIndex={activeStage}
-              onStateChange={setActiveStage}
-              isReducedMotion={isReducedMotion}
-            />
-          )}
-
-          {project.id === 'smart-classroom' && (
-            <SmartClassroomVisualization
-              project={project}
-              scrollProgress={progress}
-              activeStateIndex={activeStage}
-              onStateChange={setActiveStage}
-              isReducedMotion={isReducedMotion}
-            />
-          )}
+          <ProjectVisualizationRenderer
+            project={project}
+            scrollProgress={progress}
+            activeStateIndex={activeStage}
+            onStateChange={setActiveStage}
+            onRequestStage={scrollToStage}
+            isReducedMotion={isReducedMotion}
+          />
         </div>
       </div>
     </div>

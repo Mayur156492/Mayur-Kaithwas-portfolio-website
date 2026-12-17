@@ -5,37 +5,40 @@ import { SystemsGraph } from '../../components/Systems/SystemsGraph';
 import { ProjectSection } from '../../components/Projects/ProjectSection';
 import { AboutSection } from '../../components/About/AboutSection';
 import { ContactSection } from '../../components/Contact/ContactSection';
+import { getScrollBehavior, useReducedMotion } from '../../hooks/useReducedMotion';
 
 interface HomePageProps {
   onSelectProject: (slug: string) => void;
 }
 
 export const HomePage: React.FC<HomePageProps> = ({ onSelectProject }) => {
+  const isReducedMotion = useReducedMotion();
+
   const handleExploreWork = () => {
     const element = document.getElementById('work');
     if (element) {
-      element.scrollIntoView({ behavior: 'smooth' });
+      element.scrollIntoView({ behavior: getScrollBehavior(isReducedMotion) });
     }
   };
 
   return (
-    <main className="w-full">
-      {/* 02 — HERO */}
+    <main id="main-content" className="w-full">
+      {/* 01 — HERO */}
       <HeroSection onExploreWork={handleExploreWork} />
 
-      {/* 03 — INTRODUCTION */}
+      {/* 02 — INTRODUCTION */}
       <IntroductionSection />
 
-      {/* 04 — SYSTEMS / ENGINEERING MINDSET */}
+      {/* 03 — SYSTEMS / ENGINEERING MINDSET */}
       <SystemsGraph onSelectProject={onSelectProject} />
 
-      {/* 05 — PROJECTS (CITYFLOW, OPTITRIAGE, SMART CLASSROOM) */}
+      {/* 04 — PROJECTS */}
       <ProjectSection onSelectProject={onSelectProject} />
 
-      {/* 06 — ABOUT / APPROACH */}
+      {/* 05 — ABOUT / APPROACH */}
       <AboutSection />
 
-      {/* 07 — CONTACT */}
+      {/* 06 — CONTACT */}
       <ContactSection />
     </main>
   );

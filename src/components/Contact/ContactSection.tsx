@@ -1,5 +1,5 @@
 import React from 'react';
-import { ArrowUpRight, Github, Linkedin, Mail, Terminal } from 'lucide-react';
+import { ArrowUpRight, Github, Linkedin, Terminal } from 'lucide-react';
 
 export const ContactSection: React.FC = () => {
   return (
@@ -12,7 +12,7 @@ export const ContactSection: React.FC = () => {
               05 // CONTACT &amp; CONNECT
             </span>
             <div className="w-8 h-[1px] bg-[#6C8CFF] mt-2 mb-4"></div>
-            <span className="font-mono text-[11px] text-[#444653] uppercase tracking-wider block">
+            <span className="font-mono text-[11px] text-[#858999] uppercase tracking-wider block">
               COMMUNICATION CHANNELS
             </span>
           </div>
@@ -20,10 +20,10 @@ export const ContactSection: React.FC = () => {
 
         {/* Content */}
         <div className="md:col-span-9">
-          <h3 className="font-display text-3xl md:text-4xl lg:text-5xl font-semibold text-white mb-6 tracking-tight leading-[1.1]">
+          <h2 className="font-display text-3xl md:text-4xl lg:text-5xl font-semibold text-white mb-6 tracking-tight leading-[1.1]">
             Let's Engineer <br />
             <span className="text-[#6C8CFF]">Intelligent Systems</span> Together.
-          </h3>
+          </h2>
 
           <p className="font-sans text-base md:text-[18px] text-[#8e909f] leading-[1.65] mb-12 max-w-2xl font-normal">
             Interested in building complex software architectures, edge computer vision pipelines, or embedded hardware solutions? Connect via official engineering channels.
@@ -65,8 +65,8 @@ export const ContactSection: React.FC = () => {
             </a>
           </div>
 
-          <div className="p-4 border border-[#222428] bg-[#08090A] max-w-xl font-mono text-[11px] text-[#8e909f] flex items-center gap-3">
-            <Terminal className="w-4 h-4 text-[#6C8CFF] shrink-0" />
+            <div className="p-4 border border-[#222428] bg-[#08090A] max-w-xl font-mono text-[11px] text-[#8e909f] flex items-center gap-3">
+            <Terminal className="w-4 h-4 text-[#6C8CFF] shrink-0" aria-hidden="true" />
             <span>LOCATED IN INDIA // OPEN TO GLOBAL SYSTEMS ENGINEERING COLLABORATIONS</span>
           </div>
         </div>

@@ -15,25 +15,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
     const canvas = canvasRef.current;
     if (!canvas) return;
 
-    let animationFrameId: number;
-    const gl = canvas.getContext('webgl') || canvas.getContext('experimental-webgl');
+    const gl = (canvas.getContext('webgl') ||
+      canvas.getContext('experimental-webgl')) as WebGLRenderingContext | null;
     if (!gl) return;
-
-    function syncSize() {
-      if (!canvas || !canvas.parentElement) return;
-      const w = canvas.parentElement.clientWidth || window.innerWidth;
-      const h = canvas.parentElement.clientHeight || window.innerHeight;
-      if (canvas.width !== w || canvas.height !== h) {
-        canvas.width = w;
-        canvas.height = h;
-      }
-    }
-
-    syncSize();
-    const resizeObserver = new ResizeObserver(() => syncSize());
-    if (canvas.parentElement) {
-      resizeObserver.observe(canvas.parentElement);
-    }
 
     const vs = `attribute vec2 a_position;
     varying vec2 v_texCoord;
@@ -81,61 +65,99 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
       gl_FragColor = vec4(color, 1.0);
     }`;
 
+    let animationFrameId: number | null = null;
+    let isContextLost = false;
+    let isVisible = true;
+    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
+    let prefersReducedMotion = mediaQuery.matches;
+
+    let vertexShader: WebGLShader | null = null;
+    let fragmentShader: WebGLShader | null = null;
+    let prog: WebGLProgram | null = null;
+    let buf: WebGLBuffer | null = null;
+    let uTime: WebGLUniformLocation | null = null;
+    let uRes: WebGLUniformLocation | null = null;
+    let uMouse: WebGLUniformLocation | null = null;
+
+    function disposeResources() {
+      if (!gl || gl.isContextLost()) return;
+      if (buf) {
+        gl.deleteBuffer(buf);
+        buf = null;
+      }
+      if (prog) {
+        gl.deleteProgram(prog);
+        prog = null;
+      }
+      if (vertexShader) {
+        gl.deleteShader(vertexShader);
+        vertexShader = null;
+      }
+      if (fragmentShader) {
+        gl.deleteShader(fragmentShader);
+        fragmentShader = null;
+      }
+    }
+
     function createShader(type: number, src: string) {
-      if (!gl) return null;
-      const s = gl.createShader(type);
+      const s = gl!.createShader(type);
       if (!s) return null;
-      gl.shaderSource(s, src);
-      gl.compileShader(s);
+      gl!.shaderSource(s, src);
+      gl!.compileShader(s);
+      if (!gl!.getShaderParameter(s, gl!.COMPILE_STATUS)) {
+        gl!.deleteShader(s);
+        return null;
+      }
       return s;
     }
 
-    const vertexShader = createShader(gl.VERTEX_SHADER, vs);
-    const fragmentShader = createShader(gl.FRAGMENT_SHADER, fs);
-    if (!vertexShader || !fragmentShader) return;
+    function initResources(): boolean {
+      if (gl!.isContextLost()) return false;
+      disposeResources();
 
-    const prog = gl.createProgram();
-    if (!prog) return;
-    gl.attachShader(prog, vertexShader);
-    gl.attachShader(prog, fragmentShader);
-    gl.linkProgram(prog);
-    gl.useProgram(prog);
-
-    const buf = gl.createBuffer();
-    gl.bindBuffer(gl.ARRAY_BUFFER, buf);
-    gl.bufferData(
-      gl.ARRAY_BUFFER,
-      new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
-      gl.STATIC_DRAW
-    );
-
-    const pos = gl.getAttribLocation(prog, 'a_position');
-    gl.enableVertexAttribArray(pos);
-    gl.vertexAttribPointer(pos, 2, gl.FLOAT, false, 0, 0);
-
-    const uTime = gl.getUniformLocation(prog, 'u_time');
-    const uRes = gl.getUniformLocation(prog, 'u_resolution');
-    const uMouse = gl.getUniformLocation(prog, 'u_mouse');
-
-    let mouse = { x: canvas.width / 2, y: canvas.height / 2 };
-    let isVisible = true;
-    const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-
-    const handleMouseMove = (event: MouseEvent) => {
-      if (!isVisible) return;
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width && rect.height) {
-        const nx = (event.clientX - rect.left) / rect.width;
-        const ny = 1.0 - (event.clientY - rect.top) / rect.height;
-        mouse.x = nx * canvas.width;
-        mouse.y = ny * canvas.height;
+      vertexShader = createShader(gl!.VERTEX_SHADER, vs);
+      fragmentShader = createShader(gl!.FRAGMENT_SHADER, fs);
+      if (!vertexShader || !fragmentShader) {
+        disposeResources();
+        return false;
       }
-    };
 
-    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+      prog = gl!.createProgram();
+      if (!prog) {
+        disposeResources();
+        return false;
+      }
+      gl!.attachShader(prog, vertexShader);
+      gl!.attachShader(prog, fragmentShader);
+      gl!.linkProgram(prog);
+      if (!gl!.getProgramParameter(prog, gl!.LINK_STATUS)) {
+        disposeResources();
+        return false;
+      }
+      gl!.useProgram(prog);
+
+      buf = gl!.createBuffer();
+      gl!.bindBuffer(gl!.ARRAY_BUFFER, buf);
+      gl!.bufferData(
+        gl!.ARRAY_BUFFER,
+        new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]),
+        gl!.STATIC_DRAW
+      );
+
+      const pos = gl!.getAttribLocation(prog, 'a_position');
+      if (pos !== -1) {
+        gl!.enableVertexAttribArray(pos);
+        gl!.vertexAttribPointer(pos, 2, gl!.FLOAT, false, 0, 0);
+      }
+
+      uTime = gl!.getUniformLocation(prog, 'u_time');
+      uRes = gl!.getUniformLocation(prog, 'u_resolution');
+      uMouse = gl!.getUniformLocation(prog, 'u_mouse');
+      return true;
+    }
 
     function drawSingleFrame(t: number) {
-      if (!gl || !canvas) return;
+      if (!gl || !canvas || isContextLost || !prog) return;
       gl.viewport(0, 0, canvas.width, canvas.height);
       if (uTime) gl.uniform1f(uTime, t * 0.001);
       if (uRes) gl.uniform2f(uRes, canvas.width, canvas.height);
@@ -144,21 +166,107 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
     }
 
     function render(t: number) {
-      if (!isVisible) return;
+      if (!isVisible || isContextLost) {
+        animationFrameId = null;
+        return;
+      }
       drawSingleFrame(t);
       if (!prefersReducedMotion) {
         animationFrameId = requestAnimationFrame(render);
+      } else {
+        animationFrameId = null;
       }
     }
+
+    function syncSize() {
+      if (!canvas || !canvas.parentElement) return;
+      const w = canvas.parentElement.clientWidth || window.innerWidth;
+      const h = canvas.parentElement.clientHeight || window.innerHeight;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+        if (prefersReducedMotion && isVisible && !isContextLost) {
+          drawSingleFrame(0);
+        }
+      }
+    }
+
+    if (!initResources()) return;
+    let mouse = { x: canvas.width / 2, y: canvas.height / 2 };
+    syncSize();
+    mouse = { x: canvas.width / 2, y: canvas.height / 2 };
+
+    const resizeObserver = new ResizeObserver(() => syncSize());
+    if (canvas.parentElement) {
+      resizeObserver.observe(canvas.parentElement);
+    }
+
+    const handleMouseMove = (event: MouseEvent) => {
+      if (!isVisible || isContextLost) return;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width && rect.height) {
+        const nx = (event.clientX - rect.left) / rect.width;
+        const ny = 1.0 - (event.clientY - rect.top) / rect.height;
+        mouse.x = nx * canvas.width;
+        mouse.y = ny * canvas.height;
+        if (prefersReducedMotion) {
+          drawSingleFrame(0);
+        }
+      }
+    };
+
+    const handleReducedMotionChange = (event: MediaQueryListEvent) => {
+      prefersReducedMotion = event.matches;
+      if (prefersReducedMotion) {
+        if (animationFrameId !== null) {
+          cancelAnimationFrame(animationFrameId);
+          animationFrameId = null;
+        }
+        if (isVisible && !isContextLost) drawSingleFrame(0);
+      } else if (isVisible && !isContextLost && animationFrameId === null) {
+        animationFrameId = requestAnimationFrame(render);
+      }
+    };
+
+    const handleContextLost = (event: Event) => {
+      event.preventDefault();
+      isContextLost = true;
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
+    };
+
+    const handleContextRestored = () => {
+      isContextLost = false;
+      if (initResources()) {
+        if (isVisible && !prefersReducedMotion && animationFrameId === null) {
+          animationFrameId = requestAnimationFrame(render);
+        } else if (isVisible) {
+          drawSingleFrame(0);
+        }
+      }
+    };
+
+    window.addEventListener('mousemove', handleMouseMove, { passive: true });
+    mediaQuery.addEventListener('change', handleReducedMotionChange);
+    canvas.addEventListener('webglcontextlost', handleContextLost);
+    canvas.addEventListener('webglcontextrestored', handleContextRestored);
 
     // IntersectionObserver to pause loop when Hero is out of viewport
     const observer = new IntersectionObserver(
       (entries) => {
         entries.forEach((entry) => {
           isVisible = entry.isIntersecting;
-          if (isVisible && !prefersReducedMotion) {
+          if (isVisible && !isContextLost) {
+            if (!prefersReducedMotion && animationFrameId === null) {
+              animationFrameId = requestAnimationFrame(render);
+            } else if (prefersReducedMotion) {
+              drawSingleFrame(0);
+            }
+          } else if (!isVisible && animationFrameId !== null) {
             cancelAnimationFrame(animationFrameId);
-            animationFrameId = requestAnimationFrame(render);
+            animationFrameId = null;
           }
         });
       },
@@ -172,10 +280,17 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
     render(0);
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
+      if (animationFrameId !== null) {
+        cancelAnimationFrame(animationFrameId);
+        animationFrameId = null;
+      }
       resizeObserver.disconnect();
       observer.disconnect();
       window.removeEventListener('mousemove', handleMouseMove);
+      mediaQuery.removeEventListener('change', handleReducedMotionChange);
+      canvas.removeEventListener('webglcontextlost', handleContextLost);
+      canvas.removeEventListener('webglcontextrestored', handleContextRestored);
+      disposeResources();
     };
   }, []);
 

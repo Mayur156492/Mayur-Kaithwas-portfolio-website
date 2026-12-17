@@ -1,13 +1,22 @@
+export type {
+  VisualizationId,
+  SimulationState,
+  ProjectVisualizationConfig,
+  ProjectCaseStudy,
+  ProjectEntry,
+} from './project';
+
 export interface ProjectMeta {
   id: string;
   slug: string;
   number: string;
   title: string;
   subtitle: string;
+  tagline?: string;
   category: string;
   shortDescription: string;
   fullDescription: string;
-  image: string;
+  image?: string;
   tags: string[];
   systemPipeline: string[];
   keyTechnologies: string[];
@@ -97,4 +106,5 @@ export interface SystemNode {
   connections: string[];
   description: string;
   technologies: string[];
+  projectSlug?: string;
 }

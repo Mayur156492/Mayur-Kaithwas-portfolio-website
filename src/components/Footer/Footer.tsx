@@ -6,7 +6,7 @@ export const Footer: React.FC = () => {
       <div className="max-w-[1440px] w-full mx-auto flex flex-col md:flex-row justify-between items-center gap-6">
         <div className="flex items-center gap-4">
           <div className="font-display text-xl font-bold tracking-tighter text-white">MAYUR</div>
-          <span className="font-mono text-[10px] text-[#444653] uppercase tracking-widest border-l border-[#222428] pl-4">
+          <span className="font-mono text-[10px] text-[#858999] uppercase tracking-widest border-l border-[#222428] pl-4">
             ENGINEERED SYSTEMS
           </span>
         </div>

@@ -1,69 +1,140 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { ProjectMeta } from '../../types/index';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { ProjectEntry, ProjectMeta } from '../../types/index';
 import { Play, Pause, ChevronRight, ChevronLeft } from 'lucide-react';
 import { clamp, lerp } from '../../utils/interpolation';
-import { useMotionDirector } from '../../hooks/useMotionDirector';
 import { getSmartClassroomFrame } from '../../models/SmartClassroomModel';
 
 interface SmartClassroomVisualizationProps {
-  project: ProjectMeta;
+  project: ProjectEntry | ProjectMeta;
   scrollProgress?: number;
   activeStateIndex?: number;
   onStateChange?: (index: number) => void;
+  onRequestStage?: (index: number) => void;
   interactive?: boolean;
   isReducedMotion?: boolean;
 }
 
 export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationProps> = ({
   project,
-  scrollProgress = 0,
+  scrollProgress,
   activeStateIndex: controlledIndex,
   onStateChange,
+  onRequestStage,
   interactive = true,
   isReducedMotion = false,
 }) => {
-  const [internalState, setInternalState] = useState(1);
+  const [internalState, setInternalState] = useState(controlledIndex ?? 1);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [animTime, setAnimTime] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const isVisibleRef = useRef(false);
+  const animTimeRef = useRef(0);
+  const fanBladesRef = useRef<SVGGElement>(null);
+  const onStateChangeRef = useRef(onStateChange);
+  const onRequestStageRef = useRef(onRequestStage);
+  const lastReportedStageRef = useRef<number | null>(null);
 
   const totalStates = project.simulationStates.length; // 8 states
 
   // Normalized scroll progress [0.0, 1.0]
-  const isScrollDriven = scrollProgress !== undefined && scrollProgress >= 0;
+  const isScrollDriven = typeof scrollProgress === 'number' && !Number.isNaN(scrollProgress);
+  const standaloneStage = clamp(controlledIndex ?? internalState, 1, Math.max(1, totalStates));
   const sp = isScrollDriven
     ? clamp(scrollProgress, 0, 1)
-    : clamp((internalState - 1) / (totalStates - 1), 0, 1);
+    : totalStates > 1
+    ? clamp((standaloneStage - 1) / (totalStates - 1), 0, 1)
+    : 0;
 
-  const currentStageIndex = Math.min(
-    totalStates,
-    Math.floor(sp * (totalStates - 0.001)) + 1
+  const currentStageIndex = isScrollDriven
+    ? Math.min(totalStates, Math.floor(sp * (totalStates - 0.001)) + 1)
+    : standaloneStage;
+
+  useEffect(() => {
+    onStateChangeRef.current = onStateChange;
+  }, [onStateChange]);
+
+  useEffect(() => {
+    onRequestStageRef.current = onRequestStage;
+  }, [onRequestStage]);
+
+  useEffect(() => {
+    if (!isScrollDriven && controlledIndex !== undefined) {
+      setInternalState(clamp(controlledIndex, 1, Math.max(1, totalStates)));
+    }
+  }, [controlledIndex, isScrollDriven, totalStates]);
+
+  // Sync state index back to parent only in scroll-driven mode
+  useEffect(() => {
+    if (isScrollDriven && onStateChangeRef.current && lastReportedStageRef.current !== currentStageIndex) {
+      lastReportedStageRef.current = currentStageIndex;
+      onStateChangeRef.current(currentStageIndex);
+    }
+  }, [currentStageIndex, isScrollDriven]);
+
+  const goToStage = (target: number) => {
+    const clampedTarget = clamp(target, 1, Math.max(1, totalStates));
+    if (isScrollDriven) {
+      onRequestStageRef.current?.(clampedTarget);
+      return;
+    }
+    setInternalState(clampedTarget);
+    onStateChangeRef.current?.(clampedTarget);
+  };
+
+  // Auto-play timer
+  useEffect(() => {
+    if (!isPlaying || totalStates <= 1) return;
+    const interval = setInterval(() => {
+      if (isScrollDriven) {
+        const nextStage = currentStageIndex >= totalStates ? 1 : currentStageIndex + 1;
+        onRequestStageRef.current?.(nextStage);
+      } else {
+        setInternalState((prev) => {
+          const next = prev >= totalStates ? 1 : prev + 1;
+          onStateChangeRef.current?.(next);
+          return next;
+        });
+      }
+    }, 3500);
+    return () => clearInterval(interval);
+  }, [isPlaying, totalStates, isScrollDriven, currentStageIndex]);
+
+  const stateData =
+    project.simulationStates[currentStageIndex - 1] || project.simulationStates[0];
+
+  // =========================================================================
+  // CHOREOGRAPHED MOTION TIMELINE (0.00 -> 1.00)
+  // =========================================================================
+  const frame = useMemo(
+    () => getSmartClassroomFrame(sp, 0, isReducedMotion),
+    [sp, isReducedMotion]
   );
 
-  // Sync state index back to parent
-  useEffect(() => {
-    if (isScrollDriven && onStateChange) {
-      onStateChange(currentStageIndex);
-    }
-  }, [currentStageIndex, isScrollDriven, onStateChange]);
+  const spRef = useRef(sp);
+  spRef.current = sp;
 
-  // Subtle time animation for electrical pulses & motor rotation
+  // Imperative RAF loop for motor fan rotation (zero React setState per frame)
   useEffect(() => {
-    if (isReducedMotion) return;
+    if (isReducedMotion || !frame.isMotorRunning) {
+      const staticAngle = getSmartClassroomFrame(spRef.current, 0, isReducedMotion).motorRotationAngle;
+      fanBladesRef.current?.setAttribute('transform', `translate(40, 40) rotate(${staticAngle})`);
+      return;
+    }
+
     let animId: number | null = null;
     let lastTime = performance.now();
 
     const loop = (time: number) => {
       if (!isVisibleRef.current) {
         animId = null;
-        return; // Suspend React state updates when off-screen
+        return;
       }
 
       const delta = (time - lastTime) * 0.001;
       lastTime = time;
-      setAnimTime((t) => (t + delta) % 100);
+      animTimeRef.current = (animTimeRef.current + delta) % 100;
+      const nextAngle = getSmartClassroomFrame(spRef.current, animTimeRef.current, false).motorRotationAngle;
+      fanBladesRef.current?.setAttribute('transform', `translate(40, 40) rotate(${nextAngle})`);
       animId = requestAnimationFrame(loop);
     };
 
@@ -73,6 +144,9 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
         if (entry.isIntersecting && animId === null) {
           lastTime = performance.now();
           animId = requestAnimationFrame(loop);
+        } else if (!entry.isIntersecting && animId !== null) {
+          cancelAnimationFrame(animId);
+          animId = null;
         }
       },
       { threshold: 0.05 }
@@ -84,26 +158,8 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
       observer.disconnect();
       if (animId !== null) cancelAnimationFrame(animId);
     };
-  }, [isReducedMotion]);
+  }, [isReducedMotion, frame.isMotorRunning]);
 
-  // Auto-play timer
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
-    if (isPlaying) {
-      interval = setInterval(() => {
-        setInternalState((prev) => (prev >= totalStates ? 1 : prev + 1));
-      }, 3500);
-    }
-    return () => clearInterval(interval);
-  }, [isPlaying, totalStates]);
-
-  const stateData =
-    project.simulationStates[currentStageIndex - 1] || project.simulationStates[0];
-
-  // =========================================================================
-  // CHOREOGRAPHED MOTION TIMELINE (0.00 -> 1.00)
-  // =========================================================================
-  const frame = useMotionDirector(sp, animTime, isReducedMotion, getSmartClassroomFrame);
   const {
     sensorIntro,
     samplingIndicator,
@@ -115,17 +171,14 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
     isFireAlert,
     buzzerIntensity,
     isMotorRunning,
-    motorDriveVoltage,
     motorRotationAngle,
     espToDriverPulse,
     driverToMotorPulse,
-    overrideActive,
     isOverridden,
     jsonField1,
     jsonField2,
     jsonField3,
     jsonField4,
-    pulseOffset
   } = frame;
 
   return (
@@ -139,7 +192,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
             }`}
           ></span>
           <span className="text-[#e2e2e5] font-semibold">ESP32 EMBEDDED HARDWARE</span>
-          <span className="text-[#444653]">|</span>
+          <span className="text-[#858999]">|</span>
           <span className="text-[#6C8CFF] font-medium">{stateData?.badge || 'SYSTEM INIT'}</span>
         </div>
 
@@ -148,7 +201,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
             PROGRESS {(sp * 100).toFixed(0)}% · STAGE{' '}
             {String(currentStageIndex).padStart(2, '0')} / {String(totalStates).padStart(2, '0')}
           </span>
-          <div className="flex gap-1">
+          <div className="flex gap-1" role="group" aria-label="Simulation stages">
             {project.simulationStates.map((s, sIdx) => {
               const activeRatio = clamp(
                 (sp - sIdx * (1 / totalStates)) / (1 / totalStates),
@@ -156,16 +209,20 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
                 1
               );
               return (
-                <div
+                <button
                   key={s.id}
-                  className="w-4 h-1.5 bg-[#1a1c1e] relative overflow-hidden"
-                  title={s.name}
+                  type="button"
+                  onClick={() => goToStage(s.id)}
+                  className="w-4 h-1.5 bg-[#1a1c1e] relative overflow-hidden cursor-pointer"
+                  title={`Stage ${s.id}: ${s.name}`}
+                  aria-label={`Jump to stage ${s.id}: ${s.name}`}
+                  aria-current={s.id === currentStageIndex ? 'step' : undefined}
                 >
                   <div
                     className="h-full bg-[#6C8CFF] transition-all duration-75"
                     style={{ width: `${activeRatio * 100}%` }}
                   />
-                </div>
+                </button>
               );
             })}
           </div>
@@ -471,6 +528,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
             />
             {/* Fan Blades (Rotates only when active) */}
             <g
+              ref={fanBladesRef}
               transform={`translate(40, 40) rotate(${motorRotationAngle})`}
             >
               <line
@@ -547,21 +605,24 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
           {interactive && (
             <div className="flex items-center gap-2 self-end md:self-auto font-mono text-xs">
               <button
+                type="button"
                 onClick={() => {
-                  const target = Math.max(1, currentStageIndex - 1);
-                  setInternalState(target);
-                  if (onStateChange) onStateChange(target);
+                  setIsPlaying(false);
+                  goToStage(currentStageIndex - 1);
                 }}
                 disabled={currentStageIndex === 1}
                 className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
                 title="Previous Stage"
-                aria-label="Previous stage"
+                aria-label="Previous simulation stage"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
 
               <button
-                onClick={() => setIsPlaying(!isPlaying)}
+                type="button"
+                onClick={() => setIsPlaying((prev) => !prev)}
+                aria-pressed={isPlaying}
+                aria-label={isPlaying ? 'Pause automatic stage progression' : 'Auto-play simulation stages'}
                 className="px-3 py-2 border border-[#222428] bg-[#08090A] text-[#e2e2e5] hover:text-[#6C8CFF] hover:border-[#6C8CFF] transition-colors flex items-center gap-1.5 text-[11px] uppercase tracking-wider"
               >
                 {isPlaying ? (
@@ -578,15 +639,15 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
               </button>
 
               <button
+                type="button"
                 onClick={() => {
-                  const target = Math.min(totalStates, currentStageIndex + 1);
-                  setInternalState(target);
-                  if (onStateChange) onStateChange(target);
+                  setIsPlaying(false);
+                  goToStage(currentStageIndex + 1);
                 }}
                 disabled={currentStageIndex === totalStates}
                 className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
                 title="Next Stage"
-                aria-label="Next stage"
+                aria-label="Next simulation stage"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

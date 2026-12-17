@@ -1,7 +1,8 @@
-import React, { useState } from 'react';
-import { SYSTEM_NODES } from '../../data/projectsData';
+import React, { useEffect, useRef, useState } from 'react';
+import { SYSTEM_NODES } from '../../data/projects';
 import { SystemNode } from '../../types/index';
-import { Cpu, Network, Layers, Sparkles, Terminal, Activity } from 'lucide-react';
+import { Network, Layers, Terminal, Activity } from 'lucide-react';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 interface SystemsGraphProps {
   onSelectProject?: (slug: string) => void;
@@ -12,13 +13,39 @@ export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) =
     SYSTEM_NODES.find((n) => n.id === 'mayur') || SYSTEM_NODES[0]
   );
   const [hoveredNode, setHoveredNode] = useState<string | null>(null);
+  const [focusedNode, setFocusedNode] = useState<string | null>(null);
+  const [isVisible, setIsVisible] = useState(false);
+
+  const sectionRef = useRef<HTMLElement>(null);
+  const isReducedMotion = useReducedMotion();
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        setIsVisible(entry.isIntersecting);
+      },
+      { threshold: 0.05 }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, []);
 
   const activeNode = hoveredNode
     ? SYSTEM_NODES.find((n) => n.id === hoveredNode) || selectedNode
     : selectedNode;
 
+  const activateNode = (node: SystemNode) => {
+    setSelectedNode(node);
+    if (node.category === 'project' && node.projectSlug && onSelectProject) {
+      onSelectProject(node.projectSlug);
+    }
+  };
+
   return (
     <section
+      ref={sectionRef}
       id="systems"
       className="py-24 md:py-36 px-6 md:px-16 border-b border-[#222428] bg-[#0c0e10] relative overflow-hidden"
     >
@@ -32,9 +59,9 @@ export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) =
             <div className="w-8 h-[1px] bg-[#6C8CFF] mt-2 mb-4"></div>
           </div>
           <div className="md:col-span-9">
-            <h3 className="font-display text-2xl md:text-3xl font-semibold text-white mb-4 leading-[1.1]">
+            <h2 className="font-display text-2xl md:text-3xl font-semibold text-white mb-4 leading-[1.1]">
               Interconnected Systems Architecture
-            </h3>
+            </h2>
             <p className="font-sans text-base md:text-[18px] text-[#8e909f] max-w-2xl leading-[1.65] font-normal">
               Engineering across boundaries. Select or hover over nodes in the topological graph to inspect competencies, signal pathways, and production architectures.
             </p>
@@ -48,12 +75,12 @@ export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) =
             {/* Top Toolbar */}
             <div className="flex justify-between items-center pb-4 border-b border-[#1a1c1e] text-[#8e909f] font-mono text-[10px] uppercase tracking-widest">
               <div className="flex items-center gap-2">
-                <Network className="w-3.5 h-3.5 text-[#6C8CFF]" />
+                <Network className="w-3.5 h-3.5 text-[#6C8CFF]" aria-hidden="true" />
                 <span>TOPOLOGY: MULTI-DISCIPLINARY GRAPH</span>
               </div>
               <div className="flex items-center gap-4">
-                <span className="hidden sm:inline text-[#444653]">INTERACTIVE NODES</span>
-                <span className="text-[#6C8CFF]">11 ACTIVE NODES</span>
+                <span className="hidden sm:inline text-[#858999]">INTERACTIVE NODES</span>
+                <span className="text-[#6C8CFF]">{SYSTEM_NODES.length} ACTIVE NODES</span>
               </div>
             </div>
 
@@ -63,17 +90,9 @@ export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) =
                 viewBox="0 0 1000 600"
                 className="w-full h-full select-none"
                 preserveAspectRatio="xMidYMid meet"
+                role="group"
+                aria-label="Interactive multi-disciplinary systems topology graph"
               >
-                <defs>
-                  <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feGaussianBlur stdDeviation="4" result="blur" />
-                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                  </filter>
-                  <linearGradient id="line-grad-active" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#6C8CFF" stopOpacity="0.8" />
-                    <stop offset="100%" stopColor="#6C8CFF" stopOpacity="0.2" />
-                  </linearGradient>
-                </defs>
 
                 {/* Connection Lines */}
                 <g className="fill-none">
@@ -101,7 +120,7 @@ export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) =
                             strokeDasharray={node.category === 'project' || target.category === 'project' ? '4,4' : undefined}
                             className="transition-all duration-300"
                           />
-                          {isConnectedToActive && (
+                          {isConnectedToActive && isVisible && !isReducedMotion && (
                             <circle
                               r="2"
                               fill="#6C8CFF"
@@ -123,6 +142,7 @@ export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) =
                 {/* Nodes */}
                 {SYSTEM_NODES.map((node) => {
                   const isSelected = activeNode.id === node.id;
+                  const isFocused = focusedNode === node.id;
                   const isCore = node.category === 'core';
                   const isProject = node.category === 'project';
                   const isPrimary = node.category === 'primary';
@@ -131,18 +151,36 @@ export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) =
                     <g
                       key={node.id}
                       transform={`translate(${node.x}, ${node.y})`}
-                      className="cursor-pointer group"
-                      onClick={() => {
+                      className="cursor-pointer group focus:outline-none"
+                      tabIndex={0}
+                      role="button"
+                      aria-pressed={selectedNode.id === node.id}
+                      aria-label={`${node.label} (${node.category})${node.projectSlug ? ' — open case study' : ' — inspect node'}`}
+                      onClick={() => activateNode(node)}
+                      onFocus={() => {
+                        setFocusedNode(node.id);
                         setSelectedNode(node);
-                        if (isProject && onSelectProject) {
-                          if (node.id === 'cityflow_node') onSelectProject('cityflow-command');
-                          if (node.id === 'optitriage_node') onSelectProject('optitriage');
-                          if (node.id === 'smart_classroom_node') onSelectProject('smart-classroom');
+                      }}
+                      onBlur={() => setFocusedNode((prev) => (prev === node.id ? null : prev))}
+                      onKeyDown={(e) => {
+                        if (e.key === 'Enter' || e.key === ' ') {
+                          e.preventDefault();
+                          activateNode(node);
                         }
                       }}
                       onMouseEnter={() => setHoveredNode(node.id)}
                       onMouseLeave={() => setHoveredNode(null)}
                     >
+                      {/* Keyboard Focus Ring */}
+                      {isFocused && (
+                        <circle
+                          r={isCore ? 16 : 13}
+                          fill="none"
+                          stroke="#6C8CFF"
+                          strokeWidth="1.5"
+                          strokeDasharray="3,2"
+                        />
+                      )}
                       {/* Node Halo / Pulse for Core or Selected */}
                       {isCore && (
                         <circle
@@ -209,8 +247,8 @@ export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) =
                   <span>PROJECT ARTIFACTS</span>
                 </span>
               </div>
-              <span className="text-[#444653] text-[9px] uppercase tracking-wider">
-                CLICK TO INSPECT DOMAIN
+              <span className="text-[#858999] text-[9px] uppercase tracking-wider">
+                CLICK OR PRESS ENTER TO INSPECT DOMAIN
               </span>
             </div>
           </div>
@@ -219,7 +257,7 @@ export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) =
           <div className="lg:col-span-4 border border-[#222428] bg-[#121416] p-6 relative">
             <div className="flex items-center justify-between pb-4 border-b border-[#222428] mb-6">
               <div className="flex items-center gap-2">
-                <Terminal className="w-4 h-4 text-[#6C8CFF]" />
+                <Terminal className="w-4 h-4 text-[#6C8CFF]" aria-hidden="true" />
                 <span className="font-mono text-xs text-[#e2e2e5] font-semibold uppercase tracking-wider">
                   NODE TELEMETRY
                 </span>
@@ -230,9 +268,9 @@ export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) =
             </div>
 
             <div className="mb-6">
-              <h4 className="font-display text-xl font-bold text-white mb-2">
+              <h3 className="font-display text-xl font-bold text-white mb-2">
                 {activeNode.label}
-              </h4>
+              </h3>
               <p className="font-sans text-sm text-[#8e909f] leading-relaxed">
                 {activeNode.description}
               </p>
@@ -274,23 +312,18 @@ export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) =
                     );
                   })
                 ) : (
-                  <div className="font-mono text-xs text-[#444653] italic py-1">
+                  <div className="font-mono text-xs text-[#858999] italic py-1">
                     Leaf node / terminal subsystem
                   </div>
                 )}
               </div>
             </div>
 
-            {activeNode.category === 'project' && (
+            {activeNode.category === 'project' && activeNode.projectSlug && (
               <div className="mt-6 pt-4 border-t border-[#222428]">
                 <button
-                  onClick={() => {
-                    if (onSelectProject) {
-                      if (activeNode.id === 'cityflow_node') onSelectProject('cityflow-command');
-                      if (activeNode.id === 'optitriage_node') onSelectProject('optitriage');
-                      if (activeNode.id === 'smart_classroom_node') onSelectProject('smart-classroom');
-                    }
-                  }}
+                  type="button"
+                  onClick={() => onSelectProject?.(activeNode.projectSlug!)}
                   className="w-full button-outline font-mono text-xs py-3 text-center uppercase tracking-widest text-[#6C8CFF] hover:bg-[#6C8CFF]/10 block"
                 >
                   VIEW CASE STUDY ↗

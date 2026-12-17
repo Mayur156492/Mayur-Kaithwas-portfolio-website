@@ -1,69 +1,197 @@
-import React, { useState, useEffect, useRef } from 'react';
-import { ProjectMeta } from '../../types/index';
+import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { ProjectEntry, ProjectMeta } from '../../types/index';
 import { Play, Pause, ChevronRight, ChevronLeft, CheckCircle2, Wifi } from 'lucide-react';
 import { clamp, lerp } from '../../utils/interpolation';
-import { useMotionDirector } from '../../hooks/useMotionDirector';
 import { getOptiTriageFrame } from '../../models/OptiTriageModel';
 
 interface OptiTriageVisualizationProps {
-  project: ProjectMeta;
+  project: ProjectEntry | ProjectMeta;
   scrollProgress?: number;
   activeStateIndex?: number;
   onStateChange?: (index: number) => void;
+  onRequestStage?: (index: number) => void;
   interactive?: boolean;
   isReducedMotion?: boolean;
 }
 
+function buildWavePath(
+  t: number,
+  yOffset: number,
+  amp: number,
+  phase: number,
+  freq: number,
+  xCompression = 1.0
+): string {
+  const width = 340;
+  const pointsCount = 40;
+  let d = '';
+  for (let i = 0; i <= pointsCount; i++) {
+    const normX = i / pointsCount;
+    const x = normX * width;
+    const waveT = normX * 12 * xCompression + t * freq + phase;
+    const primary = Math.sin(waveT);
+    const harmonic = 0.35 * Math.sin(waveT * 2 + 0.4);
+    const notch = 0.15 * Math.sin(waveT * 4);
+    const y = yOffset + (primary + harmonic + notch) * amp;
+    d += i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`;
+  }
+  return d;
+}
+
 export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = ({
   project,
-  scrollProgress = 0,
+  scrollProgress,
   activeStateIndex: controlledIndex,
   onStateChange,
+  onRequestStage,
   interactive = true,
   isReducedMotion = false,
 }) => {
-  const [internalState, setInternalState] = useState(1);
+  const [internalState, setInternalState] = useState(controlledIndex ?? 1);
   const [isPlaying, setIsPlaying] = useState(false);
-  const [animTime, setAnimTime] = useState(0);
 
   const containerRef = useRef<HTMLDivElement>(null);
   const isVisibleRef = useRef(false);
+  const animTimeRef = useRef(0);
+  const onStateChangeRef = useRef(onStateChange);
+  const onRequestStageRef = useRef(onRequestStage);
+  const lastReportedStageRef = useRef<number | null>(null);
+
+  const redPathRef = useRef<SVGPathElement>(null);
+  const greenPathRef = useRef<SVGPathElement>(null);
+  const bluePathRef = useRef<SVGPathElement>(null);
+  const chromPathRef = useRef<SVGPathElement>(null);
 
   const totalStates = project.simulationStates.length; // 10 states
 
   // Normalized scroll progress [0.0, 1.0]
-  const isScrollDriven = scrollProgress !== undefined && scrollProgress >= 0;
+  const isScrollDriven = typeof scrollProgress === 'number' && !Number.isNaN(scrollProgress);
+  const standaloneStage = clamp(controlledIndex ?? internalState, 1, Math.max(1, totalStates));
   const sp = isScrollDriven
     ? clamp(scrollProgress, 0, 1)
-    : clamp((internalState - 1) / (totalStates - 1), 0, 1);
+    : totalStates > 1
+    ? clamp((standaloneStage - 1) / (totalStates - 1), 0, 1)
+    : 0;
 
-  const currentStageIndex = Math.min(
-    totalStates,
-    Math.floor(sp * (totalStates - 0.001)) + 1
-  );
+  const currentStageIndex = isScrollDriven
+    ? Math.min(totalStates, Math.floor(sp * (totalStates - 0.001)) + 1)
+    : standaloneStage;
 
-  // Sync state changes back to parent
   useEffect(() => {
-    if (isScrollDriven && onStateChange) {
-      onStateChange(currentStageIndex);
+    onStateChangeRef.current = onStateChange;
+  }, [onStateChange]);
+
+  useEffect(() => {
+    onRequestStageRef.current = onRequestStage;
+  }, [onRequestStage]);
+
+  useEffect(() => {
+    if (!isScrollDriven && controlledIndex !== undefined) {
+      setInternalState(clamp(controlledIndex, 1, Math.max(1, totalStates)));
     }
-  }, [currentStageIndex, isScrollDriven, onStateChange]);
+  }, [controlledIndex, isScrollDriven, totalStates]);
 
-  // Subtle time wave animation loop
+  // Sync state changes back to parent only in scroll-driven mode
   useEffect(() => {
-    if (isReducedMotion) return;
+    if (isScrollDriven && onStateChangeRef.current && lastReportedStageRef.current !== currentStageIndex) {
+      lastReportedStageRef.current = currentStageIndex;
+      onStateChangeRef.current(currentStageIndex);
+    }
+  }, [currentStageIndex, isScrollDriven]);
+
+  const goToStage = (target: number) => {
+    const clampedTarget = clamp(target, 1, Math.max(1, totalStates));
+    if (isScrollDriven) {
+      onRequestStageRef.current?.(clampedTarget);
+      return;
+    }
+    setInternalState(clampedTarget);
+    onStateChangeRef.current?.(clampedTarget);
+  };
+
+  // Auto-play timer
+  useEffect(() => {
+    if (!isPlaying || totalStates <= 1) return;
+    const interval = setInterval(() => {
+      if (isScrollDriven) {
+        const nextStage = currentStageIndex >= totalStates ? 1 : currentStageIndex + 1;
+        onRequestStageRef.current?.(nextStage);
+      } else {
+        setInternalState((prev) => {
+          const next = prev >= totalStates ? 1 : prev + 1;
+          onStateChangeRef.current?.(next);
+          return next;
+        });
+      }
+    }, 3500);
+    return () => clearInterval(interval);
+  }, [isPlaying, totalStates, isScrollDriven, currentStageIndex]);
+
+  const stateData =
+    project.simulationStates[currentStageIndex - 1] || project.simulationStates[0];
+
+  // =========================================================================
+  // CHOREOGRAPHED MOTION TIMELINE (0.00 -> 1.00)
+  // =========================================================================
+  const frame = useMemo(
+    () => getOptiTriageFrame(sp, 0, isReducedMotion),
+    [sp, isReducedMotion]
+  );
+  const frameRef = useRef(frame);
+  frameRef.current = frame;
+
+  const updateWavePaths = (t: number, f: typeof frame) => {
+    if (f.rgbVisibility > 0.02) {
+      redPathRef.current?.setAttribute(
+        'd',
+        buildWavePath(t, f.rgbRedOffset, 12 * f.rgbAmpMultiplier, 0, 1.0)
+      );
+      greenPathRef.current?.setAttribute(
+        'd',
+        buildWavePath(t, f.rgbGreenOffset, 16 * f.rgbAmpMultiplier, 0.6, 1.0)
+      );
+      bluePathRef.current?.setAttribute(
+        'd',
+        buildWavePath(t, f.rgbBlueOffset, 10 * f.rgbAmpMultiplier, 1.2, 1.0)
+      );
+    }
+    if (f.chromAmplitude > 0.02) {
+      chromPathRef.current?.setAttribute(
+        'd',
+        buildWavePath(
+          t,
+          60,
+          lerp(12, 22, f.chromAmplitude),
+          0.6,
+          1.0,
+          lerp(1.0, 1.8, f.chromCompression)
+        )
+      );
+    }
+  };
+
+  const hasActiveWave = frame.rgbVisibility > 0.02 || frame.chromAmplitude > 0.02;
+
+  // Imperative RAF loop for waveforms (zero React setState per frame)
+  useEffect(() => {
+    const t = isReducedMotion ? 0 : animTimeRef.current * 3.5;
+    updateWavePaths(t, frameRef.current);
+
+    if (isReducedMotion || !hasActiveWave) return;
+
     let animId: number | null = null;
     let lastTime = performance.now();
 
     const loop = (time: number) => {
       if (!isVisibleRef.current) {
         animId = null;
-        return; // Suspend React state updates when off-screen
+        return;
       }
-      
+
       const delta = (time - lastTime) * 0.001;
       lastTime = time;
-      setAnimTime((t) => (t + delta) % 100);
+      animTimeRef.current = (animTimeRef.current + delta) % 100;
+      updateWavePaths(animTimeRef.current * 3.5, frameRef.current);
       animId = requestAnimationFrame(loop);
     };
 
@@ -73,6 +201,9 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
         if (entry.isIntersecting && animId === null) {
           lastTime = performance.now();
           animId = requestAnimationFrame(loop);
+        } else if (!entry.isIntersecting && animId !== null) {
+          cancelAnimationFrame(animId);
+          animId = null;
         }
       },
       { threshold: 0.05 }
@@ -84,26 +215,8 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
       observer.disconnect();
       if (animId !== null) cancelAnimationFrame(animId);
     };
-  }, [isReducedMotion]);
+  }, [isReducedMotion, hasActiveWave, sp]);
 
-  // Auto-play timer
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
-    if (isPlaying) {
-      interval = setInterval(() => {
-        setInternalState((prev) => (prev >= totalStates ? 1 : prev + 1));
-      }, 3500);
-    }
-    return () => clearInterval(interval);
-  }, [isPlaying, totalStates]);
-
-  const stateData =
-    project.simulationStates[currentStageIndex - 1] || project.simulationStates[0];
-
-  // =========================================================================
-  // CHOREOGRAPHED MOTION TIMELINE (0.00 -> 1.00)
-  // =========================================================================
-  const frame = useMotionDirector(sp, animTime, isReducedMotion, getOptiTriageFrame);
   const {
     cameraFrameOpacity,
     faceOutlineProgress,
@@ -117,7 +230,6 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
     roiRightCheek,
     extractionPathProgress,
     rgbVisibility,
-    chromConvergence,
     rgbRedOffset,
     rgbGreenOffset,
     rgbBlueOffset,
@@ -140,31 +252,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
     telemetrySignalProgress
   } = frame;
 
-  // Dynamic Signal Waveform Generation
-  const t = frame.isReducedMotion ? 0 : frame.animTime * 3.5;
-  const width = 340;
-  const pointsCount = 40;
-
-  const generateWavePath = (
-    yOffset: number,
-    amp: number,
-    phase: number,
-    freq: number,
-    xCompression = 1.0
-  ) => {
-    let d = '';
-    for (let i = 0; i <= pointsCount; i++) {
-      const normX = i / pointsCount;
-      const x = normX * width;
-      const waveT = normX * 12 * xCompression + t * freq + phase;
-      const primary = Math.sin(waveT);
-      const harmonic = 0.35 * Math.sin(waveT * 2 + 0.4);
-      const notch = 0.15 * Math.sin(waveT * 4);
-      const y = yOffset + (primary + harmonic + notch) * amp;
-      d += i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`;
-    }
-    return d;
-  };
+  const initialWaveT = isReducedMotion ? 0 : animTimeRef.current * 3.5;
 
   // Spectral FFT Bars (Frequencies 0.5Hz to 3.0Hz)
   const fftBars = [
@@ -185,7 +273,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
         <div className="flex items-center gap-3">
           <span className="w-2 h-2 bg-[#00E5FF] rounded-full animate-pulse"></span>
           <span className="text-[#e2e2e5] font-semibold">OPTITRIAGE rPPG PIPELINE</span>
-          <span className="text-[#444653]">|</span>
+          <span className="text-[#858999]">|</span>
           <span className="text-[#00E5FF] font-medium">{stateData?.badge || 'CAMERA'}</span>
         </div>
 
@@ -194,7 +282,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
             PROGRESS {(sp * 100).toFixed(0)}% · STAGE{' '}
             {String(currentStageIndex).padStart(2, '0')} / {String(totalStates).padStart(2, '0')}
           </span>
-          <div className="flex gap-1">
+          <div className="flex gap-1" role="group" aria-label="Simulation stages">
             {project.simulationStates.map((s, sIdx) => {
               const activeRatio = clamp(
                 (sp - sIdx * (1 / totalStates)) / (1 / totalStates),
@@ -202,16 +290,20 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                 1
               );
               return (
-                <div
+                <button
                   key={s.id}
-                  className="w-3.5 h-1.5 bg-[#1a1c1e] relative overflow-hidden"
-                  title={s.name}
+                  type="button"
+                  onClick={() => goToStage(s.id)}
+                  className="w-3.5 h-1.5 bg-[#1a1c1e] relative overflow-hidden cursor-pointer"
+                  title={`Stage ${s.id}: ${s.name}`}
+                  aria-label={`Jump to stage ${s.id}: ${s.name}`}
+                  aria-current={s.id === currentStageIndex ? 'step' : undefined}
                 >
                   <div
                     className="h-full bg-[#00E5FF] transition-all duration-75"
                     style={{ width: `${activeRatio * 100}%` }}
                   />
-                </div>
+                </button>
               );
             })}
           </div>
@@ -526,7 +618,13 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
 
           {/* Continuous Waveform / FFT Canvas */}
           <div className="relative flex-1 flex items-center justify-center my-2">
-            <svg viewBox="0 0 340 120" className="w-full h-full" preserveAspectRatio="none">
+            <svg
+              viewBox="0 0 340 120"
+              className="w-full h-full"
+              preserveAspectRatio="none"
+              role="img"
+              aria-label="RGB and CHROM rPPG signal waveforms and FFT power spectrum"
+            >
               {/* Grid Lines */}
               <line x1="0" y1="30" x2="340" y2="30" stroke="#1a1c1e" strokeWidth="1" />
               <line
@@ -545,7 +643,8 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                 <g opacity={rgbVisibility}>
                   {/* Red Channel */}
                   <path
-                    d={generateWavePath(rgbRedOffset, 12 * rgbAmpMultiplier, 0, 1.0)}
+                    ref={redPathRef}
+                    d={buildWavePath(initialWaveT, rgbRedOffset, 12 * rgbAmpMultiplier, 0, 1.0)}
                     fill="none"
                     stroke="#F44336"
                     strokeWidth="1.5"
@@ -553,7 +652,8 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                   />
                   {/* Green Channel (Highest Pulse Amplitude) */}
                   <path
-                    d={generateWavePath(rgbGreenOffset, 16 * rgbAmpMultiplier, 0.6, 1.0)}
+                    ref={greenPathRef}
+                    d={buildWavePath(initialWaveT, rgbGreenOffset, 16 * rgbAmpMultiplier, 0.6, 1.0)}
                     fill="none"
                     stroke="#00E676"
                     strokeWidth="1.8"
@@ -561,7 +661,8 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                   />
                   {/* Blue Channel */}
                   <path
-                    d={generateWavePath(rgbBlueOffset, 10 * rgbAmpMultiplier, 1.2, 1.0)}
+                    ref={bluePathRef}
+                    d={buildWavePath(initialWaveT, rgbBlueOffset, 10 * rgbAmpMultiplier, 1.2, 1.0)}
                     fill="none"
                     stroke="#2979FF"
                     strokeWidth="1.5"
@@ -574,7 +675,9 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
               {chromAmplitude > 0.02 && (
                 <g opacity={chromAmplitude * chromFaintBackground}>
                   <path
-                    d={generateWavePath(
+                    ref={chromPathRef}
+                    d={buildWavePath(
+                      initialWaveT,
                       60,
                       lerp(12, 22, chromAmplitude),
                       0.6,
@@ -753,21 +856,24 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
           {interactive && (
             <div className="flex items-center gap-2 self-end md:self-auto font-mono text-xs">
               <button
+                type="button"
                 onClick={() => {
-                  const target = Math.max(1, currentStageIndex - 1);
-                  setInternalState(target);
-                  if (onStateChange) onStateChange(target);
+                  setIsPlaying(false);
+                  goToStage(currentStageIndex - 1);
                 }}
                 disabled={currentStageIndex === 1}
                 className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
                 title="Previous Stage"
-                aria-label="Previous stage"
+                aria-label="Previous simulation stage"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
 
               <button
-                onClick={() => setIsPlaying(!isPlaying)}
+                type="button"
+                onClick={() => setIsPlaying((prev) => !prev)}
+                aria-pressed={isPlaying}
+                aria-label={isPlaying ? 'Pause automatic stage progression' : 'Auto-play simulation stages'}
                 className="px-3 py-2 border border-[#222428] bg-[#08090A] text-[#e2e2e5] hover:text-[#00E5FF] hover:border-[#00E5FF] transition-colors flex items-center gap-1.5 text-[11px] uppercase tracking-wider"
               >
                 {isPlaying ? (
@@ -784,15 +890,15 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
               </button>
 
               <button
+                type="button"
                 onClick={() => {
-                  const target = Math.min(totalStates, currentStageIndex + 1);
-                  setInternalState(target);
-                  if (onStateChange) onStateChange(target);
+                  setIsPlaying(false);
+                  goToStage(currentStageIndex + 1);
                 }}
                 disabled={currentStageIndex === totalStates}
                 className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
                 title="Next Stage"
-                aria-label="Next stage"
+                aria-label="Next simulation stage"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>

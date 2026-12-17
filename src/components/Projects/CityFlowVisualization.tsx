@@ -1,60 +1,94 @@
 import React, { useState, useEffect, useRef } from 'react';
-import { ProjectMeta } from '../../types/index';
+import { ProjectEntry, ProjectMeta } from '../../types/index';
 import { Play, Pause, ChevronRight, ChevronLeft } from 'lucide-react';
 import { clamp, lerp, rangeProgress } from '../../utils/interpolation';
 import { getCityFlowFrame, CityFlowFrame } from '../../models/CityFlowModel';
 
 interface CityFlowVisualizationProps {
-  project: ProjectMeta;
+  project: ProjectEntry | ProjectMeta;
   scrollProgress?: number;
   activeStateIndex?: number;
   onStateChange?: (index: number) => void;
+  onRequestStage?: (index: number) => void;
   interactive?: boolean;
   isReducedMotion?: boolean;
 }
 
 export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
   project,
-  scrollProgress = 0,
+  scrollProgress,
   activeStateIndex: controlledIndex,
   onStateChange,
+  onRequestStage,
   interactive = true,
   isReducedMotion = false,
 }) => {
-  const [internalState, setInternalState] = useState(1);
+  const [internalState, setInternalState] = useState(controlledIndex ?? 1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
-  
+
   const containerRef = useRef<HTMLDivElement>(null);
   const isVisibleRef = useRef(false);
-  
+
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const spRef = useRef(scrollProgress);
+  const spRef = useRef(0);
   const isReducedMotionRef = useRef(isReducedMotion);
   const isMobileRef = useRef(isMobile);
+  const scheduleDrawRef = useRef<(() => void) | null>(null);
+  const onStateChangeRef = useRef(onStateChange);
+  const onRequestStageRef = useRef(onRequestStage);
+  const lastReportedStageRef = useRef<number | null>(null);
 
   const totalStates = project.simulationStates.length;
 
-  const isScrollDriven = scrollProgress !== undefined && scrollProgress >= 0;
+  const isScrollDriven = typeof scrollProgress === 'number' && !Number.isNaN(scrollProgress);
+  const standaloneStage = clamp(controlledIndex ?? internalState, 1, Math.max(1, totalStates));
   const sp = isScrollDriven
     ? clamp(scrollProgress, 0, 1)
-    : clamp((internalState - 1) / (totalStates - 1), 0, 1);
+    : totalStates > 1
+    ? clamp((standaloneStage - 1) / (totalStates - 1), 0, 1)
+    : 0;
 
-  const currentStageIndex = Math.min(
-    totalStates,
-    Math.floor(sp * (totalStates - 0.001)) + 1
-  );
-
-  // Sync refs for the RAF loop to avoid stale closures
-  useEffect(() => { spRef.current = sp; }, [sp]);
-  useEffect(() => { isReducedMotionRef.current = isReducedMotion; }, [isReducedMotion]);
-  useEffect(() => { isMobileRef.current = isMobile; }, [isMobile]);
+  const currentStageIndex = isScrollDriven
+    ? Math.min(totalStates, Math.floor(sp * (totalStates - 0.001)) + 1)
+    : standaloneStage;
 
   useEffect(() => {
-    if (isScrollDriven && onStateChange) {
-      onStateChange(currentStageIndex);
+    onStateChangeRef.current = onStateChange;
+  }, [onStateChange]);
+
+  useEffect(() => {
+    onRequestStageRef.current = onRequestStage;
+  }, [onRequestStage]);
+
+  useEffect(() => {
+    if (!isScrollDriven && controlledIndex !== undefined) {
+      setInternalState(clamp(controlledIndex, 1, Math.max(1, totalStates)));
     }
-  }, [currentStageIndex, isScrollDriven, onStateChange]);
+  }, [controlledIndex, isScrollDriven, totalStates]);
+
+  // Sync refs for the RAF loop to avoid stale closures
+  useEffect(() => {
+    spRef.current = sp;
+    scheduleDrawRef.current?.();
+  }, [sp]);
+
+  useEffect(() => {
+    isReducedMotionRef.current = isReducedMotion;
+    scheduleDrawRef.current?.();
+  }, [isReducedMotion]);
+
+  useEffect(() => {
+    isMobileRef.current = isMobile;
+    scheduleDrawRef.current?.();
+  }, [isMobile]);
+
+  useEffect(() => {
+    if (isScrollDriven && onStateChangeRef.current && lastReportedStageRef.current !== currentStageIndex) {
+      lastReportedStageRef.current = currentStageIndex;
+      onStateChangeRef.current(currentStageIndex);
+    }
+  }, [currentStageIndex, isScrollDriven]);
 
   useEffect(() => {
     const checkMobile = () => {
@@ -67,15 +101,32 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
     return () => window.removeEventListener('resize', checkMobile);
   }, []);
 
-  useEffect(() => {
-    let interval: ReturnType<typeof setInterval>;
-    if (isPlaying) {
-      interval = setInterval(() => {
-        setInternalState((prev) => (prev >= totalStates ? 1 : prev + 1));
-      }, 3500);
+  const goToStage = (target: number) => {
+    const clampedTarget = clamp(target, 1, Math.max(1, totalStates));
+    if (isScrollDriven) {
+      onRequestStageRef.current?.(clampedTarget);
+      return;
     }
+    setInternalState(clampedTarget);
+    onStateChangeRef.current?.(clampedTarget);
+  };
+
+  useEffect(() => {
+    if (!isPlaying || totalStates <= 1) return;
+    const interval = setInterval(() => {
+      if (isScrollDriven) {
+        const nextStage = currentStageIndex >= totalStates ? 1 : currentStageIndex + 1;
+        onRequestStageRef.current?.(nextStage);
+      } else {
+        setInternalState((prev) => {
+          const next = prev >= totalStates ? 1 : prev + 1;
+          onStateChangeRef.current?.(next);
+          return next;
+        });
+      }
+    }, 3500);
     return () => clearInterval(interval);
-  }, [isPlaying, totalStates]);
+  }, [isPlaying, totalStates, isScrollDriven, currentStageIndex]);
 
   // Main Canvas Rendering Loop with Intersection Observer
   useEffect(() => {
@@ -96,7 +147,7 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
       if (canvas.width !== logicalWidth * dpr || canvas.height !== logicalHeight * dpr) {
         canvas.width = logicalWidth * dpr;
         canvas.height = logicalHeight * dpr;
-        ctx.scale(dpr, dpr);
+        ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       }
     };
 
@@ -124,14 +175,9 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
       };
     };
 
-    const loop = (timestamp: number) => {
-      if (!isVisibleRef.current) {
-        animId = null;
-        return; // Suspend animation scheduling when off-screen
-      }
-
+    const drawFrame = (timestamp: number) => {
       resizeCanvas();
-      
+
       const delta = (timestamp - lastTime) * 0.001;
       lastTime = timestamp;
       if (!isReducedMotionRef.current) {
@@ -141,7 +187,7 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
       const mobile = isMobileRef.current;
       const sp = spRef.current;
       const frame = getCityFlowFrame(sp, animTime, isReducedMotionRef.current);
-      
+
       ctx.clearRect(0, 0, logicalWidth, logicalHeight);
       
       // Z=0 Infrastructure Floor
@@ -249,11 +295,8 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
         ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
         ctx.stroke();
 
-        // Moving Particles Z=5
+        // Moving Particles Z=5 (lightweight double-circle halo instead of expensive shadowBlur)
         if (!isReducedMotionRef.current) {
-          ctx.fillStyle = '#6C8CFF';
-          ctx.shadowColor = '#6C8CFF';
-          ctx.shadowBlur = 8;
           frame.rawParticles.forEach(pt => {
             const pEntry = rangeProgress(sp, pt.startWindow, pt.startWindow + 0.12);
             if (pEntry <= 0.01) return;
@@ -262,14 +305,19 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
             if (pt.vertical) { cx = pt.x!; cy = lerp(pt.yStart!, pt.yEnd!, loopT); }
             else if (pt.diag) { cx = lerp(pt.xStart!, pt.xEnd!, loopT); cy = lerp(pt.yStart!, pt.yEnd!, loopT); }
             else { cx = lerp(pt.xStart!, pt.xEnd!, loopT); cy = pt.y!; }
-            
+
             const pIso = projectIso(cx, cy, 5, frame, mobile);
-            ctx.globalAlpha = pEntry * 0.85;
+            ctx.fillStyle = '#6C8CFF';
+            ctx.globalAlpha = pEntry * 0.22;
+            ctx.beginPath();
+            ctx.arc(pIso.x, pIso.y, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.globalAlpha = pEntry * 0.88;
             ctx.beginPath();
             ctx.arc(pIso.x, pIso.y, 3, 0, Math.PI * 2);
             ctx.fill();
           });
-          ctx.shadowBlur = 0;
         }
         ctx.globalAlpha = 1.0;
       }
@@ -295,28 +343,28 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
 
       // Z=40: Anomaly & A* Routing
       if (frame.anomalyGlow > 0.01 || frame.aStarDrawProgress > 0.01) {
-        // Vertical Strut to J-05
-        if (frame.anomalyGlow > 0.01 && !mobile) {
+        // Anomaly ring & marker (rendered on both desktop and mobile)
+        if (frame.anomalyGlow > 0.01) {
           ctx.globalAlpha = frame.anomalyGlow;
           const f0 = projectIso(380, 240, 0, frame, mobile);
-          const fZ = projectIso(380, 240, 40, frame, mobile);
-          ctx.strokeStyle = '#F44336';
-          ctx.lineWidth = 1;
-          ctx.setLineDash([2, 2]);
-          ctx.beginPath();
-          ctx.moveTo(f0.x, f0.y); ctx.lineTo(fZ.x, fZ.y);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          
+          const fZ = projectIso(380, 240, mobile ? 0 : 40, frame, mobile);
+          if (!mobile) {
+            ctx.strokeStyle = '#F44336';
+            ctx.lineWidth = 1;
+            ctx.setLineDash([2, 2]);
+            ctx.beginPath();
+            ctx.moveTo(f0.x, f0.y); ctx.lineTo(fZ.x, fZ.y);
+            ctx.stroke();
+            ctx.setLineDash([]);
+          }
+
           // Anomaly expanding ring
           ctx.fillStyle = 'rgba(244, 67, 54, 0.12)';
           ctx.strokeStyle = '#F44336';
           ctx.lineWidth = 1.5;
           ctx.setLineDash([4, 4]);
           ctx.beginPath();
-          // To draw a proper isometric circle, we would scale context, but drawing a regular circle
-          // projected in screen space is fine for the stylized tech look.
-          ctx.arc(fZ.x, fZ.y, frame.anomalyRingRadius * (mobile ? 1 : frame.cameraScale), 0, Math.PI * 2);
+          ctx.arc(fZ.x, fZ.y, frame.anomalyRingRadius * (mobile ? 0.85 : frame.cameraScale), 0, Math.PI * 2);
           ctx.fill();
           ctx.stroke();
           ctx.setLineDash([]);
@@ -335,13 +383,11 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
         // A* Dynamic Route Z=40
         if (frame.aStarDrawProgress > 0.01) {
           ctx.globalAlpha = frame.aStarDrawProgress;
-          
+
           // Ground shadows for A* Route
           if (!mobile) {
-            ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-            ctx.lineWidth = 6;
-            ctx.shadowColor = '#000';
-            ctx.shadowBlur = 4;
+            ctx.strokeStyle = 'rgba(0,0,0,0.45)';
+            ctx.lineWidth = 7;
             ctx.beginPath();
             let s1 = projectIso(120, 240, 0, frame, mobile);
             let s2 = projectIso(120, 360, 0, frame, mobile);
@@ -350,29 +396,31 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
             let s5 = projectIso(680, 240, 0, frame, mobile);
             ctx.moveTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y); ctx.lineTo(s3.x, s3.y); ctx.lineTo(s4.x, s4.y); ctx.lineTo(s5.x, s5.y);
             ctx.stroke();
-            ctx.shadowBlur = 0;
           }
 
-          // Elevated A* Route
-          ctx.strokeStyle = '#6C8CFF';
-          ctx.lineWidth = 3.5;
-          ctx.shadowColor = '#6C8CFF';
-          ctx.shadowBlur = 6;
-          
           let e1 = projectIso(120, 240, 40, frame, mobile);
           let e2 = projectIso(120, 360, 40, frame, mobile);
           let e3 = projectIso(380, 360, 40, frame, mobile);
           let e4 = projectIso(680, 360, 40, frame, mobile);
           let e5 = projectIso(680, 240, 40, frame, mobile);
-          
-          // Simplified partial draw via canvas lineDash (not perfect for multiple segments but acceptable)
+
           ctx.setLineDash([frame.aStarTotalLength]);
           ctx.lineDashOffset = frame.aStarDashOffset;
+
+          // Lightweight halo stroke (replaces expensive shadowBlur)
+          ctx.strokeStyle = 'rgba(108, 140, 255, 0.25)';
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          ctx.moveTo(e1.x, e1.y); ctx.lineTo(e2.x, e2.y); ctx.lineTo(e3.x, e3.y); ctx.lineTo(e4.x, e4.y); ctx.lineTo(e5.x, e5.y);
+          ctx.stroke();
+
+          // Elevated A* Route
+          ctx.strokeStyle = '#6C8CFF';
+          ctx.lineWidth = 3.5;
           ctx.beginPath();
           ctx.moveTo(e1.x, e1.y); ctx.lineTo(e2.x, e2.y); ctx.lineTo(e3.x, e3.y); ctx.lineTo(e4.x, e4.y); ctx.lineTo(e5.x, e5.y);
           ctx.stroke();
           ctx.setLineDash([]);
-          ctx.shadowBlur = 0;
           
           // Vertical struts at junctions
           if (!mobile) {
@@ -395,36 +443,35 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
         
         // Ground Shadow
         if (!mobile) {
-          ctx.strokeStyle = 'rgba(0,0,0,0.6)';
-          ctx.lineWidth = 10;
-          ctx.shadowColor = '#000';
-          ctx.shadowBlur = 8;
+          ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+          ctx.lineWidth = 11;
           let s1 = projectIso(120, 120, 0, frame, mobile);
           let s2 = projectIso(680, 120, 0, frame, mobile);
           ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y); ctx.stroke();
-          ctx.shadowBlur = 0;
         }
 
         // Elevated Route
         let e1 = projectIso(120, 120, 70, frame, mobile);
         let e2 = projectIso(680, 120, 70, frame, mobile);
-        
+
         // Gradient
         const grad = ctx.createLinearGradient(e1.x, e1.y, e2.x, e2.y);
         grad.addColorStop(0, '#00E676');
         grad.addColorStop(1, '#6C8CFF');
-        
-        ctx.strokeStyle = grad;
-        ctx.lineWidth = 8;
-        ctx.shadowColor = '#00E676';
-        ctx.shadowBlur = 10;
-        
+
         const dist = Math.hypot(e2.x - e1.x, e2.y - e1.y);
         ctx.setLineDash([dist]);
         ctx.lineDashOffset = dist * (1 - frame.emergencyRouteDraw);
+
+        // Lightweight halo stroke
+        ctx.strokeStyle = 'rgba(0, 230, 118, 0.22)';
+        ctx.lineWidth = 14;
+        ctx.beginPath(); ctx.moveTo(e1.x, e1.y); ctx.lineTo(e2.x, e2.y); ctx.stroke();
+
+        ctx.strokeStyle = grad;
+        ctx.lineWidth = 8;
         ctx.beginPath(); ctx.moveTo(e1.x, e1.y); ctx.lineTo(e2.x, e2.y); ctx.stroke();
         ctx.setLineDash([]);
-        ctx.shadowBlur = 0;
 
         // Emergency Vehicle
         const vPos = projectIso(frame.emergencyVehicleX, 120, 70, frame, mobile);
@@ -448,15 +495,44 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
         ctx.globalAlpha = 1.0;
       }
 
+    };
+
+    const loop = (timestamp: number) => {
+      if (!isVisibleRef.current || isReducedMotionRef.current) {
+        animId = null;
+        return;
+      }
+      drawFrame(timestamp);
       animId = requestAnimationFrame(loop);
+    };
+
+    scheduleDrawRef.current = () => {
+      if (!isVisibleRef.current) return;
+      if (isReducedMotionRef.current) {
+        if (animId !== null) {
+          cancelAnimationFrame(animId);
+          animId = null;
+        }
+        drawFrame(performance.now());
+      } else if (animId === null) {
+        lastTime = performance.now();
+        animId = requestAnimationFrame(loop);
+      }
     };
 
     const observer = new IntersectionObserver(
       ([entry]) => {
         isVisibleRef.current = entry.isIntersecting;
-        if (entry.isIntersecting && animId === null) {
+        if (entry.isIntersecting) {
           lastTime = performance.now();
-          animId = requestAnimationFrame(loop);
+          if (isReducedMotionRef.current) {
+            drawFrame(lastTime);
+          } else if (animId === null) {
+            animId = requestAnimationFrame(loop);
+          }
+        } else if (animId !== null) {
+          cancelAnimationFrame(animId);
+          animId = null;
         }
       },
       { threshold: 0.05 }
@@ -465,6 +541,7 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
     if (containerRef.current) observer.observe(containerRef.current);
 
     return () => {
+      scheduleDrawRef.current = null;
       observer.disconnect();
       if (animId !== null) cancelAnimationFrame(animId);
     };
@@ -480,7 +557,7 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
         <div className="flex items-center gap-3">
           <span className="w-2 h-2 bg-[#6C8CFF] rounded-full animate-pulse"></span>
           <span className="text-[#e2e2e5] font-semibold">CITYFLOW SCROLL ENGINE</span>
-          <span className="text-[#444653]">|</span>
+          <span className="text-[#858999]">|</span>
           <span className="text-[#6C8CFF] font-medium">{stateData?.badge || 'STAGE 01'}</span>
         </div>
 
@@ -489,20 +566,24 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
             PROGRESS {(sp * 100).toFixed(0)}% · STAGE{' '}
             {String(currentStageIndex).padStart(2, '0')} / {String(totalStates).padStart(2, '0')}
           </span>
-          <div className="flex gap-1">
+          <div className="flex gap-1" role="group" aria-label="Simulation stages">
             {project.simulationStates.map((s, sIdx) => {
               const activeRatio = clamp((sp - (sIdx * (1 / totalStates))) / (1 / totalStates), 0, 1);
               return (
-                <div
+                <button
                   key={s.id}
-                  className="w-4 h-1.5 bg-[#1a1c1e] relative overflow-hidden"
-                  title={s.name}
+                  type="button"
+                  onClick={() => goToStage(s.id)}
+                  className="w-4 h-1.5 bg-[#1a1c1e] relative overflow-hidden cursor-pointer"
+                  title={`Stage ${s.id}: ${s.name}`}
+                  aria-label={`Jump to stage ${s.id}: ${s.name}`}
+                  aria-current={s.id === currentStageIndex ? 'step' : undefined}
                 >
                   <div
                     className="h-full bg-[#6C8CFF] transition-all duration-75"
                     style={{ width: `${activeRatio * 100}%` }}
                   />
-                </div>
+                </button>
               );
             })}
           </div>
@@ -606,21 +687,24 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
           {interactive && (
             <div className="flex items-center gap-2 self-end md:self-auto font-mono text-xs">
               <button
+                type="button"
                 onClick={() => {
-                  const target = Math.max(1, currentStageIndex - 1);
-                  setInternalState(target);
-                  if (onStateChange) onStateChange(target);
+                  setIsPlaying(false);
+                  goToStage(currentStageIndex - 1);
                 }}
                 disabled={currentStageIndex === 1}
                 className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
                 title="Previous Stage"
-                aria-label="Previous stage"
+                aria-label="Previous simulation stage"
               >
                 <ChevronLeft className="w-4 h-4" />
               </button>
 
               <button
-                onClick={() => setIsPlaying(!isPlaying)}
+                type="button"
+                onClick={() => setIsPlaying((prev) => !prev)}
+                aria-pressed={isPlaying}
+                aria-label={isPlaying ? 'Pause automatic stage progression' : 'Auto-play simulation stages'}
                 className="px-3 py-2 border border-[#222428] bg-[#08090A] text-[#e2e2e5] hover:text-[#6C8CFF] hover:border-[#6C8CFF] transition-colors flex items-center gap-1.5 text-[11px] uppercase tracking-wider"
               >
                 {isPlaying ? (
@@ -637,15 +721,15 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
               </button>
 
               <button
+                type="button"
                 onClick={() => {
-                  const target = Math.min(totalStates, currentStageIndex + 1);
-                  setInternalState(target);
-                  if (onStateChange) onStateChange(target);
+                  setIsPlaying(false);
+                  goToStage(currentStageIndex + 1);
                 }}
                 disabled={currentStageIndex === totalStates}
                 className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
                 title="Next Stage"
-                aria-label="Next stage"
+                aria-label="Next simulation stage"
               >
                 <ChevronRight className="w-4 h-4" />
               </button>
