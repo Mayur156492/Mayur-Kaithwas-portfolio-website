@@ -54,8 +54,11 @@ export const CaseStudyDesktopIndexRail: React.FC<CaseStudyIndexRailProps> = ({
             aria-valuenow={clampedProgress}
           >
             <div
-              className="h-full transition-[width] duration-100"
-              style={{ width: `${clampedProgress}%`, backgroundColor: accentColor }}
+              className="h-full w-full origin-left transition-transform duration-150 ease-out"
+              style={{
+                transform: `scaleX(${clampedProgress / 100})`,
+                backgroundColor: accentColor,
+              }}
             />
           </div>
         </div>
@@ -160,8 +163,11 @@ export const CaseStudyMobileIndexBar: React.FC<
       {/* Reading progress hairline */}
       <div className="w-full h-[2px] bg-[#1a1c1e] -mx-6 px-0 overflow-hidden">
         <div
-          className="h-full transition-[width] duration-100"
-          style={{ width: `${clampedProgress}%`, backgroundColor: accentColor }}
+          className="h-full w-full origin-left transition-transform duration-150 ease-out"
+          style={{
+            transform: `scaleX(${clampedProgress / 100})`,
+            backgroundColor: accentColor,
+          }}
         />
       </div>
     </div>

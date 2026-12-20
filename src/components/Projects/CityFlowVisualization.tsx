@@ -85,7 +85,8 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const isVisibleRef = useRef(false);
   const canvasRef = useRef<HTMLCanvasElement>(null);
-  const spRef = useRef(0);
+  const targetSpRef = useRef(0);
+  const displaySpRef = useRef(0);
   const isReducedMotionRef = useRef(isReducedMotion);
   const isMobileRef = useRef(isMobile);
   const selectedJunctionRef = useRef(selectedJunctionId);
@@ -124,12 +125,18 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
   }, [controlledIndex, isScrollDriven, totalStates]);
 
   useEffect(() => {
-    spRef.current = sp;
+    targetSpRef.current = sp;
+    if (isReducedMotionRef.current || isScrollDriven) {
+      displaySpRef.current = sp;
+    }
     scheduleDrawRef.current?.();
-  }, [sp]);
+  }, [sp, isScrollDriven]);
 
   useEffect(() => {
     isReducedMotionRef.current = isReducedMotion;
+    if (isReducedMotion) {
+      displaySpRef.current = targetSpRef.current;
+    }
     scheduleDrawRef.current?.();
   }, [isReducedMotion]);
 
@@ -267,10 +274,20 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
       lastTime = timestamp;
       if (!isReducedMotionRef.current) {
         animTime = (animTime + delta) % 1000;
+        // Smooth exponential damping from currently displayed progress to target stage progress
+        const diff = targetSpRef.current - displaySpRef.current;
+        if (Math.abs(diff) > 0.0005) {
+          const easeAlpha = 1 - Math.exp(-5.2 * delta);
+          displaySpRef.current += diff * easeAlpha;
+        } else {
+          displaySpRef.current = targetSpRef.current;
+        }
+      } else {
+        displaySpRef.current = targetSpRef.current;
       }
 
       const mobile = isMobileRef.current;
-      const spVal = spRef.current;
+      const spVal = displaySpRef.current;
       const frame = getCityFlowFrame(spVal, animTime, isReducedMotionRef.current);
       lastFrameRef.current = frame;
 
@@ -828,8 +845,8 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
                   aria-current={s.id === currentStageIndex ? 'step' : undefined}
                 >
                   <div
-                    className="h-full bg-[#00E5FF] transition-all duration-75"
-                    style={{ width: `${activeRatio * 100}%` }}
+                    className="h-full w-full bg-[#00E5FF] origin-left transition-transform duration-300 ease-out"
+                    style={{ transform: `scaleX(${activeRatio})` }}
                   />
                 </button>
               );

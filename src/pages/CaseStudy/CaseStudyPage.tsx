@@ -132,9 +132,9 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
       const revealSections = gsap.utils.toArray<HTMLElement>('.cs-section-reveal');
       revealSections.forEach((sec) => {
         gsap.from(sec, {
-          y: 14,
+          y: 12,
           opacity: 0,
-          duration: 0.48,
+          duration: 0.44,
           ease: 'power3.out',
           clearProps: 'transform,opacity',
           scrollTrigger: {
@@ -146,7 +146,14 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
       });
     }, article);
 
-    return () => ctx.revert();
+    const refreshId = requestAnimationFrame(() => {
+      ScrollTrigger.refresh();
+    });
+
+    return () => {
+      cancelAnimationFrame(refreshId);
+      ctx.revert();
+    };
   }, [slug]);
 
   // Active section & reading progress tracking via rAF-throttled passive scroll listener
@@ -395,7 +402,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
 
             {/* GOALS (Optional reusable section) */}
             {cs?.goals && cs.goals.items.length > 0 && (
-              <section id="goals" className="scroll-mt-32 border-b border-[#222428] pb-16">
+              <section id="goals" className="cs-section-reveal scroll-mt-32 border-b border-[#222428] pb-16">
                 <div
                   className="font-telemetry text-xs uppercase tracking-[0.14em] mb-3"
                   style={{ color: accent }}
@@ -423,7 +430,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
 
             {/* SYSTEM ARCHITECTURE */}
             {cs?.architecture && (
-              <section id="architecture" className="scroll-mt-32 border-b border-[#222428] pb-16">
+              <section id="architecture" className="cs-section-reveal scroll-mt-32 border-b border-[#222428] pb-16">
                 <div
                   className="font-telemetry text-xs uppercase tracking-[0.14em] mb-3"
                   style={{ color: accent }}
@@ -453,7 +460,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
               project.heroImage ||
               project.thumbnailImage ||
               project.systemPipeline?.length) && (
-              <section id="simulation" className="scroll-mt-32 border-b border-[#222428] pb-16">
+              <section id="simulation" className="cs-section-reveal scroll-mt-32 border-b border-[#222428] pb-16">
                 <div
                   className="font-telemetry text-xs uppercase tracking-[0.14em] mb-3 flex items-center gap-2"
                   style={{ color: accent }}
@@ -562,7 +569,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
 
             {/* KEY FEATURES (Optional reusable section) */}
             {cs?.keyFeatures && cs.keyFeatures.items.length > 0 && (
-              <section id="features" className="scroll-mt-32 border-b border-[#222428] pb-16">
+              <section id="features" className="cs-section-reveal scroll-mt-32 border-b border-[#222428] pb-16">
                 <div
                   className="font-telemetry text-xs uppercase tracking-[0.14em] mb-3"
                   style={{ color: accent }}
@@ -628,7 +635,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
 
             {/* RESULTS & OUTCOMES (Optional reusable section) */}
             {cs?.results && (cs.results.metrics?.length || cs.results.outcomes?.length) && (
-              <section id="results" className="scroll-mt-32 border-b border-[#222428] pb-16">
+              <section id="results" className="cs-section-reveal scroll-mt-32 border-b border-[#222428] pb-16">
                 <div
                   className="font-telemetry text-xs uppercase tracking-[0.14em] mb-3"
                   style={{ color: accent }}
@@ -673,7 +680,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
 
             {/* LIMITATIONS */}
             {cs?.limitations && cs.limitations.length > 0 && (
-              <section id="limitations" className="scroll-mt-32 border-b border-[#222428] pb-16">
+              <section id="limitations" className="cs-section-reveal scroll-mt-32 border-b border-[#222428] pb-16">
                 <div
                   className="font-telemetry text-xs uppercase tracking-[0.14em] mb-3"
                   style={{ color: accent }}
@@ -701,7 +708,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
 
             {/* FUTURE DIRECTIONS */}
             {cs?.futureImprovements && cs.futureImprovements.length > 0 && (
-              <section id="future" className="scroll-mt-32 border-b border-[#222428] pb-16">
+              <section id="future" className="cs-section-reveal scroll-mt-32 border-b border-[#222428] pb-16">
                 <div
                   className="font-telemetry text-xs uppercase tracking-[0.14em] mb-3"
                   style={{ color: accent }}
@@ -729,7 +736,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
 
             {/* KEY LEARNINGS */}
             {cs?.keyLearnings && cs.keyLearnings.length > 0 && (
-              <section id="learnings" className="scroll-mt-32 pb-8">
+              <section id="learnings" className="cs-section-reveal scroll-mt-32 pb-8">
                 <div
                   className="font-telemetry text-xs uppercase tracking-[0.14em] mb-3"
                   style={{ color: accent }}

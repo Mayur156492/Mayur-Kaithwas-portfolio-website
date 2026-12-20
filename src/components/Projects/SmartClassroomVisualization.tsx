@@ -92,11 +92,18 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
   const containerRef = useRef<HTMLDivElement>(null);
   const isVisibleRef = useRef(false);
   const animTimeRef = useRef(0);
+  const targetSpRef = useRef(0);
+  const displaySpRef = useRef(0);
+  const fanAngleRef = useRef(0);
+  const isReducedMotionRef = useRef(isReducedMotion);
+  const scheduleRenderRef = useRef<(() => void) | null>(null);
   const fanBladesRef = useRef<SVGGElement>(null);
+  const dhtTempTextRef = useRef<SVGTSpanElement>(null);
   const dhtPulseRef = useRef<SVGCircleElement>(null);
   const ldrPulseRef = useRef<SVGCircleElement>(null);
   const buzzerPulseRef = useRef<SVGCircleElement>(null);
   const buzzerRingRef = useRef<SVGCircleElement>(null);
+  const buzzerCoreRef = useRef<SVGCircleElement>(null);
   const motorPulseRef = useRef<SVGCircleElement>(null);
   const onStateChangeRef = useRef(onStateChange);
   const onRequestStageRef = useRef(onRequestStage);
@@ -172,14 +179,52 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
     [sp, isReducedMotion]
   );
 
-  const frameRef = useRef(frame);
-  frameRef.current = frame;
-
-  // Single IntersectionObserver-gated RAF loop for living sensor pulses, alarm rings & motor blades
   useEffect(() => {
-    const applyImperative = (t: number, f: typeof frame) => {
+    targetSpRef.current = sp;
+    if (isReducedMotionRef.current || isScrollDriven) {
+      displaySpRef.current = sp;
+    }
+    scheduleRenderRef.current?.();
+  }, [sp, isScrollDriven]);
+
+  useEffect(() => {
+    isReducedMotionRef.current = isReducedMotion;
+    if (isReducedMotion) {
+      displaySpRef.current = targetSpRef.current;
+    }
+    scheduleRenderRef.current?.();
+  }, [isReducedMotion]);
+
+  // Persistent single IntersectionObserver-gated RAF loop (never restarts on stage change)
+  useEffect(() => {
+    const applyImperative = (delta: number) => {
+      if (!isReducedMotionRef.current) {
+        const diff = targetSpRef.current - displaySpRef.current;
+        if (Math.abs(diff) > 0.0005) {
+          displaySpRef.current += diff * (1 - Math.exp(-5.0 * delta));
+        } else {
+          displaySpRef.current = targetSpRef.current;
+        }
+        animTimeRef.current = (animTimeRef.current + delta) % 1000;
+      } else {
+        displaySpRef.current = targetSpRef.current;
+      }
+
+      const t = animTimeRef.current;
+      const f = getSmartClassroomFrame(displaySpRef.current, t, isReducedMotionRef.current);
+
+      // Smoothly ramping temperature readout in DHT11 SVG module
+      if (dhtTempTextRef.current) {
+        dhtTempTextRef.current.textContent = `${f.currentTemp.toFixed(1)}°C`;
+      }
+
+      // Smooth piezo buzzer core radius transition
+      if (buzzerCoreRef.current) {
+        buzzerCoreRef.current.setAttribute('r', lerp(12, 15.5, f.buzzerIntensity).toFixed(2));
+      }
+
       // 1. Continuous DHT11 -> ESP32 signal pulse (M 160 100 -> 290 100 -> 290 170 -> 320 170)
-      if (dhtPulseRef.current) {
+      if (dhtPulseRef.current && !isReducedMotionRef.current) {
         const p = (t * 0.55) % 1.0;
         let cx = 160;
         let cy = 100;
@@ -198,7 +243,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
       }
 
       // 2. Continuous LDR -> ESP32 signal pulse (M 160 260 -> 290 260 -> 290 220 -> 320 220)
-      if (ldrPulseRef.current) {
+      if (ldrPulseRef.current && !isReducedMotionRef.current) {
         const p = (t * 0.48 + 0.45) % 1.0;
         let cx = 160;
         let cy = 260;
@@ -219,7 +264,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
       // 3. Alarm signal pulse & acoustic ring when fire alert or override is active
       const alarmActive = f.isFireAlert || f.isOverridden;
       if (buzzerPulseRef.current) {
-        if (alarmActive) {
+        if (alarmActive && !isReducedMotionRef.current) {
           const p = (t * 1.1) % 1.0;
           let cx = 460;
           let cy = 170;
@@ -242,7 +287,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
       }
 
       if (buzzerRingRef.current) {
-        if (alarmActive) {
+        if (alarmActive && !isReducedMotionRef.current) {
           const ringPhase = (t * 1.3) % 1.0;
           buzzerRingRef.current.setAttribute('r', lerp(14, 30, ringPhase).toFixed(1));
           buzzerRingRef.current.setAttribute('opacity', (1 - ringPhase).toFixed(2));
@@ -251,56 +296,72 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
         }
       }
 
-      // 4. Motor drive signal pulse + fan blade rotation when motor is running
+      // 4. Motor drive signal pulse + smooth integrated fan rotation (spin-up & spin-down)
       if (motorPulseRef.current) {
-        if (f.isMotorRunning) {
+        if (f.motorDriveVoltage > 0.05 && !isReducedMotionRef.current) {
           const p = (t * 1.0) % 1.0;
           const cx = p < 0.65 ? lerp(460, 540, p / 0.65) : lerp(640, 680, (p - 0.65) / 0.35);
           const cy = p < 0.65 ? 235 : 245;
           motorPulseRef.current.setAttribute('cx', cx.toFixed(1));
           motorPulseRef.current.setAttribute('cy', cy.toFixed(1));
-          motorPulseRef.current.setAttribute('opacity', '1');
+          motorPulseRef.current.setAttribute('opacity', clamp(f.motorDriveVoltage, 0, 1).toFixed(2));
         } else {
           motorPulseRef.current.setAttribute('opacity', '0');
         }
       }
 
       if (fanBladesRef.current) {
-        const angle = f.isMotorRunning
-          ? getSmartClassroomFrame(f.sp, t, false).motorRotationAngle
-          : 0;
-        fanBladesRef.current.setAttribute('transform', `translate(40, 40) rotate(${angle})`);
+        if (isReducedMotionRef.current) {
+          fanAngleRef.current = f.isMotorRunning ? 45 : 0;
+        } else if (f.motorDriveVoltage > 0.01) {
+          fanAngleRef.current = (fanAngleRef.current + delta * 360 * f.motorDriveVoltage) % 360;
+        }
+        fanBladesRef.current.setAttribute(
+          'transform',
+          `translate(40, 40) rotate(${fanAngleRef.current.toFixed(1)})`
+        );
       }
     };
-
-    if (isReducedMotion) {
-      const staticAngle = frameRef.current.isMotorRunning ? 45 : 0;
-      fanBladesRef.current?.setAttribute('transform', `translate(40, 40) rotate(${staticAngle})`);
-      return;
-    }
 
     let animId: number | null = null;
     let lastTime = performance.now();
 
     const loop = (time: number) => {
-      if (!isVisibleRef.current) {
+      if (!isVisibleRef.current || isReducedMotionRef.current) {
         animId = null;
         return;
       }
       const delta = Math.min(0.05, Math.max(0, (time - lastTime) * 0.001));
       lastTime = time;
-      animTimeRef.current = (animTimeRef.current + delta) % 1000;
-      applyImperative(animTimeRef.current, frameRef.current);
+      applyImperative(delta);
       animId = requestAnimationFrame(loop);
+    };
+
+    scheduleRenderRef.current = () => {
+      if (!isVisibleRef.current) return;
+      if (isReducedMotionRef.current) {
+        if (animId !== null) {
+          cancelAnimationFrame(animId);
+          animId = null;
+        }
+        applyImperative(0);
+      } else if (animId === null) {
+        lastTime = performance.now();
+        animId = requestAnimationFrame(loop);
+      }
     };
 
     const observer = new IntersectionObserver(
       ([entry]) => {
         isVisibleRef.current = entry.isIntersecting;
-        if (entry.isIntersecting && animId === null) {
+        if (entry.isIntersecting) {
           lastTime = performance.now();
-          animId = requestAnimationFrame(loop);
-        } else if (!entry.isIntersecting && animId !== null) {
+          if (isReducedMotionRef.current) {
+            applyImperative(0);
+          } else if (animId === null) {
+            animId = requestAnimationFrame(loop);
+          }
+        } else if (animId !== null) {
           cancelAnimationFrame(animId);
           animId = null;
         }
@@ -309,12 +370,14 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
     );
 
     if (containerRef.current) observer.observe(containerRef.current);
+    applyImperative(0);
 
     return () => {
+      scheduleRenderRef.current = null;
       observer.disconnect();
       if (animId !== null) cancelAnimationFrame(animId);
     };
-  }, [isReducedMotion, sp]);
+  }, []);
 
   const {
     currentTemp,
@@ -407,8 +470,8 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
                   aria-current={s.id === currentStageIndex ? 'step' : undefined}
                 >
                   <div
-                    className="h-full bg-[#F59E0B] transition-all duration-75"
-                    style={{ width: `${activeRatio * 100}%` }}
+                    className="h-full w-full bg-[#F59E0B] origin-left transition-transform duration-300 ease-out"
+                    style={{ transform: `scaleX(${activeRatio})` }}
                   />
                 </button>
               );
@@ -438,6 +501,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
               stroke={currentTemp >= 30 ? '#F87171' : '#F59E0B'}
               strokeOpacity="0.65"
               strokeWidth="2.5"
+              style={{ transition: 'stroke 280ms ease' }}
             />
             {/* LDR -> ESP32 GPIO 34 */}
             <path
@@ -453,6 +517,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
               fill="none"
               stroke={alarmActive ? '#F87171' : '#2a2d35'}
               strokeWidth={alarmActive ? '3.5' : '2.5'}
+              style={{ transition: 'stroke 280ms ease, stroke-width 280ms ease' }}
             />
             {/* ESP32 Logic -> L293D Driver */}
             <path
@@ -460,6 +525,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
               fill="none"
               stroke={isMotorRunning ? '#34D399' : '#2a2d35'}
               strokeWidth="2.5"
+              style={{ transition: 'stroke 280ms ease' }}
             />
             {/* L293D -> DC Fan Motor */}
             <path
@@ -467,6 +533,7 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
               fill="none"
               stroke={isMotorRunning ? '#34D399' : '#2a2d35'}
               strokeWidth="3.5"
+              style={{ transition: 'stroke 280ms ease' }}
             />
             {/* Isolated 9V External Rail */}
             <path
@@ -516,7 +583,10 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
               </text>
               <text x="12" y="43" className="font-mono text-[9px] fill-[#A1A8B8]">
                 TEMP:{' '}
-                <tspan className={currentTemp >= 30 ? 'fill-[#F87171] font-bold' : 'fill-[#34D399]'}>
+                <tspan
+                  ref={dhtTempTextRef}
+                  className={currentTemp >= 30 ? 'fill-[#F87171] font-bold' : 'fill-[#34D399]'}
+                >
                   {currentTemp.toFixed(1)}°C
                 </tspan>
               </text>
@@ -636,12 +706,14 @@ export const SmartClassroomVisualization: React.FC<SmartClassroomVisualizationPr
                 opacity="0"
               />
               <circle
+                ref={buzzerCoreRef}
                 cx="57"
                 cy="48"
                 r={lerp(12, 15, buzzerIntensity)}
                 fill={alarmActive ? '#F87171' : '#1a1c1e'}
                 stroke="#2a2d35"
                 strokeWidth="2"
+                style={{ transition: 'fill 260ms ease' }}
               />
               <text
                 x="57"

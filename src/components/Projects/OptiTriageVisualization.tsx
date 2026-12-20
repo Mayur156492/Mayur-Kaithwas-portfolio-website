@@ -1,4 +1,4 @@
-import React, { useState, useEffect, useRef, useMemo } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { ProjectEntry, ProjectMeta } from '../../types/index';
 import { Play, Pause, ChevronRight, ChevronLeft, CheckCircle2, Wifi, Activity } from 'lucide-react';
 import { clamp, lerp } from '../../utils/interpolation';
@@ -22,6 +22,8 @@ interface SimulatedCase {
   hrv: string;
   rr: string;
   sqi: string;
+  freqMult: number;
+  peakFreqLabel: string;
   note: string;
 }
 
@@ -34,6 +36,8 @@ const SIMULATED_CASES: SimulatedCase[] = [
     hrv: '42 ms',
     rr: '16 BrPM',
     sqi: '94% HIGH',
+    freqMult: 1.0,
+    peakFreqLabel: '1.23Hz',
     note: 'Baseline optical lock · NEWS2 Tier: Green (Routine Queue)',
   },
   {
@@ -44,6 +48,8 @@ const SIMULATED_CASES: SimulatedCase[] = [
     hrv: '24 ms',
     rr: '21 BrPM',
     sqi: '89% VALID',
+    freqMult: 1.28,
+    peakFreqLabel: '1.73Hz',
     note: 'Elevated cardiac & respiratory harmonic · NEWS2 Tier: Amber',
   },
   {
@@ -54,16 +60,28 @@ const SIMULATED_CASES: SimulatedCase[] = [
     hrv: '16 ms',
     rr: '25 BrPM',
     sqi: '91% VALID',
+    freqMult: 1.55,
+    peakFreqLabel: '2.10Hz',
     note: 'High-priority tachycardia threshold · NEWS2 Tier: Red',
   },
 ];
 
+const FFT_BASE_BARS = [
+  { freq: '0.6Hz', height: 14, isPeak: false },
+  { freq: '0.8Hz', height: 24, isPeak: false },
+  { freq: '1.0Hz', height: 42, isPeak: false },
+  { freq: '1.23Hz', height: 86, isPeak: true },
+  { freq: '1.5Hz', height: 34, isPeak: false },
+  { freq: '1.8Hz', height: 18, isPeak: false },
+  { freq: '2.1Hz', height: 10, isPeak: false },
+  { freq: '2.5Hz', height: 6, isPeak: false },
+];
+
 function buildWavePath(
-  t: number,
+  phaseAcc: number,
   yOffset: number,
   amp: number,
   phase: number,
-  freq: number,
   xCompression = 1.0
 ): string {
   const width = 340;
@@ -72,7 +90,7 @@ function buildWavePath(
   for (let i = 0; i <= pointsCount; i++) {
     const normX = i / pointsCount;
     const x = normX * width;
-    const waveT = normX * 12 * xCompression + t * freq + phase;
+    const waveT = normX * 12 * xCompression + phaseAcc + phase;
     const primary = Math.sin(waveT);
     const harmonic = 0.35 * Math.sin(waveT * 2 + 0.4);
     const notch = 0.16 * Math.sin(waveT * 4);
@@ -97,16 +115,36 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
 
   const containerRef = useRef<HTMLDivElement>(null);
   const isVisibleRef = useRef(false);
-  const animTimeRef = useRef(0);
+  const targetSpRef = useRef(0);
+  const displaySpRef = useRef(0);
+  const wavePhaseRef = useRef(0);
+  const scanPhaseRef = useRef(0);
+  const targetFreqRef = useRef(1.0);
+  const displayFreqRef = useRef(1.0);
+  const isReducedMotionRef = useRef(isReducedMotion);
+  const scheduleRenderRef = useRef<(() => void) | null>(null);
   const onStateChangeRef = useRef(onStateChange);
   const onRequestStageRef = useRef(onRequestStage);
   const lastReportedStageRef = useRef<number | null>(null);
 
+  // Imperative SVG refs (zero React setState per animation frame)
   const scanLineRef = useRef<SVGRectElement>(null);
+  const faceGroupRef = useRef<SVGGElement>(null);
+  const faceEllipseRef = useRef<SVGEllipseElement>(null);
+  const roiForeheadRef = useRef<SVGGElement>(null);
+  const roiLeftCheekRef = useRef<SVGGElement>(null);
+  const roiRightCheekRef = useRef<SVGGElement>(null);
+  const extractGroupRef = useRef<SVGGElement>(null);
+  const extractLine1Ref = useRef<SVGLineElement>(null);
+  const extractLine2Ref = useRef<SVGLineElement>(null);
+  const rgbGroupRef = useRef<SVGGElement>(null);
   const redPathRef = useRef<SVGPathElement>(null);
   const greenPathRef = useRef<SVGPathElement>(null);
   const bluePathRef = useRef<SVGPathElement>(null);
+  const chromGroupRef = useRef<SVGGElement>(null);
   const chromPathRef = useRef<SVGPathElement>(null);
+  const fftGroupRef = useRef<SVGGElement>(null);
+  const fftBarRectRefs = useRef<Array<SVGRectElement | null>>([]);
 
   const totalStates = project.simulationStates.length;
 
@@ -122,6 +160,9 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
     ? Math.min(totalStates, Math.floor(sp * (totalStates - 0.001)) + 1)
     : standaloneStage;
 
+  const selectedCase =
+    SIMULATED_CASES.find((c) => c.id === selectedCaseId) || SIMULATED_CASES[0];
+
   useEffect(() => {
     onStateChangeRef.current = onStateChange;
   }, [onStateChange]);
@@ -135,6 +176,31 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
       setInternalState(clamp(controlledIndex, 1, Math.max(1, totalStates)));
     }
   }, [controlledIndex, isScrollDriven, totalStates]);
+
+  useEffect(() => {
+    targetSpRef.current = sp;
+    if (isReducedMotionRef.current || isScrollDriven) {
+      displaySpRef.current = sp;
+    }
+    scheduleRenderRef.current?.();
+  }, [sp, isScrollDriven]);
+
+  useEffect(() => {
+    targetFreqRef.current = selectedCase.freqMult;
+    if (isReducedMotionRef.current) {
+      displayFreqRef.current = selectedCase.freqMult;
+    }
+    scheduleRenderRef.current?.();
+  }, [selectedCase.freqMult]);
+
+  useEffect(() => {
+    isReducedMotionRef.current = isReducedMotion;
+    if (isReducedMotion) {
+      displaySpRef.current = targetSpRef.current;
+      displayFreqRef.current = targetFreqRef.current;
+    }
+    scheduleRenderRef.current?.();
+  }, [isReducedMotion]);
 
   useEffect(() => {
     if (isScrollDriven && onStateChangeRef.current && lastReportedStageRef.current !== currentStageIndex) {
@@ -170,89 +236,147 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
     return () => clearInterval(interval);
   }, [isPlaying, totalStates, isScrollDriven, currentStageIndex]);
 
-  const stateData =
-    project.simulationStates[currentStageIndex - 1] || project.simulationStates[0];
-
-  const frame = useMemo(
-    () => getOptiTriageFrame(sp, 0, isReducedMotion),
-    [sp, isReducedMotion]
-  );
-  const frameRef = useRef(frame);
-  frameRef.current = frame;
-
-  const selectedCase =
-    SIMULATED_CASES.find((c) => c.id === selectedCaseId) || SIMULATED_CASES[0];
-  const caseFreqMultiplier =
-    selectedCase.tier === 'URGENT' ? 1.55 : selectedCase.tier === 'PRIORITY' ? 1.28 : 1.0;
-  const caseFreqRef = useRef(caseFreqMultiplier);
-  caseFreqRef.current = caseFreqMultiplier;
-
-  // Imperative SVG waveform + optical scanline RAF loop (zero React setState/frame)
+  // Persistent single IntersectionObserver-gated RAF loop (never restarts on stage or case change)
   useEffect(() => {
-    const updateImperativeElements = (t: number, f: typeof frame, freqMult: number) => {
-      // Optical vertical scan sweep inside left camera frame
-      if (scanLineRef.current) {
-        const scanY = 26 + ((t * 28) % 176);
-        scanLineRef.current.setAttribute('y', String(scanY));
+    const applyImperativeFrame = (delta: number) => {
+      if (!isReducedMotionRef.current) {
+        // Smooth exponential damping toward target stage & waveform frequency
+        const spDiff = targetSpRef.current - displaySpRef.current;
+        if (Math.abs(spDiff) > 0.0005) {
+          displaySpRef.current += spDiff * (1 - Math.exp(-5.4 * delta));
+        } else {
+          displaySpRef.current = targetSpRef.current;
+        }
+
+        const freqDiff = targetFreqRef.current - displayFreqRef.current;
+        if (Math.abs(freqDiff) > 0.001) {
+          displayFreqRef.current += freqDiff * (1 - Math.exp(-6.0 * delta));
+        } else {
+          displayFreqRef.current = targetFreqRef.current;
+        }
+
+        wavePhaseRef.current = (wavePhaseRef.current + delta * 3.4 * displayFreqRef.current) % (Math.PI * 200);
+        scanPhaseRef.current = (scanPhaseRef.current + delta * 68) % 176;
+      } else {
+        displaySpRef.current = targetSpRef.current;
+        displayFreqRef.current = targetFreqRef.current;
       }
 
-      const effRgbVis = Math.max(0.45, f.rgbVisibility);
-      if (effRgbVis > 0.02) {
-        redPathRef.current?.setAttribute(
-          'd',
-          buildWavePath(t, f.rgbRedOffset, 10 * f.rgbAmpMultiplier, 0, freqMult)
-        );
-        greenPathRef.current?.setAttribute(
-          'd',
-          buildWavePath(t, f.rgbGreenOffset, 15 * f.rgbAmpMultiplier, 0.6, freqMult)
-        );
-        bluePathRef.current?.setAttribute(
-          'd',
-          buildWavePath(t, f.rgbBlueOffset, 9 * f.rgbAmpMultiplier, 1.2, freqMult)
-        );
+      const f = getOptiTriageFrame(displaySpRef.current, 0, isReducedMotionRef.current);
+
+      // 1. Continuous optical scanline sweep
+      if (scanLineRef.current && !isReducedMotionRef.current) {
+        scanLineRef.current.setAttribute('y', (24 + scanPhaseRef.current).toFixed(1));
       }
 
-      const effChromAmp = Math.max(0.28, f.chromAmplitude);
+      // 2. Smooth face contour & ROI transitions
+      const faceOp = Math.max(0.72, f.faceOutlineProgress);
+      faceGroupRef.current?.setAttribute('opacity', faceOp.toFixed(3));
+      if (faceEllipseRef.current) {
+        const dash = f.faceOutlineProgress > 0.05 ? f.faceDashOffset : 0;
+        faceEllipseRef.current.setAttribute('stroke-dashoffset', dash.toFixed(1));
+      }
+
+      const fRoi = Math.max(0.45, f.roiForehead);
+      const lRoi = Math.max(0.35, f.roiLeftCheek);
+      const rRoi = Math.max(0.35, f.roiRightCheek);
+      roiForeheadRef.current?.setAttribute('opacity', fRoi.toFixed(3));
+      roiLeftCheekRef.current?.setAttribute('opacity', lRoi.toFixed(3));
+      roiRightCheekRef.current?.setAttribute('opacity', rRoi.toFixed(3));
+
+      // 3. Smooth data extraction buses
+      extractGroupRef.current?.setAttribute('opacity', f.extractionPathProgress.toFixed(3));
+      const ex1 = lerp(178, 282, f.extractionPathProgress).toFixed(1);
+      const ex2 = lerp(188, 282, f.extractionPathProgress).toFixed(1);
+      extractLine1Ref.current?.setAttribute('x2', ex1);
+      extractLine2Ref.current?.setAttribute('x2', ex2);
+
+      // 4. Smooth RGB & CHROM waveforms
+      const rgbOp = Math.max(0.42, f.rgbVisibility);
+      rgbGroupRef.current?.setAttribute('opacity', rgbOp.toFixed(3));
+      const phaseAcc = isReducedMotionRef.current ? 0 : wavePhaseRef.current;
+
+      redPathRef.current?.setAttribute(
+        'd',
+        buildWavePath(phaseAcc, f.rgbRedOffset, 10 * f.rgbAmpMultiplier, 0)
+      );
+      greenPathRef.current?.setAttribute(
+        'd',
+        buildWavePath(phaseAcc, f.rgbGreenOffset, 15 * f.rgbAmpMultiplier, 0.6)
+      );
+      bluePathRef.current?.setAttribute(
+        'd',
+        buildWavePath(phaseAcc, f.rgbBlueOffset, 9 * f.rgbAmpMultiplier, 1.2)
+      );
+
+      const chromOp = Math.max(0.35, f.chromAmplitude) * f.chromFaintBackground;
+      chromGroupRef.current?.setAttribute('opacity', chromOp.toFixed(3));
       chromPathRef.current?.setAttribute(
         'd',
         buildWavePath(
-          t,
+          phaseAcc,
           60,
-          lerp(10, 22, effChromAmp),
+          lerp(10, 22, Math.max(0.28, f.chromAmplitude)),
           0.6,
-          freqMult,
           lerp(1.0, 1.8, f.chromCompression)
         )
       );
+      chromPathRef.current?.setAttribute(
+        'stroke-width',
+        lerp(1.6, 2.4, f.chromDominance).toFixed(2)
+      );
+
+      // 5. Smooth FFT spectral bar growth/shrink
+      fftGroupRef.current?.setAttribute('opacity', f.fftBarsGrow.toFixed(3));
+      FFT_BASE_BARS.forEach((bar, idx) => {
+        const rect = fftBarRectRefs.current[idx];
+        if (!rect) return;
+        const barH = lerp(0, bar.height, f.fftBarsGrow);
+        rect.setAttribute('height', barH.toFixed(1));
+        rect.setAttribute('y', (95 - barH).toFixed(1));
+        rect.setAttribute('stroke-width', bar.isPeak && f.peakEmphasis > 0.1 ? '1.8' : '1');
+      });
     };
-
-    const initialT = isReducedMotion ? 0 : animTimeRef.current * 3.2;
-    updateImperativeElements(initialT, frameRef.current, caseFreqRef.current);
-
-    if (isReducedMotion) return;
 
     let animId: number | null = null;
     let lastTime = performance.now();
 
     const loop = (time: number) => {
-      if (!isVisibleRef.current) {
+      if (!isVisibleRef.current || isReducedMotionRef.current) {
         animId = null;
         return;
       }
       const delta = Math.min(0.05, Math.max(0, (time - lastTime) * 0.001));
       lastTime = time;
-      animTimeRef.current = (animTimeRef.current + delta) % 1000;
-      updateImperativeElements(animTimeRef.current * 3.2, frameRef.current, caseFreqRef.current);
+      applyImperativeFrame(delta);
       animId = requestAnimationFrame(loop);
+    };
+
+    scheduleRenderRef.current = () => {
+      if (!isVisibleRef.current) return;
+      if (isReducedMotionRef.current) {
+        if (animId !== null) {
+          cancelAnimationFrame(animId);
+          animId = null;
+        }
+        applyImperativeFrame(0);
+      } else if (animId === null) {
+        lastTime = performance.now();
+        animId = requestAnimationFrame(loop);
+      }
     };
 
     const observer = new IntersectionObserver(
       ([entry]) => {
         isVisibleRef.current = entry.isIntersecting;
-        if (entry.isIntersecting && animId === null) {
+        if (entry.isIntersecting) {
           lastTime = performance.now();
-          animId = requestAnimationFrame(loop);
-        } else if (!entry.isIntersecting && animId !== null) {
+          if (isReducedMotionRef.current) {
+            applyImperativeFrame(0);
+          } else if (animId === null) {
+            animId = requestAnimationFrame(loop);
+          }
+        } else if (animId !== null) {
           cancelAnimationFrame(animId);
           animId = null;
         }
@@ -261,43 +385,17 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
     );
 
     if (containerRef.current) observer.observe(containerRef.current);
+    applyImperativeFrame(0);
 
     return () => {
+      scheduleRenderRef.current = null;
       observer.disconnect();
       if (animId !== null) cancelAnimationFrame(animId);
     };
-  }, [isReducedMotion, sp, selectedCaseId]);
+  }, []);
 
-  // Living baseline floors so Stage 1 immediately feels like an active optical workstation
-  const camOpacity = Math.max(0.9, frame.cameraFrameOpacity);
-  const faceOpacity = Math.max(0.72, frame.faceOutlineProgress);
-  const faceDash = frame.faceOutlineProgress > 0.05 ? frame.faceDashOffset : 0;
-  const eyeOpacity = Math.max(0.55, frame.landmarksEyes);
-  const noseOpacity = Math.max(0.45, frame.landmarksNose);
-  const mouthOpacity = Math.max(0.45, frame.landmarksMouth);
-  const contourOpacity = Math.max(0.45, frame.landmarksContour);
-  const foreheadRoi = Math.max(0.45, frame.roiForehead);
-  const leftCheekRoi = Math.max(0.35, frame.roiLeftCheek);
-  const rightCheekRoi = Math.max(0.35, frame.roiRightCheek);
-  const rgbOpacity = Math.max(0.42, frame.rgbVisibility);
-  const chromOpacity = Math.max(0.35, frame.chromAmplitude) * frame.chromFaintBackground;
-
-  const fftBars = [
-    { freq: '0.6Hz', height: 14, isPeak: false },
-    { freq: '0.8Hz', height: 24, isPeak: false },
-    { freq: '1.0Hz', height: 42, isPeak: false },
-    {
-      freq: selectedCase.tier === 'URGENT' ? '2.1Hz' : selectedCase.tier === 'PRIORITY' ? '1.7Hz' : '1.23Hz',
-      height: 86,
-      isPeak: true,
-    },
-    { freq: '1.5Hz', height: 34, isPeak: false },
-    { freq: '1.8Hz', height: 18, isPeak: false },
-    { freq: '2.1Hz', height: 10, isPeak: false },
-    { freq: '2.5Hz', height: 6, isPeak: false },
-  ];
-
-  const initialWaveT = isReducedMotion ? 0 : animTimeRef.current * 3.2;
+  const stateData =
+    project.simulationStates[currentStageIndex - 1] || project.simulationStates[0];
 
   return (
     <div
@@ -343,8 +441,8 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                   aria-current={s.id === currentStageIndex ? 'step' : undefined}
                 >
                   <div
-                    className="h-full bg-[#34D399] transition-all duration-75"
-                    style={{ width: `${activeRatio * 100}%` }}
+                    className="h-full w-full bg-[#34D399] origin-left transition-transform duration-300 ease-out"
+                    style={{ transform: `scaleX(${activeRatio})` }}
                   />
                 </button>
               );
@@ -383,7 +481,6 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                 fill="#0A120F"
                 stroke="#222428"
                 strokeWidth="1.5"
-                opacity={camOpacity}
               />
 
               {/* Animated Optical Scanline Sweep */}
@@ -399,7 +496,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
               )}
 
               {/* Viewfinder Reticle Corners */}
-              <g opacity={camOpacity}>
+              <g>
                 <path d="M 18 36 L 18 18 L 36 18" stroke="#34D399" strokeWidth="2" fill="none" />
                 <path d="M 264 18 L 282 18 L 282 36" stroke="#34D399" strokeWidth="2" fill="none" />
                 <path d="M 18 204 L 18 222 L 36 222" stroke="#34D399" strokeWidth="2" fill="none" />
@@ -407,8 +504,9 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
               </g>
 
               {/* Face Contour */}
-              <g opacity={faceOpacity}>
+              <g ref={faceGroupRef} opacity="0.8">
                 <ellipse
+                  ref={faceEllipseRef}
                   cx="150"
                   cy="120"
                   rx="62"
@@ -417,7 +515,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                   stroke="#34D399"
                   strokeWidth="1.4"
                   strokeDasharray="500"
-                  strokeDashoffset={faceDash}
+                  strokeDashoffset="0"
                 />
                 <ellipse cx="126" cy="106" rx="10" ry="5" fill="none" stroke="#34D399" strokeWidth="1" opacity="0.7" />
                 <ellipse cx="174" cy="106" rx="10" ry="5" fill="none" stroke="#34D399" strokeWidth="1" opacity="0.7" />
@@ -426,35 +524,21 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
               </g>
 
               {/* Facial Landmarks */}
-              <g opacity={eyeOpacity}>
+              <g opacity="0.75">
                 {[
                   [116, 106],
                   [136, 106],
                   [164, 106],
                   [184, 106],
-                ].map(([x, y], i) => (
-                  <circle key={`e-${i}`} cx={x} cy={y} r="1.7" fill="#00E5FF" />
-                ))}
-              </g>
-              <g opacity={noseOpacity}>
-                {[
                   [150, 110],
                   [146, 130],
                   [154, 130],
-                ].map(([x, y], i) => (
-                  <circle key={`n-${i}`} cx={x} cy={y} r="1.7" fill="#00E5FF" />
-                ))}
-              </g>
-              <g opacity={mouthOpacity}>
-                {[
                   [136, 154],
                   [150, 163],
                   [164, 154],
                 ].map(([x, y], i) => (
-                  <circle key={`m-${i}`} cx={x} cy={y} r="1.7" fill="#00E5FF" />
+                  <circle key={`lm-${i}`} cx={x} cy={y} r="1.7" fill="#00E5FF" />
                 ))}
-              </g>
-              <g opacity={contourOpacity}>
                 {[
                   [135, 70],
                   [150, 66],
@@ -465,12 +549,12 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                   [150, 186],
                   [165, 178],
                 ].map(([x, y], i) => (
-                  <circle key={`c-${i}`} cx={x} cy={y} r="1.5" fill="#34D399" />
+                  <circle key={`ct-${i}`} cx={x} cy={y} r="1.5" fill="#34D399" />
                 ))}
               </g>
 
               {/* Vascular ROI Masks */}
-              <g opacity={foreheadRoi}>
+              <g ref={roiForeheadRef} opacity="0.5">
                 <rect
                   x="122"
                   y="62"
@@ -485,7 +569,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                   ROI: FOREHEAD VASCULAR BED
                 </text>
               </g>
-              <g opacity={leftCheekRoi}>
+              <g ref={roiLeftCheekRef} opacity="0.4">
                 <rect
                   x="112"
                   y="122"
@@ -497,7 +581,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                   strokeDasharray="2,2"
                 />
               </g>
-              <g opacity={rightCheekRoi}>
+              <g ref={roiRightCheekRef} opacity="0.4">
                 <rect
                   x="164"
                   y="122"
@@ -511,28 +595,28 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
               </g>
 
               {/* Signal Extraction Bus */}
-              {frame.extractionPathProgress > 0.02 && (
-                <g opacity={frame.extractionPathProgress}>
-                  <line
-                    x1="178"
-                    y1="72"
-                    x2={lerp(178, 282, frame.extractionPathProgress)}
-                    y2="72"
-                    stroke="#34D399"
-                    strokeWidth="1.2"
-                    strokeDasharray="3,3"
-                  />
-                  <line
-                    x1="188"
-                    y1="132"
-                    x2={lerp(188, 282, frame.extractionPathProgress)}
-                    y2="132"
-                    stroke="#34D399"
-                    strokeWidth="1.2"
-                    strokeDasharray="3,3"
-                  />
-                </g>
-              )}
+              <g ref={extractGroupRef} opacity="0">
+                <line
+                  ref={extractLine1Ref}
+                  x1="178"
+                  y1="72"
+                  x2="178"
+                  y2="72"
+                  stroke="#34D399"
+                  strokeWidth="1.2"
+                  strokeDasharray="3,3"
+                />
+                <line
+                  ref={extractLine2Ref}
+                  x1="188"
+                  y1="132"
+                  x2="188"
+                  y2="132"
+                  stroke="#34D399"
+                  strokeWidth="1.2"
+                  strokeDasharray="3,3"
+                />
+              </g>
 
               <text x="28" y="34" className="font-mono text-[8px] fill-[#A1A8B8]">
                 EDGE_CAM: 1080p @ 30fps · ZERO-CLOUD
@@ -573,83 +657,55 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                 <line x1="0" y1="90" x2="340" y2="90" stroke="#1a1c1e" strokeWidth="1" />
 
                 {/* RGB Channels */}
-                <g opacity={rgbOpacity}>
-                  <path
-                    ref={redPathRef}
-                    d={buildWavePath(initialWaveT, frame.rgbRedOffset, 10 * frame.rgbAmpMultiplier, 0, caseFreqMultiplier)}
-                    fill="none"
-                    stroke="#F87171"
-                    strokeWidth="1.3"
-                    opacity="0.7"
-                  />
-                  <path
-                    ref={greenPathRef}
-                    d={buildWavePath(initialWaveT, frame.rgbGreenOffset, 15 * frame.rgbAmpMultiplier, 0.6, caseFreqMultiplier)}
-                    fill="none"
-                    stroke="#34D399"
-                    strokeWidth="1.8"
-                    opacity="0.92"
-                  />
-                  <path
-                    ref={bluePathRef}
-                    d={buildWavePath(initialWaveT, frame.rgbBlueOffset, 9 * frame.rgbAmpMultiplier, 1.2, caseFreqMultiplier)}
-                    fill="none"
-                    stroke="#6C8CFF"
-                    strokeWidth="1.3"
-                    opacity="0.7"
-                  />
+                <g ref={rgbGroupRef} opacity="0.45">
+                  <path ref={redPathRef} d="" fill="none" stroke="#F87171" strokeWidth="1.3" opacity="0.7" />
+                  <path ref={greenPathRef} d="" fill="none" stroke="#34D399" strokeWidth="1.8" opacity="0.92" />
+                  <path ref={bluePathRef} d="" fill="none" stroke="#6C8CFF" strokeWidth="1.3" opacity="0.7" />
                 </g>
 
                 {/* CHROM BVP Signal */}
-                <g opacity={chromOpacity}>
+                <g ref={chromGroupRef} opacity="0.35">
                   <path
                     ref={chromPathRef}
-                    d={buildWavePath(
-                      initialWaveT,
-                      60,
-                      lerp(10, 22, Math.max(0.28, frame.chromAmplitude)),
-                      0.6,
-                      caseFreqMultiplier,
-                      lerp(1.0, 1.8, frame.chromCompression)
-                    )}
+                    d=""
                     fill="none"
                     stroke={selectedCase.tierColor}
-                    strokeWidth={lerp(1.6, 2.4, frame.chromDominance)}
+                    strokeWidth="1.8"
+                    style={{ transition: 'stroke 250ms ease' }}
                   />
                 </g>
 
-                {/* FFT Bars */}
-                {frame.fftBarsGrow > 0.02 && (
-                  <g opacity={frame.fftBarsGrow} transform="translate(20, 10)">
-                    {fftBars.map((bar, bIdx) => {
-                      const barH = lerp(0, bar.height, frame.fftBarsGrow);
-                      const barX = bIdx * 38;
-                      const barY = 95 - barH;
-                      return (
-                        <g key={bIdx}>
-                          <rect
-                            x={barX}
-                            y={barY}
-                            width="24"
-                            height={barH}
-                            fill={bar.isPeak ? selectedCase.tierColor : '#151821'}
-                            stroke={bar.isPeak ? '#F4F5F8' : '#222428'}
-                            strokeWidth={bar.isPeak && frame.peakEmphasis > 0.1 ? '1.8' : '1'}
-                          />
-                          <text
-                            x={barX + 12}
-                            y="108"
-                            textAnchor="middle"
-                            className="font-mono text-[7px] fill-[#A1A8B8]"
-                          >
-                            {bar.freq}
-                          </text>
-                        </g>
-                      );
-                    })}
-                    <line x1="0" y1="95" x2="300" y2="95" stroke="#444653" strokeWidth="1" />
-                  </g>
-                )}
+                {/* FFT Bars (imperatively scaled on stage transition) */}
+                <g ref={fftGroupRef} opacity="0" transform="translate(20, 10)">
+                  {FFT_BASE_BARS.map((bar, bIdx) => {
+                    const barX = bIdx * 38;
+                    return (
+                      <g key={bIdx}>
+                        <rect
+                          ref={(el) => {
+                            fftBarRectRefs.current[bIdx] = el;
+                          }}
+                          x={barX}
+                          y={95}
+                          width="24"
+                          height={0}
+                          fill={bar.isPeak ? selectedCase.tierColor : '#151821'}
+                          stroke={bar.isPeak ? '#F4F5F8' : '#222428'}
+                          strokeWidth="1"
+                        />
+                        <text
+                          x={barX + 12}
+                          y="108"
+                          textAnchor="middle"
+                          className="font-mono text-[7px] fill-[#A1A8B8]"
+                        >
+                          {bar.isPeak ? selectedCase.peakFreqLabel : bar.freq}
+                        </text>
+                      </g>
+                    );
+                  })}
+                  <line x1="0" y1="95" x2="300" y2="95" stroke="#444653" strokeWidth="1" />
+                </g>
               </svg>
             </div>
 
