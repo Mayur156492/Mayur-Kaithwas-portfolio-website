@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef, useMemo } from 'react';
 import { ProjectEntry, ProjectMeta } from '../../types/index';
-import { Play, Pause, ChevronRight, ChevronLeft, CheckCircle2, Wifi } from 'lucide-react';
+import { Play, Pause, ChevronRight, ChevronLeft, CheckCircle2, Wifi, Activity } from 'lucide-react';
 import { clamp, lerp } from '../../utils/interpolation';
 import { getOptiTriageFrame } from '../../models/OptiTriageModel';
 
@@ -14,6 +14,50 @@ interface OptiTriageVisualizationProps {
   isReducedMotion?: boolean;
 }
 
+interface SimulatedCase {
+  id: string;
+  tier: 'URGENT' | 'PRIORITY' | 'STABLE';
+  tierColor: string;
+  hr: string;
+  hrv: string;
+  rr: string;
+  sqi: string;
+  note: string;
+}
+
+const SIMULATED_CASES: SimulatedCase[] = [
+  {
+    id: 'CASE-A',
+    tier: 'STABLE',
+    tierColor: '#34D399',
+    hr: '74 BPM',
+    hrv: '42 ms',
+    rr: '16 BrPM',
+    sqi: '94% HIGH',
+    note: 'Baseline optical lock · NEWS2 Tier: Green (Routine Queue)',
+  },
+  {
+    id: 'CASE-B',
+    tier: 'PRIORITY',
+    tierColor: '#F59E0B',
+    hr: '104 BPM',
+    hrv: '24 ms',
+    rr: '21 BrPM',
+    sqi: '89% VALID',
+    note: 'Elevated cardiac & respiratory harmonic · NEWS2 Tier: Amber',
+  },
+  {
+    id: 'CASE-C',
+    tier: 'URGENT',
+    tierColor: '#F87171',
+    hr: '126 BPM',
+    hrv: '16 ms',
+    rr: '25 BrPM',
+    sqi: '91% VALID',
+    note: 'High-priority tachycardia threshold · NEWS2 Tier: Red',
+  },
+];
+
 function buildWavePath(
   t: number,
   yOffset: number,
@@ -23,7 +67,7 @@ function buildWavePath(
   xCompression = 1.0
 ): string {
   const width = 340;
-  const pointsCount = 40;
+  const pointsCount = 44;
   let d = '';
   for (let i = 0; i <= pointsCount; i++) {
     const normX = i / pointsCount;
@@ -31,7 +75,7 @@ function buildWavePath(
     const waveT = normX * 12 * xCompression + t * freq + phase;
     const primary = Math.sin(waveT);
     const harmonic = 0.35 * Math.sin(waveT * 2 + 0.4);
-    const notch = 0.15 * Math.sin(waveT * 4);
+    const notch = 0.16 * Math.sin(waveT * 4);
     const y = yOffset + (primary + harmonic + notch) * amp;
     d += i === 0 ? `M ${x} ${y}` : ` L ${x} ${y}`;
   }
@@ -49,6 +93,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
 }) => {
   const [internalState, setInternalState] = useState(controlledIndex ?? 1);
   const [isPlaying, setIsPlaying] = useState(false);
+  const [selectedCaseId, setSelectedCaseId] = useState<string>('CASE-A');
 
   const containerRef = useRef<HTMLDivElement>(null);
   const isVisibleRef = useRef(false);
@@ -57,14 +102,14 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
   const onRequestStageRef = useRef(onRequestStage);
   const lastReportedStageRef = useRef<number | null>(null);
 
+  const scanLineRef = useRef<SVGRectElement>(null);
   const redPathRef = useRef<SVGPathElement>(null);
   const greenPathRef = useRef<SVGPathElement>(null);
   const bluePathRef = useRef<SVGPathElement>(null);
   const chromPathRef = useRef<SVGPathElement>(null);
 
-  const totalStates = project.simulationStates.length; // 10 states
+  const totalStates = project.simulationStates.length;
 
-  // Normalized scroll progress [0.0, 1.0]
   const isScrollDriven = typeof scrollProgress === 'number' && !Number.isNaN(scrollProgress);
   const standaloneStage = clamp(controlledIndex ?? internalState, 1, Math.max(1, totalStates));
   const sp = isScrollDriven
@@ -91,7 +136,6 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
     }
   }, [controlledIndex, isScrollDriven, totalStates]);
 
-  // Sync state changes back to parent only in scroll-driven mode
   useEffect(() => {
     if (isScrollDriven && onStateChangeRef.current && lastReportedStageRef.current !== currentStageIndex) {
       lastReportedStageRef.current = currentStageIndex;
@@ -109,7 +153,6 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
     onStateChangeRef.current?.(clampedTarget);
   };
 
-  // Auto-play timer
   useEffect(() => {
     if (!isPlaying || totalStates <= 1) return;
     const interval = setInterval(() => {
@@ -130,9 +173,6 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
   const stateData =
     project.simulationStates[currentStageIndex - 1] || project.simulationStates[0];
 
-  // =========================================================================
-  // CHOREOGRAPHED MOTION TIMELINE (0.00 -> 1.00)
-  // =========================================================================
   const frame = useMemo(
     () => getOptiTriageFrame(sp, 0, isReducedMotion),
     [sp, isReducedMotion]
@@ -140,44 +180,56 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
   const frameRef = useRef(frame);
   frameRef.current = frame;
 
-  const updateWavePaths = (t: number, f: typeof frame) => {
-    if (f.rgbVisibility > 0.02) {
-      redPathRef.current?.setAttribute(
-        'd',
-        buildWavePath(t, f.rgbRedOffset, 12 * f.rgbAmpMultiplier, 0, 1.0)
-      );
-      greenPathRef.current?.setAttribute(
-        'd',
-        buildWavePath(t, f.rgbGreenOffset, 16 * f.rgbAmpMultiplier, 0.6, 1.0)
-      );
-      bluePathRef.current?.setAttribute(
-        'd',
-        buildWavePath(t, f.rgbBlueOffset, 10 * f.rgbAmpMultiplier, 1.2, 1.0)
-      );
-    }
-    if (f.chromAmplitude > 0.02) {
+  const selectedCase =
+    SIMULATED_CASES.find((c) => c.id === selectedCaseId) || SIMULATED_CASES[0];
+  const caseFreqMultiplier =
+    selectedCase.tier === 'URGENT' ? 1.55 : selectedCase.tier === 'PRIORITY' ? 1.28 : 1.0;
+  const caseFreqRef = useRef(caseFreqMultiplier);
+  caseFreqRef.current = caseFreqMultiplier;
+
+  // Imperative SVG waveform + optical scanline RAF loop (zero React setState/frame)
+  useEffect(() => {
+    const updateImperativeElements = (t: number, f: typeof frame, freqMult: number) => {
+      // Optical vertical scan sweep inside left camera frame
+      if (scanLineRef.current) {
+        const scanY = 26 + ((t * 28) % 176);
+        scanLineRef.current.setAttribute('y', String(scanY));
+      }
+
+      const effRgbVis = Math.max(0.45, f.rgbVisibility);
+      if (effRgbVis > 0.02) {
+        redPathRef.current?.setAttribute(
+          'd',
+          buildWavePath(t, f.rgbRedOffset, 10 * f.rgbAmpMultiplier, 0, freqMult)
+        );
+        greenPathRef.current?.setAttribute(
+          'd',
+          buildWavePath(t, f.rgbGreenOffset, 15 * f.rgbAmpMultiplier, 0.6, freqMult)
+        );
+        bluePathRef.current?.setAttribute(
+          'd',
+          buildWavePath(t, f.rgbBlueOffset, 9 * f.rgbAmpMultiplier, 1.2, freqMult)
+        );
+      }
+
+      const effChromAmp = Math.max(0.28, f.chromAmplitude);
       chromPathRef.current?.setAttribute(
         'd',
         buildWavePath(
           t,
           60,
-          lerp(12, 22, f.chromAmplitude),
+          lerp(10, 22, effChromAmp),
           0.6,
-          1.0,
+          freqMult,
           lerp(1.0, 1.8, f.chromCompression)
         )
       );
-    }
-  };
+    };
 
-  const hasActiveWave = frame.rgbVisibility > 0.02 || frame.chromAmplitude > 0.02;
+    const initialT = isReducedMotion ? 0 : animTimeRef.current * 3.2;
+    updateImperativeElements(initialT, frameRef.current, caseFreqRef.current);
 
-  // Imperative RAF loop for waveforms (zero React setState per frame)
-  useEffect(() => {
-    const t = isReducedMotion ? 0 : animTimeRef.current * 3.5;
-    updateWavePaths(t, frameRef.current);
-
-    if (isReducedMotion || !hasActiveWave) return;
+    if (isReducedMotion) return;
 
     let animId: number | null = null;
     let lastTime = performance.now();
@@ -187,11 +239,10 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
         animId = null;
         return;
       }
-
-      const delta = (time - lastTime) * 0.001;
+      const delta = Math.min(0.05, Math.max(0, (time - lastTime) * 0.001));
       lastTime = time;
-      animTimeRef.current = (animTimeRef.current + delta) % 100;
-      updateWavePaths(animTimeRef.current * 3.5, frameRef.current);
+      animTimeRef.current = (animTimeRef.current + delta) % 1000;
+      updateImperativeElements(animTimeRef.current * 3.2, frameRef.current, caseFreqRef.current);
       animId = requestAnimationFrame(loop);
     };
 
@@ -215,72 +266,64 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
       observer.disconnect();
       if (animId !== null) cancelAnimationFrame(animId);
     };
-  }, [isReducedMotion, hasActiveWave, sp]);
+  }, [isReducedMotion, sp, selectedCaseId]);
 
-  const {
-    cameraFrameOpacity,
-    faceOutlineProgress,
-    faceDashOffset,
-    landmarksEyes,
-    landmarksNose,
-    landmarksMouth,
-    landmarksContour,
-    roiForehead,
-    roiLeftCheek,
-    roiRightCheek,
-    extractionPathProgress,
-    rgbVisibility,
-    rgbRedOffset,
-    rgbGreenOffset,
-    rgbBlueOffset,
-    rgbAmpMultiplier,
-    chromAmplitude,
-    chromDominance,
-    chromCompression,
-    chromFaintBackground,
-    fftBarsGrow,
-    peakEmphasis,
-    vitalHROpacity,
-    vitalHRTranslateY,
-    vitalHRVOpacity,
-    vitalHRVTranslateY,
-    vitalRROpacity,
-    vitalRRTranslateY,
-    sqiEvaluating,
-    sqiHighQuality,
-    triageStabilized,
-    telemetrySignalProgress
-  } = frame;
+  // Living baseline floors so Stage 1 immediately feels like an active optical workstation
+  const camOpacity = Math.max(0.9, frame.cameraFrameOpacity);
+  const faceOpacity = Math.max(0.72, frame.faceOutlineProgress);
+  const faceDash = frame.faceOutlineProgress > 0.05 ? frame.faceDashOffset : 0;
+  const eyeOpacity = Math.max(0.55, frame.landmarksEyes);
+  const noseOpacity = Math.max(0.45, frame.landmarksNose);
+  const mouthOpacity = Math.max(0.45, frame.landmarksMouth);
+  const contourOpacity = Math.max(0.45, frame.landmarksContour);
+  const foreheadRoi = Math.max(0.45, frame.roiForehead);
+  const leftCheekRoi = Math.max(0.35, frame.roiLeftCheek);
+  const rightCheekRoi = Math.max(0.35, frame.roiRightCheek);
+  const rgbOpacity = Math.max(0.42, frame.rgbVisibility);
+  const chromOpacity = Math.max(0.35, frame.chromAmplitude) * frame.chromFaintBackground;
 
-  const initialWaveT = isReducedMotion ? 0 : animTimeRef.current * 3.5;
-
-  // Spectral FFT Bars (Frequencies 0.5Hz to 3.0Hz)
   const fftBars = [
-    { freq: '0.6Hz', height: 12, isPeak: false },
-    { freq: '0.8Hz', height: 22, isPeak: false },
-    { freq: '1.0Hz', height: 45, isPeak: false },
-    { freq: '1.23Hz (74 BPM)', height: 86, isPeak: true },
-    { freq: '1.5Hz', height: 38, isPeak: false },
+    { freq: '0.6Hz', height: 14, isPeak: false },
+    { freq: '0.8Hz', height: 24, isPeak: false },
+    { freq: '1.0Hz', height: 42, isPeak: false },
+    {
+      freq: selectedCase.tier === 'URGENT' ? '2.1Hz' : selectedCase.tier === 'PRIORITY' ? '1.7Hz' : '1.23Hz',
+      height: 86,
+      isPeak: true,
+    },
+    { freq: '1.5Hz', height: 34, isPeak: false },
     { freq: '1.8Hz', height: 18, isPeak: false },
     { freq: '2.1Hz', height: 10, isPeak: false },
     { freq: '2.5Hz', height: 6, isPeak: false },
   ];
 
+  const initialWaveT = isReducedMotion ? 0 : animTimeRef.current * 3.2;
+
   return (
-    <div ref={containerRef} className="w-full h-full flex flex-col justify-between bg-[#08090A] border border-[#222428] relative overflow-hidden select-none">
+    <div
+      ref={containerRef}
+      className="w-full h-full flex flex-col justify-between bg-[#07080B] border border-[#222428] relative overflow-hidden select-none"
+    >
       {/* Top Telemetry Header */}
-      <div className="flex flex-wrap items-center justify-between p-4 border-b border-[#222428] bg-[#0c0e10] font-mono text-xs">
-        <div className="flex items-center gap-3">
-          <span className="w-2 h-2 bg-[#00E5FF] rounded-full animate-pulse"></span>
-          <span className="text-[#e2e2e5] font-semibold">OPTITRIAGE rPPG PIPELINE</span>
-          <span className="text-[#858999]">|</span>
-          <span className="text-[#00E5FF] font-medium">{stateData?.badge || 'CAMERA'}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#222428] bg-[#081310] font-mono text-xs">
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`w-2 h-2 bg-[#34D399] rounded-full ${
+              isReducedMotion ? '' : 'animate-pulse'
+            }`}
+            aria-hidden="true"
+          />
+          <span className="text-[#F4F5F8] font-semibold tracking-wider">
+            OPTITRIAGE rPPG ENGINE
+          </span>
+          <span className="text-[#444653]" aria-hidden="true">|</span>
+          <span className="text-[#34D399] font-medium">{stateData?.badge || 'OPTICAL'}</span>
         </div>
 
-        <div className="flex items-center gap-4 text-[#8e909f]">
-          <span className="text-[11px]">
-            PROGRESS {(sp * 100).toFixed(0)}% · STAGE{' '}
-            {String(currentStageIndex).padStart(2, '0')} / {String(totalStates).padStart(2, '0')}
+        <div className="flex items-center gap-3 text-[#A1A8B8]">
+          <span className="font-telemetry text-[10px] uppercase tracking-wider">
+            STAGE {String(currentStageIndex).padStart(2, '0')}/
+            {String(totalStates).padStart(2, '0')}
           </span>
           <div className="flex gap-1" role="group" aria-label="Simulation stages">
             {project.simulationStates.map((s, sIdx) => {
@@ -294,13 +337,13 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                   key={s.id}
                   type="button"
                   onClick={() => goToStage(s.id)}
-                  className="w-3.5 h-1.5 bg-[#1a1c1e] relative overflow-hidden cursor-pointer"
+                  className="w-3 h-1.5 bg-[#1a1c1e] relative overflow-hidden cursor-pointer"
                   title={`Stage ${s.id}: ${s.name}`}
                   aria-label={`Jump to stage ${s.id}: ${s.name}`}
                   aria-current={s.id === currentStageIndex ? 'step' : undefined}
                 >
                   <div
-                    className="h-full bg-[#00E5FF] transition-all duration-75"
+                    className="h-full bg-[#34D399] transition-all duration-75"
                     style={{ width: `${activeRatio * 100}%` }}
                   />
                 </button>
@@ -310,545 +353,417 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
         </div>
       </div>
 
-      {/* Main Dual-Viewport Simulation Canvas */}
-      <div className="relative flex-1 min-h-[340px] md:min-h-[380px] p-4 flex flex-col lg:flex-row items-center justify-center gap-4 bg-tech-grid overflow-hidden">
-        {/* Left Viewport: Video Feed & Facial Landmarking */}
-        <div className="w-full lg:w-1/2 h-full min-h-[220px] max-h-[300px] border border-[#222428] bg-[#08090A] relative flex items-center justify-center p-3">
-          <svg 
-            viewBox="0 0 300 240" 
-            className="w-full h-full" 
-            preserveAspectRatio="xMidYMid meet"
-            role="img"
-            aria-label="OptiTriage camera signal processing visualization showing facial regions, RGB signal extraction, CHROM processing, FFT analysis, and derived vital signs"
-          >
-            <defs>
-              <linearGradient id="opti-scan" x1="0%" y1="0%" x2="0%" y2="100%">
-                <stop offset="0%" stopColor="#00E5FF" stopOpacity="0" />
-                <stop offset="50%" stopColor="#00E5FF" stopOpacity="0.2" />
-                <stop offset="100%" stopColor="#00E5FF" stopOpacity="0" />
-              </linearGradient>
-            </defs>
+      {/* Main Dual-Viewport Optical & DSP Workspace */}
+      <div className="relative flex-1 min-h-[290px] p-3 md:p-4 flex flex-col gap-3 bg-[#060E0B] overflow-hidden">
+        <div className="absolute inset-0 bg-tech-grid opacity-20 pointer-events-none" />
 
-            {/* Video Frame HUD Box */}
-            <rect
-              x="20"
-              y="20"
-              width="260"
-              height="200"
-              fill="#0c0e10"
-              stroke="#222428"
-              strokeWidth="1.5"
-              opacity={cameraFrameOpacity}
-            />
-            {/* Viewfinder Target Corners */}
-            <g opacity={cameraFrameOpacity}>
-              <path d="M 20 40 L 20 20 L 40 20" stroke="#00E5FF" strokeWidth="2" fill="none" />
-              <path d="M 260 20 L 280 20 L 280 40" stroke="#00E5FF" strokeWidth="2" fill="none" />
-              <path d="M 20 200 L 20 220 L 40 220" stroke="#00E5FF" strokeWidth="2" fill="none" />
-              <path d="M 260 220 L 280 220 L 280 200" stroke="#00E5FF" strokeWidth="2" fill="none" />
-            </g>
+        <div className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-2 gap-3">
+          {/* Left Viewport: Optical Face Mesh & ROI Acquisition */}
+          <div className="min-h-[200px] border border-[#222428] bg-[#07080B]/95 relative flex items-center justify-center p-2.5">
+            <svg
+              viewBox="0 0 300 240"
+              className="w-full h-full max-h-[245px]"
+              preserveAspectRatio="xMidYMid meet"
+              role="img"
+              aria-label="OptiTriage optical face mesh and vascular region of interest tracking simulation"
+            >
+              <defs>
+                <linearGradient id="opti-scan-emerald" x1="0%" y1="0%" x2="0%" y2="100%">
+                  <stop offset="0%" stopColor="#34D399" stopOpacity="0" />
+                  <stop offset="50%" stopColor="#34D399" stopOpacity="0.28" />
+                  <stop offset="100%" stopColor="#34D399" stopOpacity="0" />
+                </linearGradient>
+              </defs>
 
-            {/* 1. Continuous Face Contour Drawing (0.04 -> 0.16) */}
-            {faceOutlineProgress > 0.01 && (
-              <g opacity={faceOutlineProgress}>
-                {/* Head Silhouette */}
+              <rect
+                x="18"
+                y="18"
+                width="264"
+                height="204"
+                fill="#0A120F"
+                stroke="#222428"
+                strokeWidth="1.5"
+                opacity={camOpacity}
+              />
+
+              {/* Animated Optical Scanline Sweep */}
+              {!isReducedMotion && (
+                <rect
+                  ref={scanLineRef}
+                  x="20"
+                  y="30"
+                  width="260"
+                  height="16"
+                  fill="url(#opti-scan-emerald)"
+                />
+              )}
+
+              {/* Viewfinder Reticle Corners */}
+              <g opacity={camOpacity}>
+                <path d="M 18 36 L 18 18 L 36 18" stroke="#34D399" strokeWidth="2" fill="none" />
+                <path d="M 264 18 L 282 18 L 282 36" stroke="#34D399" strokeWidth="2" fill="none" />
+                <path d="M 18 204 L 18 222 L 36 222" stroke="#34D399" strokeWidth="2" fill="none" />
+                <path d="M 264 222 L 282 222 L 282 204" stroke="#34D399" strokeWidth="2" fill="none" />
+              </g>
+
+              {/* Face Contour */}
+              <g opacity={faceOpacity}>
                 <ellipse
                   cx="150"
                   cy="120"
-                  rx="65"
-                  ry="80"
+                  rx="62"
+                  ry="76"
                   fill="none"
-                  stroke="#6C8CFF"
-                  strokeWidth="1.5"
+                  stroke="#34D399"
+                  strokeWidth="1.4"
                   strokeDasharray="500"
-                  strokeDashoffset={faceDashOffset}
+                  strokeDashoffset={faceDash}
                 />
-                {/* Eye Contours */}
-                <ellipse
-                  cx="125"
-                  cy="105"
-                  rx="10"
-                  ry="5"
-                  fill="none"
-                  stroke="#6C8CFF"
-                  strokeWidth="1"
-                  opacity={faceOutlineProgress}
-                />
-                <ellipse
-                  cx="175"
-                  cy="105"
-                  rx="10"
-                  ry="5"
-                  fill="none"
-                  stroke="#6C8CFF"
-                  strokeWidth="1"
-                  opacity={faceOutlineProgress}
-                />
-                {/* Nose Contour */}
-                <path
-                  d="M 150 110 L 146 130 L 154 130"
-                  fill="none"
-                  stroke="#6C8CFF"
-                  strokeWidth="1"
-                  opacity={faceOutlineProgress}
-                />
-                {/* Mouth Contour */}
-                <path
-                  d="M 135 155 Q 150 165 165 155"
-                  fill="none"
-                  stroke="#6C8CFF"
-                  strokeWidth="1"
-                  opacity={faceOutlineProgress}
-                />
+                <ellipse cx="126" cy="106" rx="10" ry="5" fill="none" stroke="#34D399" strokeWidth="1" opacity="0.7" />
+                <ellipse cx="174" cy="106" rx="10" ry="5" fill="none" stroke="#34D399" strokeWidth="1" opacity="0.7" />
+                <path d="M 150 110 L 146 130 L 154 130" fill="none" stroke="#34D399" strokeWidth="1" opacity="0.7" />
+                <path d="M 136 154 Q 150 163 164 154" fill="none" stroke="#34D399" strokeWidth="1" opacity="0.7" />
               </g>
-            )}
 
-            {/* 2. Anatomical Facial Landmark Points (0.13 -> 0.27) */}
-            {/* Eye Perimeter */}
-            {landmarksEyes > 0.02 && (
-              <g opacity={landmarksEyes}>
+              {/* Facial Landmarks */}
+              <g opacity={eyeOpacity}>
                 {[
-                  { x: 115, y: 105 },
-                  { x: 135, y: 105 },
-                  { x: 165, y: 105 },
-                  { x: 185, y: 105 },
-                ].map((pt, idx) => (
-                  <circle
-                    key={`eye-${idx}`}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={lerp(0.5, 1.8, landmarksEyes)}
-                    fill="#00E5FF"
-                  />
+                  [116, 106],
+                  [136, 106],
+                  [164, 106],
+                  [184, 106],
+                ].map(([x, y], i) => (
+                  <circle key={`e-${i}`} cx={x} cy={y} r="1.7" fill="#00E5FF" />
                 ))}
               </g>
-            )}
-
-            {/* Nose Landmarks */}
-            {landmarksNose > 0.02 && (
-              <g opacity={landmarksNose}>
+              <g opacity={noseOpacity}>
                 {[
-                  { x: 150, y: 110 },
-                  { x: 146, y: 130 },
-                  { x: 154, y: 130 },
-                ].map((pt, idx) => (
-                  <circle
-                    key={`nose-${idx}`}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={lerp(0.5, 1.8, landmarksNose)}
-                    fill="#00E5FF"
-                  />
+                  [150, 110],
+                  [146, 130],
+                  [154, 130],
+                ].map(([x, y], i) => (
+                  <circle key={`n-${i}`} cx={x} cy={y} r="1.7" fill="#00E5FF" />
                 ))}
               </g>
-            )}
-
-            {/* Mouth Landmarks */}
-            {landmarksMouth > 0.02 && (
-              <g opacity={landmarksMouth}>
+              <g opacity={mouthOpacity}>
                 {[
-                  { x: 135, y: 155 },
-                  { x: 150, y: 165 },
-                  { x: 165, y: 155 },
-                ].map((pt, idx) => (
-                  <circle
-                    key={`mouth-${idx}`}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={lerp(0.5, 1.8, landmarksMouth)}
-                    fill="#00E5FF"
-                  />
+                  [136, 154],
+                  [150, 163],
+                  [164, 154],
+                ].map(([x, y], i) => (
+                  <circle key={`m-${i}`} cx={x} cy={y} r="1.7" fill="#00E5FF" />
                 ))}
               </g>
-            )}
-
-            {/* Forehead & Contour Landmarks */}
-            {landmarksContour > 0.02 && (
-              <g opacity={landmarksContour}>
+              <g opacity={contourOpacity}>
                 {[
-                  { x: 135, y: 70 },
-                  { x: 150, y: 65 },
-                  { x: 165, y: 70 },
-                  { x: 125, y: 80 },
-                  { x: 150, y: 78 },
-                  { x: 175, y: 80 },
-                  { x: 115, y: 130 },
-                  { x: 130, y: 135 },
-                  { x: 170, y: 135 },
-                  { x: 185, y: 130 },
-                  { x: 120, y: 145 },
-                  { x: 180, y: 145 },
-                  { x: 135, y: 180 },
-                  { x: 150, y: 190 },
-                  { x: 165, y: 180 },
-                ].map((pt, idx) => (
-                  <circle
-                    key={`cnt-${idx}`}
-                    cx={pt.x}
-                    cy={pt.y}
-                    r={lerp(0.5, 1.8, landmarksContour)}
-                    fill="#00E5FF"
-                  />
+                  [135, 70],
+                  [150, 66],
+                  [165, 70],
+                  [120, 132],
+                  [180, 132],
+                  [135, 178],
+                  [150, 186],
+                  [165, 178],
+                ].map(([x, y], i) => (
+                  <circle key={`c-${i}`} cx={x} cy={y} r="1.5" fill="#34D399" />
                 ))}
               </g>
-            )}
 
-            {/* 3. Microvascular Region of Interest (ROI) Sequential Masks (0.24 -> 0.38) */}
-            {/* Forehead ROI */}
-            {roiForehead > 0.02 && (
-              <g
-                transform={`translate(150, 73) scale(${lerp(0.0, 1.0, roiForehead)}) translate(-150, -73)`}
-                opacity={roiForehead}
-              >
+              {/* Vascular ROI Masks */}
+              <g opacity={foreheadRoi}>
                 <rect
                   x="122"
                   y="62"
                   width="56"
-                  height="22"
-                  fill="rgba(0, 229, 255, 0.15)"
-                  stroke="#00E5FF"
+                  height="20"
+                  fill="rgba(52, 211, 153, 0.16)"
+                  stroke="#34D399"
                   strokeWidth="1.2"
                   strokeDasharray="2,2"
                 />
-                <text
-                  x="150"
-                  y="55"
-                  textAnchor="middle"
-                  className="font-mono text-[8px] fill-[#00E5FF] font-bold"
-                >
-                  ROI: VASCULAR BED
+                <text x="150" y="55" textAnchor="middle" className="font-mono text-[7.5px] fill-[#34D399] font-bold">
+                  ROI: FOREHEAD VASCULAR BED
                 </text>
               </g>
-            )}
-
-            {/* Left Cheek ROI */}
-            {roiLeftCheek > 0.02 && (
-              <g
-                transform={`translate(125, 133) scale(${lerp(0.0, 1.0, roiLeftCheek)}) translate(-125, -133)`}
-                opacity={roiLeftCheek}
-              >
+              <g opacity={leftCheekRoi}>
                 <rect
                   x="112"
                   y="122"
-                  width="26"
-                  height="22"
-                  fill="rgba(0, 229, 255, 0.15)"
-                  stroke="#00E5FF"
+                  width="24"
+                  height="20"
+                  fill="rgba(52, 211, 153, 0.16)"
+                  stroke="#34D399"
                   strokeWidth="1.2"
                   strokeDasharray="2,2"
                 />
               </g>
-            )}
-
-            {/* Right Cheek ROI */}
-            {roiRightCheek > 0.02 && (
-              <g
-                transform={`translate(175, 133) scale(${lerp(0.0, 1.0, roiRightCheek)}) translate(-175, -133)`}
-                opacity={roiRightCheek}
-              >
+              <g opacity={rightCheekRoi}>
                 <rect
-                  x="162"
+                  x="164"
                   y="122"
-                  width="26"
-                  height="22"
-                  fill="rgba(0, 229, 255, 0.15)"
-                  stroke="#00E5FF"
+                  width="24"
+                  height="20"
+                  fill="rgba(52, 211, 153, 0.16)"
+                  stroke="#34D399"
                   strokeWidth="1.2"
                   strokeDasharray="2,2"
                 />
               </g>
-            )}
 
-            {/* 4. Technical Data Extraction Paths (0.35 -> 0.44) */}
-            {extractionPathProgress > 0.02 && (
-              <g opacity={extractionPathProgress}>
-                <line
-                  x1="178"
-                  y1="73"
-                  x2={lerp(178, 280, extractionPathProgress)}
-                  y2="73"
-                  stroke="#00E5FF"
-                  strokeWidth="1.2"
-                  strokeDasharray="3,3"
-                />
-                <line
-                  x1="188"
-                  y1="133"
-                  x2={lerp(188, 280, extractionPathProgress)}
-                  y2="133"
-                  stroke="#00E5FF"
-                  strokeWidth="1.2"
-                  strokeDasharray="3,3"
-                />
-              </g>
-            )}
-
-            {/* Video HUD Labels */}
-            <text x="30" y="38" className="font-mono text-[8px] fill-[#8e909f]">
-              CAM0_INPUT: 1080p @ 30fps
-            </text>
-            <text x="30" y="210" className="font-mono text-[8px] fill-[#00E5FF]">
-              {sp < 0.15
-                ? 'CAMERA INITIALIZATION'
-                : sp < 0.28
-                ? 'FACIAL LANDMARK MESH (468 pts)'
-                : sp < 0.40
-                ? 'ROI SPATIAL EXTRACTION'
-                : 'OPTICAL DERIVATION ACTIVE'}
-            </text>
-          </svg>
-        </div>
-
-        {/* Right Viewport: Mathematical Signal Transformation Pipeline */}
-        <div className="w-full lg:w-1/2 h-full min-h-[220px] max-h-[300px] border border-[#222428] bg-[#08090A] relative flex flex-col justify-between p-3">
-          <div className="flex items-center justify-between font-mono text-[10px] text-[#8e909f] border-b border-[#222428] pb-1.5">
-            <span>
-              {sp < 0.40
-                ? 'SIGNAL EXTRACTOR: STANDBY'
-                : sp < 0.54
-                ? 'RAW RGB SPATIAL SIGNALS'
-                : sp < 0.66
-                ? 'CHROM BVP PULSE SIGNAL'
-                : 'FFT POWER SPECTRAL DENSITY'}
-            </span>
-            <span className="text-[#00E5FF]">
-              {sp < 0.45 ? '0.00 Hz' : 'BANDPASS: 0.7 - 3.5 Hz'}
-            </span>
-          </div>
-
-          {/* Continuous Waveform / FFT Canvas */}
-          <div className="relative flex-1 flex items-center justify-center my-2">
-            <svg
-              viewBox="0 0 340 120"
-              className="w-full h-full"
-              preserveAspectRatio="none"
-              role="img"
-              aria-label="RGB and CHROM rPPG signal waveforms and FFT power spectrum"
-            >
-              {/* Grid Lines */}
-              <line x1="0" y1="30" x2="340" y2="30" stroke="#1a1c1e" strokeWidth="1" />
-              <line
-                x1="0"
-                y1="60"
-                x2="340"
-                y2="60"
-                stroke="#222428"
-                strokeWidth="1"
-                strokeDasharray="3,3"
-              />
-              <line x1="0" y1="90" x2="340" y2="90" stroke="#1a1c1e" strokeWidth="1" />
-
-              {/* 5. Raw RGB Traces converging to baseline (0.40 -> 0.63) */}
-              {rgbVisibility > 0.02 && (
-                <g opacity={rgbVisibility}>
-                  {/* Red Channel */}
-                  <path
-                    ref={redPathRef}
-                    d={buildWavePath(initialWaveT, rgbRedOffset, 12 * rgbAmpMultiplier, 0, 1.0)}
-                    fill="none"
-                    stroke="#F44336"
-                    strokeWidth="1.5"
-                    opacity={0.8}
+              {/* Signal Extraction Bus */}
+              {frame.extractionPathProgress > 0.02 && (
+                <g opacity={frame.extractionPathProgress}>
+                  <line
+                    x1="178"
+                    y1="72"
+                    x2={lerp(178, 282, frame.extractionPathProgress)}
+                    y2="72"
+                    stroke="#34D399"
+                    strokeWidth="1.2"
+                    strokeDasharray="3,3"
                   />
-                  {/* Green Channel (Highest Pulse Amplitude) */}
-                  <path
-                    ref={greenPathRef}
-                    d={buildWavePath(initialWaveT, rgbGreenOffset, 16 * rgbAmpMultiplier, 0.6, 1.0)}
-                    fill="none"
-                    stroke="#00E676"
-                    strokeWidth="1.8"
-                    opacity={0.9}
-                  />
-                  {/* Blue Channel */}
-                  <path
-                    ref={bluePathRef}
-                    d={buildWavePath(initialWaveT, rgbBlueOffset, 10 * rgbAmpMultiplier, 1.2, 1.0)}
-                    fill="none"
-                    stroke="#2979FF"
-                    strokeWidth="1.5"
-                    opacity={0.8}
+                  <line
+                    x1="188"
+                    y1="132"
+                    x2={lerp(188, 282, frame.extractionPathProgress)}
+                    y2="132"
+                    stroke="#34D399"
+                    strokeWidth="1.2"
+                    strokeDasharray="3,3"
                   />
                 </g>
               )}
 
-              {/* 6. CHROM / BVP Processed Pulse Waveform (0.47 -> 0.75) */}
-              {chromAmplitude > 0.02 && (
-                <g opacity={chromAmplitude * chromFaintBackground}>
+              <text x="28" y="34" className="font-mono text-[8px] fill-[#A1A8B8]">
+                EDGE_CAM: 1080p @ 30fps · ZERO-CLOUD
+              </text>
+              <text x="28" y="212" className="font-mono text-[8px] fill-[#34D399]">
+                {sp < 0.18
+                  ? 'OPTICAL TRACKING LOCKED'
+                  : sp < 0.38
+                  ? '468-PT LANDMARK & ROI MASK'
+                  : 'CHROM rPPG EXTRACTION ACTIVE'}
+              </text>
+            </svg>
+          </div>
+
+          {/* Right Viewport: Live RGB -> CHROM -> FFT Signal Engine */}
+          <div className="min-h-[200px] border border-[#222428] bg-[#07080B]/95 flex flex-col justify-between p-3">
+            <div className="flex items-center justify-between font-telemetry text-[10px] text-[#A1A8B8] border-b border-[#222428] pb-1.5">
+              <span>
+                {sp < 0.45
+                  ? 'RGB OPTICAL CHANNELS'
+                  : sp < 0.65
+                  ? 'CHROM BVP PULSE SIGNAL'
+                  : 'FFT SPECTRAL PEAK'}
+              </span>
+              <span className="text-[#34D399]">0.7 – 3.5 Hz</span>
+            </div>
+
+            <div className="relative flex-1 flex items-center justify-center my-1.5 min-h-[110px]">
+              <svg
+                viewBox="0 0 340 120"
+                className="w-full h-full"
+                preserveAspectRatio="none"
+                role="img"
+                aria-label="Live RGB chrominance blood volume pulse waveform and FFT spectrum"
+              >
+                <line x1="0" y1="30" x2="340" y2="30" stroke="#1a1c1e" strokeWidth="1" />
+                <line x1="0" y1="60" x2="340" y2="60" stroke="#222428" strokeWidth="1" strokeDasharray="3,3" />
+                <line x1="0" y1="90" x2="340" y2="90" stroke="#1a1c1e" strokeWidth="1" />
+
+                {/* RGB Channels */}
+                <g opacity={rgbOpacity}>
+                  <path
+                    ref={redPathRef}
+                    d={buildWavePath(initialWaveT, frame.rgbRedOffset, 10 * frame.rgbAmpMultiplier, 0, caseFreqMultiplier)}
+                    fill="none"
+                    stroke="#F87171"
+                    strokeWidth="1.3"
+                    opacity="0.7"
+                  />
+                  <path
+                    ref={greenPathRef}
+                    d={buildWavePath(initialWaveT, frame.rgbGreenOffset, 15 * frame.rgbAmpMultiplier, 0.6, caseFreqMultiplier)}
+                    fill="none"
+                    stroke="#34D399"
+                    strokeWidth="1.8"
+                    opacity="0.92"
+                  />
+                  <path
+                    ref={bluePathRef}
+                    d={buildWavePath(initialWaveT, frame.rgbBlueOffset, 9 * frame.rgbAmpMultiplier, 1.2, caseFreqMultiplier)}
+                    fill="none"
+                    stroke="#6C8CFF"
+                    strokeWidth="1.3"
+                    opacity="0.7"
+                  />
+                </g>
+
+                {/* CHROM BVP Signal */}
+                <g opacity={chromOpacity}>
                   <path
                     ref={chromPathRef}
                     d={buildWavePath(
                       initialWaveT,
                       60,
-                      lerp(12, 22, chromAmplitude),
+                      lerp(10, 22, Math.max(0.28, frame.chromAmplitude)),
                       0.6,
-                      1.0,
-                      lerp(1.0, 1.8, chromCompression)
+                      caseFreqMultiplier,
+                      lerp(1.0, 1.8, frame.chromCompression)
                     )}
                     fill="none"
-                    stroke="#00E5FF"
-                    strokeWidth={lerp(1.5, 2.2, chromDominance)}
+                    stroke={selectedCase.tierColor}
+                    strokeWidth={lerp(1.6, 2.4, frame.chromDominance)}
                   />
-                  {chromDominance > 0.1 && (
-                    <text
-                      x="5"
-                      y="18"
-                      className="font-mono text-[8px] fill-[#00E5FF] font-semibold"
-                    >
-                      BVP(t) = Xs - (σx/σy)Ys
-                    </text>
-                  )}
                 </g>
-              )}
 
-              {/* 7. FFT Frequency Spectrum Bars (0.66 -> 0.78) */}
-              {fftBarsGrow > 0.02 && (
-                <g opacity={fftBarsGrow} transform="translate(20, 10)">
-                  {fftBars.map((bar, bIdx) => {
-                    const barH = lerp(0, bar.height, fftBarsGrow);
-                    const barX = bIdx * 38;
-                    const barY = 95 - barH;
-                    const isEmphasized = bar.isPeak && peakEmphasis > 0.1;
-                    return (
-                      <g key={bIdx}>
-                        <rect
-                          x={barX}
-                          y={barY}
-                          width="24"
-                          height={barH}
-                          fill={bar.isPeak ? '#00E5FF' : '#1a1c1e'}
-                          stroke={isEmphasized ? '#ffffff' : bar.isPeak ? '#00E5FF' : '#444653'}
-                          strokeWidth={isEmphasized ? '2' : '1'}
-                        />
-                        <text
-                          x={barX + 12}
-                          y="108"
-                          textAnchor="middle"
-                          className={`font-mono text-[7px] ${
-                            bar.isPeak ? 'fill-[#00E5FF] font-bold' : 'fill-[#8e909f]'
-                          }`}
-                        >
-                          {bar.freq}
-                        </text>
-                      </g>
-                    );
-                  })}
-                  <line x1="0" y1="95" x2="300" y2="95" stroke="#444653" strokeWidth="1" />
-                </g>
-              )}
-            </svg>
+                {/* FFT Bars */}
+                {frame.fftBarsGrow > 0.02 && (
+                  <g opacity={frame.fftBarsGrow} transform="translate(20, 10)">
+                    {fftBars.map((bar, bIdx) => {
+                      const barH = lerp(0, bar.height, frame.fftBarsGrow);
+                      const barX = bIdx * 38;
+                      const barY = 95 - barH;
+                      return (
+                        <g key={bIdx}>
+                          <rect
+                            x={barX}
+                            y={barY}
+                            width="24"
+                            height={barH}
+                            fill={bar.isPeak ? selectedCase.tierColor : '#151821'}
+                            stroke={bar.isPeak ? '#F4F5F8' : '#222428'}
+                            strokeWidth={bar.isPeak && frame.peakEmphasis > 0.1 ? '1.8' : '1'}
+                          />
+                          <text
+                            x={barX + 12}
+                            y="108"
+                            textAnchor="middle"
+                            className="font-mono text-[7px] fill-[#A1A8B8]"
+                          >
+                            {bar.freq}
+                          </text>
+                        </g>
+                      );
+                    })}
+                    <line x1="0" y1="95" x2="300" y2="95" stroke="#444653" strokeWidth="1" />
+                  </g>
+                )}
+              </svg>
+            </div>
+
+            {/* Derived Vitals Readout */}
+            <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#222428] font-telemetry text-center">
+              <div className="p-1.5 bg-[#0E1015] border border-[#222428]">
+                <div className="text-[9px] text-[#858999]">HEART RATE</div>
+                <div className="text-xs font-bold text-[#F4F5F8]">{selectedCase.hr}</div>
+              </div>
+              <div className="p-1.5 bg-[#0E1015] border border-[#222428]">
+                <div className="text-[9px] text-[#858999]">HRV (RMSSD)</div>
+                <div className="text-xs font-bold text-[#F4F5F8]">{selectedCase.hrv}</div>
+              </div>
+              <div className="p-1.5 bg-[#0E1015] border border-[#222428]">
+                <div className="text-[9px] text-[#858999]">RESPIRATORY</div>
+                <div className="text-xs font-bold text-[#F4F5F8]">{selectedCase.rr}</div>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        {/* Interactive Simulated Triage Queue Strip (NEWS2 Stratification) */}
+        <div className="relative z-10 border border-[#222428] bg-[#07080B]/95 p-2.5">
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-2 font-telemetry text-[9px] uppercase tracking-wider">
+            <span className="inline-flex items-center gap-1.5 text-[#34D399]">
+              <Activity className="w-3 h-3" aria-hidden="true" />
+              <span>SIMULATED NEWS2 TRIAGE QUEUE (SELECT CASE TO INSPECT)</span>
+            </span>
+            <span className="text-[#858999]">PROTOTYPE SIMULATION · NOT DIAGNOSTIC</span>
           </div>
 
-          {/* 8. Derived Physiological Metrics HUD Sequential Entrance (0.74 -> 0.84) */}
-          <div className="grid grid-cols-3 gap-2 pt-2 border-t border-[#222428] font-mono text-center">
-            {/* Heart Rate */}
-            <div
-              className="p-1.5 bg-[#0c0e10] border border-[#1a1c1e] transition-transform"
-              style={{
-                opacity: vitalHROpacity,
-                transform: `translateY(${vitalHRTranslateY}px)`,
-              }}
-            >
-              <div className="text-[9px] text-[#8e909f]">HEART RATE</div>
-              <div className="text-xs md:text-sm font-bold text-white">
-                {vitalHROpacity > 0.1 ? '74 BPM' : '--'}
-              </div>
-            </div>
-
-            {/* HRV */}
-            <div
-              className="p-1.5 bg-[#0c0e10] border border-[#1a1c1e] transition-transform"
-              style={{
-                opacity: vitalHRVOpacity,
-                transform: `translateY(${vitalHRVTranslateY}px)`,
-              }}
-            >
-              <div className="text-[9px] text-[#8e909f]">HRV (RMSSD)</div>
-              <div className="text-xs md:text-sm font-bold text-white">
-                {vitalHRVOpacity > 0.1 ? '42 ms' : '--'}
-              </div>
-            </div>
-
-            {/* Respiratory Rate */}
-            <div
-              className="p-1.5 bg-[#0c0e10] border border-[#1a1c1e] transition-transform"
-              style={{
-                opacity: vitalRROpacity,
-                transform: `translateY(${vitalRRTranslateY}px)`,
-              }}
-            >
-              <div className="text-[9px] text-[#8e909f]">RESPIRATORY</div>
-              <div className="text-xs md:text-sm font-bold text-white">
-                {vitalRROpacity > 0.1 ? '16 BrPM' : '--'}
-              </div>
-            </div>
+          <div
+            className="grid grid-cols-1 sm:grid-cols-3 gap-2"
+            role="group"
+            aria-label="Inspect simulated triage cases"
+          >
+            {SIMULATED_CASES.map((c) => {
+              const isSelected = c.id === selectedCaseId;
+              return (
+                <button
+                  key={c.id}
+                  type="button"
+                  onClick={() => setSelectedCaseId(c.id)}
+                  aria-pressed={isSelected}
+                  style={
+                    isSelected
+                      ? {
+                          borderColor: c.tierColor,
+                          backgroundColor: `${c.tierColor}14`,
+                        }
+                      : undefined
+                  }
+                  className={`text-left px-2.5 py-2 border transition-colors font-telemetry text-[10px] ${
+                    isSelected
+                      ? 'text-[#F4F5F8]'
+                      : 'border-[#222428] bg-[#0E1015] text-[#A1A8B8] hover:border-[#444653]'
+                  }`}
+                >
+                  <div className="flex items-center justify-between gap-2 mb-0.5">
+                    <span className="font-bold text-[#F4F5F8]">{c.id}</span>
+                    <span
+                      className="font-bold px-1.5 py-0.5 border text-[9px]"
+                      style={{ color: c.tierColor, borderColor: `${c.tierColor}55` }}
+                    >
+                      {c.tier}
+                    </span>
+                  </div>
+                  <div className="text-[9px] text-[#A1A8B8] truncate">
+                    {c.hr} · SQI {c.sqi}
+                  </div>
+                </button>
+              );
+            })}
           </div>
         </div>
       </div>
 
-      {/* 9. Triage & Clinical Telemetry Footer (0.82 -> 1.00) */}
-      <div className="px-4 py-2 bg-[#0c0e10] border-t border-[#222428] flex flex-wrap items-center justify-between gap-2 font-mono text-[10px]">
-        {/* SQI Confidence Indicator */}
+      {/* Clinical Telemetry Status Bar */}
+      <div className="px-4 py-2 bg-[#081310] border-t border-[#222428] flex flex-wrap items-center justify-between gap-2 font-telemetry text-[10px]">
         <div className="flex items-center gap-2">
-          <span className="text-[#8e909f]">SQI:</span>
+          <span className="text-[#858999]">SQI:</span>
+          <span className="font-bold text-[#34D399]">{selectedCase.sqi}</span>
+        </div>
+
+        <div className="flex items-center gap-2">
+          <span className="text-[#858999]">SELECTED TIER:</span>
           <span
-            className={`font-bold ${
-              sqiHighQuality > 0.3
-                ? 'text-[#00E5FF]'
-                : sqiEvaluating > 0.3
-                ? 'text-[#FF9800]'
-                : 'text-[#444653]'
-            }`}
+            className="inline-flex items-center gap-1 font-bold"
+            style={{ color: selectedCase.tierColor }}
           >
-            {sqiHighQuality > 0.3
-              ? '0.94 (HIGH CONFIDENCE)'
-              : sqiEvaluating > 0.3
-              ? 'VALIDATING SIGNAL...'
-              : 'STANDBY'}
+            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+            <span>{selectedCase.tier}</span>
           </span>
         </div>
 
-        {/* NEWS2 Triage Stratification */}
-        <div className="flex items-center gap-2">
-          <span className="text-[#8e909f]">NEWS2 TRIAGE:</span>
-          <span
-            className={`font-bold flex items-center gap-1 ${
-              triageStabilized > 0.2 ? 'text-[#00E676]' : 'text-[#444653]'
-            }`}
-          >
-            {triageStabilized > 0.2 ? (
-              <>
-                <CheckCircle2 className="w-3 h-3 text-[#00E676]" />
-                <span>TIER 1 (GREEN / STABLE)</span>
-              </>
-            ) : (
-              'PENDING CLASSIFICATION'
-            )}
-          </span>
-        </div>
-
-        {/* Doctor Telemetry Link with traveling pulse */}
-        <div
-          className="flex items-center gap-1.5 transition-opacity"
-          style={{ opacity: telemetrySignalProgress > 0.1 ? 1 : 0.2 }}
-        >
-          <Wifi className="w-3 h-3 text-[#00E5FF]" />
-          <span className="text-[#00E5FF] font-medium">WEBSOCKET STREAM ACTIVE</span>
+        <div className="flex items-center gap-1.5 text-[#34D399]">
+          <Wifi className="w-3 h-3" aria-hidden="true" />
+          <span>LOCAL EDGE WORKER</span>
         </div>
       </div>
 
       {/* Bottom State Details & Playback Controls */}
-      <div className="p-4 md:p-6 border-t border-[#222428] bg-[#121416]">
+      <div className="p-4 md:p-5 border-t border-[#222428] bg-[#0E1015]">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="max-w-xl">
             <div className="flex items-center gap-2 mb-1">
-              <span className="font-mono text-xs text-[#00E5FF] font-bold">
+              <span className="font-telemetry text-xs text-[#34D399] font-bold">
                 STAGE {String(currentStageIndex).padStart(2, '0')}:
               </span>
-              <span className="font-display text-sm font-semibold text-white">
+              <span className="font-display text-sm font-semibold text-[#F4F5F8]">
                 {stateData.name}
               </span>
             </div>
-            <p className="font-sans text-xs text-[#8e909f] leading-relaxed">
+            <p className="font-sans text-xs text-[#A1A8B8] leading-relaxed">
               {stateData.details}
             </p>
           </div>
@@ -862,7 +777,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                   goToStage(currentStageIndex - 1);
                 }}
                 disabled={currentStageIndex === 1}
-                className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
+                className="p-2 border border-[#222428] bg-[#07080B] text-[#A1A8B8] hover:text-[#F4F5F8] disabled:opacity-30 transition-colors"
                 title="Previous Stage"
                 aria-label="Previous simulation stage"
               >
@@ -873,8 +788,12 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                 type="button"
                 onClick={() => setIsPlaying((prev) => !prev)}
                 aria-pressed={isPlaying}
-                aria-label={isPlaying ? 'Pause automatic stage progression' : 'Auto-play simulation stages'}
-                className="px-3 py-2 border border-[#222428] bg-[#08090A] text-[#e2e2e5] hover:text-[#00E5FF] hover:border-[#00E5FF] transition-colors flex items-center gap-1.5 text-[11px] uppercase tracking-wider"
+                aria-label={
+                  isPlaying
+                    ? 'Pause automatic stage progression'
+                    : 'Auto-play simulation stages'
+                }
+                className="px-3 py-2 border border-[#222428] bg-[#07080B] text-[#F4F5F8] hover:text-[#34D399] hover:border-[#34D399] transition-colors flex items-center gap-1.5 text-[11px] uppercase tracking-wider"
               >
                 {isPlaying ? (
                   <>
@@ -896,7 +815,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
                   goToStage(currentStageIndex + 1);
                 }}
                 disabled={currentStageIndex === totalStates}
-                className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
+                className="p-2 border border-[#222428] bg-[#07080B] text-[#A1A8B8] hover:text-[#F4F5F8] disabled:opacity-30 transition-colors"
                 title="Next Stage"
                 aria-label="Next simulation stage"
               >

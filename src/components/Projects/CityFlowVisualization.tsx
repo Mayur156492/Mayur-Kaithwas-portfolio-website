@@ -1,8 +1,8 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { ProjectEntry, ProjectMeta } from '../../types/index';
-import { Play, Pause, ChevronRight, ChevronLeft } from 'lucide-react';
-import { clamp, lerp, rangeProgress } from '../../utils/interpolation';
-import { getCityFlowFrame, CityFlowFrame } from '../../models/CityFlowModel';
+import { Play, Pause, ChevronRight, ChevronLeft, Crosshair } from 'lucide-react';
+import { clamp, lerp } from '../../utils/interpolation';
+import { getCityFlowFrame, CityFlowFrame, cityFlowJunctions } from '../../models/CityFlowModel';
 
 interface CityFlowVisualizationProps {
   project: ProjectEntry | ProjectMeta;
@@ -13,6 +13,60 @@ interface CityFlowVisualizationProps {
   interactive?: boolean;
   isReducedMotion?: boolean;
 }
+
+interface VehicleSpec {
+  id: number;
+  x1: number;
+  y1: number;
+  x2: number;
+  y2: number;
+  speed: number;
+  phase: number;
+  corridor: 'north' | 'central' | 'south' | 'vertical' | 'diag';
+}
+
+const CITY_VEHICLES: VehicleSpec[] = [
+  // North arterial (J-01 -> J-03)
+  { id: 1, x1: 120, y1: 120, x2: 680, y2: 120, speed: 0.22, phase: 0.04, corridor: 'north' },
+  { id: 2, x1: 120, y1: 120, x2: 680, y2: 120, speed: 0.22, phase: 0.38, corridor: 'north' },
+  { id: 3, x1: 680, y1: 120, x2: 120, y2: 120, speed: 0.19, phase: 0.72, corridor: 'north' },
+  // Central arterial (J-04 -> J-05 -> J-06, subject to congestion)
+  { id: 4, x1: 120, y1: 240, x2: 680, y2: 240, speed: 0.18, phase: 0.10, corridor: 'central' },
+  { id: 5, x1: 120, y1: 240, x2: 680, y2: 240, speed: 0.18, phase: 0.34, corridor: 'central' },
+  { id: 6, x1: 120, y1: 240, x2: 680, y2: 240, speed: 0.18, phase: 0.62, corridor: 'central' },
+  { id: 7, x1: 680, y1: 240, x2: 120, y2: 240, speed: 0.16, phase: 0.85, corridor: 'central' },
+  // South arterial (J-07 -> J-09, A* bypass corridor)
+  { id: 8, x1: 120, y1: 360, x2: 680, y2: 360, speed: 0.24, phase: 0.15, corridor: 'south' },
+  { id: 9, x1: 120, y1: 360, x2: 680, y2: 360, speed: 0.24, phase: 0.56, corridor: 'south' },
+  { id: 10, x1: 680, y1: 360, x2: 120, y2: 360, speed: 0.21, phase: 0.82, corridor: 'south' },
+  // Vertical arterials
+  { id: 11, x1: 120, y1: 120, x2: 120, y2: 360, speed: 0.26, phase: 0.22, corridor: 'vertical' },
+  { id: 12, x1: 380, y1: 120, x2: 380, y2: 360, speed: 0.23, phase: 0.50, corridor: 'vertical' },
+  { id: 13, x1: 680, y1: 360, x2: 680, y2: 120, speed: 0.25, phase: 0.78, corridor: 'vertical' },
+  // Diagonal bypass
+  { id: 14, x1: 120, y1: 120, x2: 380, y2: 240, speed: 0.21, phase: 0.30, corridor: 'diag' },
+];
+
+// Subtle low-profile city block footprints between roads
+const CITY_BLOCKS = [
+  { x: 155, y: 148, w: 190, h: 64, hZ: 12 },
+  { x: 415, y: 148, w: 230, h: 64, hZ: 16 },
+  { x: 155, y: 268, w: 190, h: 64, hZ: 10 },
+  { x: 415, y: 268, w: 230, h: 64, hZ: 14 },
+];
+
+type InspectTargetId = 'J-05' | 'J-01' | 'J-08' | 'J-03';
+
+const INSPECT_TARGETS: Array<{
+  id: InspectTargetId;
+  label: string;
+  role: string;
+}> = [
+  { id: 'J-05', label: 'J-05 CORE', role: 'Isolation Forest Anomaly Sentry' },
+  { id: 'J-01', label: 'J-01 NORTH', role: 'Emergency Dispatch Origin' },
+  { id: 'J-08', label: 'J-08 BYPASS', role: 'A* Reroute Distribution Node' },
+  { id: 'J-03', label: 'J-03 EAST', role: 'Priority Corridor Terminus' },
+];
 
 export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
   project,
@@ -26,14 +80,16 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
   const [internalState, setInternalState] = useState(controlledIndex ?? 1);
   const [isPlaying, setIsPlaying] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  const [selectedJunctionId, setSelectedJunctionId] = useState<string>('J-05');
 
   const containerRef = useRef<HTMLDivElement>(null);
   const isVisibleRef = useRef(false);
-
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const spRef = useRef(0);
   const isReducedMotionRef = useRef(isReducedMotion);
   const isMobileRef = useRef(isMobile);
+  const selectedJunctionRef = useRef(selectedJunctionId);
+  const lastFrameRef = useRef<CityFlowFrame | null>(null);
   const scheduleDrawRef = useRef<(() => void) | null>(null);
   const onStateChangeRef = useRef(onStateChange);
   const onRequestStageRef = useRef(onRequestStage);
@@ -67,7 +123,6 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
     }
   }, [controlledIndex, isScrollDriven, totalStates]);
 
-  // Sync refs for the RAF loop to avoid stale closures
   useEffect(() => {
     spRef.current = sp;
     scheduleDrawRef.current?.();
@@ -82,6 +137,11 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
     isMobileRef.current = isMobile;
     scheduleDrawRef.current?.();
   }, [isMobile]);
+
+  useEffect(() => {
+    selectedJunctionRef.current = selectedJunctionId;
+    scheduleDrawRef.current?.();
+  }, [selectedJunctionId]);
 
   useEffect(() => {
     if (isScrollDriven && onStateChangeRef.current && lastReportedStageRef.current !== currentStageIndex) {
@@ -128,22 +188,67 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
     return () => clearInterval(interval);
   }, [isPlaying, totalStates, isScrollDriven, currentStageIndex]);
 
-  // Main Canvas Rendering Loop with Intersection Observer
+  const projectPoint = (
+    x: number,
+    y: number,
+    z: number,
+    frame: CityFlowFrame,
+    mobile: boolean
+  ) => {
+    if (mobile) {
+      return { x, y: y - z * 0.4 };
+    }
+    const originX = 400;
+    const originY = 178;
+    const dx = x - 400;
+    const dy = y - 240;
+    const angle = Math.PI / 6;
+    const isoX = (dx - dy) * Math.cos(angle);
+    const isoY = (dx + dy) * Math.sin(angle) - z;
+    return {
+      x: originX + isoX * frame.cameraScale + frame.cameraPanX,
+      y: originY + isoY * frame.cameraScale + frame.cameraPanY,
+    };
+  };
+
+  // Interactive canvas hit-test to inspect junctions by click
+  const handleCanvasClick = (event: React.MouseEvent<HTMLCanvasElement>) => {
+    const canvas = canvasRef.current;
+    const frame = lastFrameRef.current;
+    if (!canvas || !frame) return;
+
+    const rect = canvas.getBoundingClientRect();
+    const clickX = ((event.clientX - rect.left) / rect.width) * 800;
+    const clickY = ((event.clientY - rect.top) / rect.height) * 480;
+
+    let closestId: string | null = null;
+    let minDist = 36;
+    for (const j of frame.junctions) {
+      const p = projectPoint(j.x, j.y, 0, frame, isMobileRef.current);
+      const d = Math.hypot(p.x - clickX, p.y - clickY);
+      if (d < minDist) {
+        minDist = d;
+        closestId = j.id;
+      }
+    }
+
+    if (closestId) {
+      setSelectedJunctionId(closestId);
+    }
+  };
+
+  // Main Canvas 2D Living Simulation Loop (IntersectionObserver-gated, zero React setState/frame)
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas) return;
     const ctx = canvas.getContext('2d');
     if (!ctx) return;
 
-    // Handle high DPI displays (capped at 2 for performance)
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
     const logicalWidth = 800;
     const logicalHeight = 480;
-    
+
     const resizeCanvas = () => {
-      // The canvas element scales via CSS to fill the container 100%, 
-      // but its internal buffer resolution needs to match the dpr.
-      // Since it's a fixed aspect ratio container, we use a fixed logical size.
       if (canvas.width !== logicalWidth * dpr || canvas.height !== logicalHeight * dpr) {
         canvas.width = logicalWidth * dpr;
         canvas.height = logicalHeight * dpr;
@@ -155,346 +260,468 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
     let lastTime = performance.now();
     let animTime = 0;
 
-    const projectIso = (x: number, y: number, z: number, frame: CityFlowFrame, mobile: boolean) => {
-      if (mobile) {
-        return { x, y: y - z };
-      }
-      const originX = 400;
-      const originY = 160;
-      
-      const dx = x - 400;
-      const dy = y - 240;
-      
-      const angle = Math.PI / 6; // 30 degrees isometric
-      const isoX = (dx - dy) * Math.cos(angle);
-      const isoY = (dx + dy) * Math.sin(angle) - z;
-      
-      return {
-        x: originX + isoX * frame.cameraScale + frame.cameraPanX,
-        y: originY + isoY * frame.cameraScale + frame.cameraPanY
-      };
-    };
-
     const drawFrame = (timestamp: number) => {
       resizeCanvas();
 
-      const delta = (timestamp - lastTime) * 0.001;
+      const delta = Math.min(0.05, Math.max(0, (timestamp - lastTime) * 0.001));
       lastTime = timestamp;
       if (!isReducedMotionRef.current) {
-        animTime = (animTime + delta) % 100;
+        animTime = (animTime + delta) % 1000;
       }
 
       const mobile = isMobileRef.current;
-      const sp = spRef.current;
-      const frame = getCityFlowFrame(sp, animTime, isReducedMotionRef.current);
+      const spVal = spRef.current;
+      const frame = getCityFlowFrame(spVal, animTime, isReducedMotionRef.current);
+      lastFrameRef.current = frame;
+
+      // Living baseline visibility floor so Stage 1 (sp=0) is immediately rich and active
+      const gridAlpha = Math.max(0.88, frame.networkGridOpacity);
+      const flowAlpha = Math.max(0.65, frame.trafficDataMaster);
+      const congestionFactor = clamp(frame.anomalyGlow * 0.8 + (spVal > 0.25 && spVal < 0.72 ? 0.45 : 0.12), 0, 1);
 
       ctx.clearRect(0, 0, logicalWidth, logicalHeight);
-      
-      // Z=0 Infrastructure Floor
-      if (frame.networkGridOpacity > 0.01) {
-        ctx.strokeStyle = `rgba(34, 36, 40, ${frame.networkGridOpacity * 0.3})`;
-        ctx.lineWidth = 1;
-        ctx.beginPath();
-        for (let x = 0; x <= 800; x += 40) {
-          const p1 = projectIso(x, 0, 0, frame, mobile);
-          const p2 = projectIso(x, 480, 0, frame, mobile);
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
-        }
-        for (let y = 0; y <= 480; y += 40) {
-          const p1 = projectIso(0, y, 0, frame, mobile);
-          const p2 = projectIso(800, y, 0, frame, mobile);
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
-        }
-        ctx.stroke();
 
-        // Main Roads Z=0
-        ctx.strokeStyle = `rgba(34, 36, 40, ${frame.networkGridOpacity})`;
-        ctx.lineWidth = mobile ? 4 : 6;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        const drawLine = (x1: number, y1: number, x2: number, y2: number) => {
-          const p1 = projectIso(x1, y1, 0, frame, mobile);
-          const p2 = projectIso(x2, y2, 0, frame, mobile);
-          ctx.moveTo(p1.x, p1.y);
-          ctx.lineTo(p2.x, p2.y);
-        };
-        drawLine(120, 120, 680, 120);
-        drawLine(120, 240, 680, 240);
-        drawLine(120, 360, 680, 360);
-        drawLine(120, 120, 120, 360);
-        drawLine(380, 120, 380, 360);
-        drawLine(680, 120, 680, 360);
-        ctx.stroke();
-        
-        ctx.beginPath();
-        ctx.setLineDash([4, 4]);
-        ctx.lineWidth = 2;
-        drawLine(120, 120, 380, 240);
-        drawLine(380, 240, 680, 360);
-        ctx.stroke();
-        ctx.setLineDash([]);
+      // 1. Z=0 Architectural Telemetry Grid Floor
+      ctx.strokeStyle = `rgba(0, 229, 255, ${gridAlpha * 0.08})`;
+      ctx.lineWidth = 1;
+      ctx.beginPath();
+      for (let x = 80; x <= 720; x += 40) {
+        const p1 = projectPoint(x, 80, 0, frame, mobile);
+        const p2 = projectPoint(x, 400, 0, frame, mobile);
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+      }
+      for (let y = 80; y <= 400; y += 40) {
+        const p1 = projectPoint(80, y, 0, frame, mobile);
+        const p2 = projectPoint(720, y, 0, frame, mobile);
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+      }
+      ctx.stroke();
+
+      // 2. Subtle Extruded Urban Blocks (desktop isometric depth)
+      if (!mobile) {
+        CITY_BLOCKS.forEach((b) => {
+          const b0 = projectPoint(b.x, b.y, 0, frame, false);
+          const b1 = projectPoint(b.x + b.w, b.y, 0, frame, false);
+          const b2 = projectPoint(b.x + b.w, b.y + b.h, 0, frame, false);
+          const b3 = projectPoint(b.x, b.y + b.h, 0, frame, false);
+
+          const t0 = projectPoint(b.x, b.y, b.hZ, frame, false);
+          const t1 = projectPoint(b.x + b.w, b.y, b.hZ, frame, false);
+          const t2 = projectPoint(b.x + b.w, b.y + b.h, b.hZ, frame, false);
+          const t3 = projectPoint(b.x, b.y + b.h, b.hZ, frame, false);
+
+          // Side faces
+          ctx.fillStyle = 'rgba(10, 20, 32, 0.72)';
+          ctx.beginPath();
+          ctx.moveTo(b3.x, b3.y);
+          ctx.lineTo(b2.x, b2.y);
+          ctx.lineTo(t2.x, t2.y);
+          ctx.lineTo(t3.x, t3.y);
+          ctx.closePath();
+          ctx.fill();
+
+          ctx.fillStyle = 'rgba(7, 15, 24, 0.85)';
+          ctx.beginPath();
+          ctx.moveTo(b1.x, b1.y);
+          ctx.lineTo(b2.x, b2.y);
+          ctx.lineTo(t2.x, t2.y);
+          ctx.lineTo(t1.x, t1.y);
+          ctx.closePath();
+          ctx.fill();
+
+          // Roof footprint
+          ctx.fillStyle = 'rgba(13, 25, 40, 0.65)';
+          ctx.strokeStyle = 'rgba(0, 229, 255, 0.14)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(t0.x, t0.y);
+          ctx.lineTo(t1.x, t1.y);
+          ctx.lineTo(t2.x, t2.y);
+          ctx.lineTo(t3.x, t3.y);
+          ctx.closePath();
+          ctx.fill();
+          ctx.stroke();
+        });
       }
 
-      // Base Nodes Z=0
-      frame.junctions.forEach((j, idx) => {
-        const nodeOpacity = clamp((sp - idx * 0.02) * 5, 0, 1) * frame.networkGridOpacity;
-        if (nodeOpacity < 0.01) return;
-        const p = projectIso(j.x, j.y, 0, frame, mobile);
-        const isPriority = frame.emergencyRouteDraw > 0.2 && (j.id === 'J-01' || j.id === 'J-02' || j.id === 'J-03');
-        const r = isPriority ? 6 : (isReducedMotionRef.current || frame.isEmergencySettled ? 4 : 4 + 0.5 * Math.sin(animTime * 2 + idx));
-        
-        ctx.globalAlpha = nodeOpacity;
+      // 3. Arterial Road Network Base (Z=0)
+      const drawRoad = (x1: number, y1: number, x2: number, y2: number, z = 0) => {
+        const p1 = projectPoint(x1, y1, z, frame, mobile);
+        const p2 = projectPoint(x2, y2, z, frame, mobile);
+        ctx.moveTo(p1.x, p1.y);
+        ctx.lineTo(p2.x, p2.y);
+      };
+
+      // Road bed
+      ctx.strokeStyle = 'rgba(24, 34, 48, 0.95)';
+      ctx.lineWidth = mobile ? 7 : 10;
+      ctx.lineCap = 'round';
+      ctx.beginPath();
+      drawRoad(120, 120, 680, 120);
+      drawRoad(120, 240, 680, 240);
+      drawRoad(120, 360, 680, 360);
+      drawRoad(120, 120, 120, 360);
+      drawRoad(380, 120, 380, 360);
+      drawRoad(680, 120, 680, 360);
+      ctx.stroke();
+
+      // Subtle cyan telemetry lane centerlines
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.22)';
+      ctx.lineWidth = 1.2;
+      ctx.setLineDash([5, 7]);
+      ctx.lineDashOffset = isReducedMotionRef.current ? 0 : -(animTime * 14);
+      ctx.beginPath();
+      drawRoad(120, 120, 680, 120);
+      drawRoad(120, 240, 680, 240);
+      drawRoad(120, 360, 680, 360);
+      drawRoad(120, 120, 120, 360);
+      drawRoad(380, 120, 380, 360);
+      drawRoad(680, 120, 680, 360);
+      ctx.stroke();
+
+      // Diagonal bypass link
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.18)';
+      ctx.setLineDash([4, 6]);
+      ctx.beginPath();
+      drawRoad(120, 120, 380, 240);
+      drawRoad(380, 240, 680, 360);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // 4. Dynamic Traffic Density & Congestion Corridors (Z=4)
+      ctx.globalAlpha = flowAlpha;
+
+      // North corridor moderate load
+      ctx.strokeStyle = 'rgba(0, 229, 255, 0.32)';
+      ctx.lineWidth = mobile ? 3 : 4;
+      ctx.beginPath();
+      drawRoad(120, 120, 680, 120, 4);
+      ctx.stroke();
+
+      // Central corridor (J-04 -> J-05) dynamic congestion heat
+      const isCentralIncident = frame.anomalyGlow > 0.15;
+      ctx.strokeStyle = isCentralIncident
+        ? `rgba(248, 113, 113, ${0.55 + 0.35 * frame.anomalyGlow})`
+        : `rgba(245, 158, 11, ${0.35 + 0.3 * congestionFactor})`;
+      ctx.lineWidth = lerp(3.5, 7, congestionFactor);
+      ctx.globalAlpha = frame.congestedRouteDim * flowAlpha;
+      ctx.beginPath();
+      drawRoad(120, 240, 380, 240, 4);
+      ctx.stroke();
+      ctx.globalAlpha = 1.0;
+
+      // 5. Living Moving Vehicles with Directional Light-Trails (Z=6)
+      const vehiclesToDraw = mobile ? CITY_VEHICLES.slice(0, 8) : CITY_VEHICLES;
+      vehiclesToDraw.forEach((v) => {
+        // Vehicles on central corridor slow down during congestion/anomaly
+        const speedMultiplier =
+          v.corridor === 'central' && frame.anomalyGlow > 0.15
+            ? lerp(1.0, 0.25, frame.anomalyGlow)
+            : v.corridor === 'south' && frame.aStarDrawProgress > 0.3
+            ? 1.25
+            : 1.0;
+
+        const tRaw = isReducedMotionRef.current
+          ? v.phase
+          : (animTime * v.speed * speedMultiplier + v.phase) % 1.0;
+        const tailT = Math.max(0, tRaw - 0.055);
+
+        const headX = lerp(v.x1, v.x2, tRaw);
+        const headY = lerp(v.y1, v.y2, tRaw);
+        const tailX = lerp(v.x1, v.x2, tailT);
+        const tailY = lerp(v.y1, v.y2, tailT);
+
+        const pHead = projectPoint(headX, headY, 6, frame, mobile);
+        const pTail = projectPoint(tailX, tailY, 6, frame, mobile);
+
+        const isCongestedCar =
+          v.corridor === 'central' && (frame.anomalyGlow > 0.15 || spVal > 0.32);
+        const isPriorityCar = v.corridor === 'north' && frame.emergencyRouteDraw > 0.25;
+        const color = isCongestedCar
+          ? '#F59E0B'
+          : isPriorityCar
+          ? '#34D399'
+          : '#00E5FF';
+
+        // Directional light trail
+        ctx.strokeStyle = isCongestedCar
+          ? 'rgba(245, 158, 11, 0.45)'
+          : isPriorityCar
+          ? 'rgba(52, 211, 153, 0.5)'
+          : 'rgba(0, 229, 255, 0.45)';
+        ctx.lineWidth = mobile ? 2 : 2.6;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
-        ctx.fillStyle = isPriority ? '#00E676' : '#121416';
-        ctx.fill();
-        ctx.lineWidth = 2;
-        ctx.strokeStyle = isPriority ? '#00E676' : '#6C8CFF';
+        ctx.moveTo(pTail.x, pTail.y);
+        ctx.lineTo(pHead.x, pHead.y);
         ctx.stroke();
-        
-        // Node labels
-        ctx.fillStyle = '#8e909f';
-        ctx.font = '500 9px monospace';
-        ctx.textAlign = 'center';
-        ctx.fillText(j.id, p.x, p.y + 14);
+
+        // Outer halo
+        ctx.fillStyle = color;
+        ctx.globalAlpha = 0.25;
+        ctx.beginPath();
+        ctx.arc(pHead.x, pHead.y, mobile ? 4.5 : 5.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Crisp vehicle head
+        ctx.globalAlpha = 0.96;
+        ctx.fillStyle = '#F4F5F8';
+        ctx.beginPath();
+        ctx.arc(pHead.x, pHead.y, mobile ? 2.1 : 2.5, 0, Math.PI * 2);
+        ctx.fill();
         ctx.globalAlpha = 1.0;
       });
 
-      // Z=5: Traffic & Congestion (Slightly elevated)
-      if (frame.trafficDataMaster > 0.02) {
-        ctx.globalAlpha = frame.trafficDataMaster;
-        ctx.lineWidth = mobile ? 3 : 4;
-        
-        // Medium density
-        ctx.strokeStyle = `rgba(255, 152, 0, 0.4)`;
+      // 6. Z=16: LSTM / GRU Predictive Horizon Overlays
+      if (frame.predictionOpacity > 0.01) {
+        ctx.globalAlpha = frame.predictionOpacity;
+        ctx.strokeStyle = '#00E5FF';
+        ctx.lineWidth = 2;
+        ctx.setLineDash([7, 6]);
+        ctx.lineDashOffset = frame.predictionDashOffset;
         ctx.beginPath();
-        let p1 = projectIso(120, 120, 5, frame, mobile);
-        let p2 = projectIso(380, 120, 5, frame, mobile);
-        ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+        drawRoad(380, 120, 680, 120, 16);
+        drawRoad(120, 360, 380, 360, 16);
+        ctx.stroke();
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 1.0;
+      }
+
+      // 7. Z=0 Junction Nodes + Selected Inspection Reticle
+      const selectedId = selectedJunctionRef.current;
+      frame.junctions.forEach((j, idx) => {
+        const p = projectPoint(j.x, j.y, 0, frame, mobile);
+        const isPriority =
+          frame.emergencyRouteDraw > 0.2 &&
+          (j.id === 'J-01' || j.id === 'J-02' || j.id === 'J-03');
+        const isAnomalyNode = j.id === 'J-05' && frame.anomalyGlow > 0.15;
+        const isSelected = j.id === selectedId;
+
+        const baseR = isPriority ? 6 : isAnomalyNode ? 6 : 4.5;
+        const r =
+          isReducedMotionRef.current || frame.isEmergencySettled
+            ? baseR
+            : baseR + 0.55 * Math.sin(animTime * 2.8 + idx);
+
+        // Selected target reticle
+        if (isSelected) {
+          const reticleR = isReducedMotionRef.current
+            ? 14
+            : 13 + 2 * Math.sin(animTime * 4);
+          ctx.strokeStyle = isAnomalyNode ? '#F87171' : '#00E5FF';
+          ctx.lineWidth = 1.4;
+          ctx.setLineDash([3, 3]);
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, reticleR, 0, Math.PI * 2);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, r, 0, Math.PI * 2);
+        ctx.fillStyle = isAnomalyNode
+          ? '#F87171'
+          : isPriority
+          ? '#34D399'
+          : '#07111C';
+        ctx.fill();
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = isAnomalyNode
+          ? '#F87171'
+          : isPriority
+          ? '#34D399'
+          : '#00E5FF';
         ctx.stroke();
 
-        // High density / Congested
-        ctx.strokeStyle = frame.anomalyMarkerVisible > 0.2 ? '#F44336' : '#FF9800';
-        ctx.lineWidth = lerp(4, 7, frame.anomalyMarkerVisible);
-        ctx.globalAlpha = frame.congestedRouteDim * frame.trafficDataMaster;
+        ctx.fillStyle = isSelected ? '#F4F5F8' : '#A1A8B8';
+        ctx.font = isSelected ? '700 10px monospace' : '500 9px monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText(j.id, p.x, p.y + 15);
+      });
+
+      // 8. Z=38: Animated Incident / Anomaly Radar at J-05
+      if (frame.anomalyGlow > 0.01) {
+        const f0 = projectPoint(380, 240, 0, frame, mobile);
+        const fZ = projectPoint(380, 240, mobile ? 0 : 38, frame, mobile);
+
+        ctx.globalAlpha = frame.anomalyGlow;
+        if (!mobile) {
+          ctx.strokeStyle = '#F87171';
+          ctx.lineWidth = 1.2;
+          ctx.setLineDash([2, 3]);
+          ctx.beginPath();
+          ctx.moveTo(f0.x, f0.y);
+          ctx.lineTo(fZ.x, fZ.y);
+          ctx.stroke();
+          ctx.setLineDash([]);
+        }
+
+        // Expanding animated radar sonar pulse
+        const sonarPhase = isReducedMotionRef.current ? 0.5 : (animTime * 0.85) % 1.0;
+        const sonarR = lerp(8, 38, sonarPhase) * (mobile ? 0.85 : frame.cameraScale);
+        ctx.strokeStyle = `rgba(248, 113, 113, ${(1 - sonarPhase) * 0.8})`;
+        ctx.lineWidth = 1.5;
         ctx.beginPath();
-        p1 = projectIso(120, 240, 5, frame, mobile);
-        p2 = projectIso(380, 240, 5, frame, mobile);
-        ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+        ctx.arc(fZ.x, fZ.y, sonarR, 0, Math.PI * 2);
         ctx.stroke();
 
-        // Normal flow
-        ctx.strokeStyle = `rgba(108, 140, 255, 0.7)`;
-        ctx.lineWidth = mobile ? 3 : 4;
-        ctx.globalAlpha = frame.trafficDataMaster;
+        // Outer anomaly containment ring
+        ctx.fillStyle = 'rgba(248, 113, 113, 0.14)';
+        ctx.strokeStyle = '#F87171';
+        ctx.lineWidth = 1.5;
+        ctx.setLineDash([4, 4]);
         ctx.beginPath();
-        p1 = projectIso(380, 240, 5, frame, mobile);
-        p2 = projectIso(380, 360, 5, frame, mobile);
-        ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
+        ctx.arc(
+          fZ.x,
+          fZ.y,
+          frame.anomalyRingRadius * (mobile ? 0.85 : frame.cameraScale),
+          0,
+          Math.PI * 2
+        );
+        ctx.fill();
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        if (frame.anomalyMarkerVisible > 0.02) {
+          ctx.globalAlpha = frame.anomalyMarkerVisible;
+          ctx.fillStyle = '#F87171';
+          ctx.beginPath();
+          ctx.arc(fZ.x, fZ.y, lerp(4, 7.5, frame.anomalyMarkerVisible), 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1.0;
+      }
+
+      // 9. Z=38: Elevated A* Dynamic Reroute
+      if (frame.aStarDrawProgress > 0.01) {
+        ctx.globalAlpha = frame.aStarDrawProgress;
+
+        const pts = [
+          [120, 240],
+          [120, 360],
+          [380, 360],
+          [680, 360],
+          [680, 240],
+        ] as const;
+
+        if (!mobile) {
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.45)';
+          ctx.lineWidth = 7;
+          ctx.beginPath();
+          pts.forEach(([x, y], i) => {
+            const s = projectPoint(x, y, 0, frame, false);
+            if (i === 0) ctx.moveTo(s.x, s.y);
+            else ctx.lineTo(s.x, s.y);
+          });
+          ctx.stroke();
+        }
+
+        const elevated = pts.map(([x, y]) => projectPoint(x, y, 38, frame, mobile));
+        ctx.setLineDash([frame.aStarTotalLength]);
+        ctx.lineDashOffset = frame.aStarDashOffset;
+
+        ctx.strokeStyle = 'rgba(0, 229, 255, 0.24)';
+        ctx.lineWidth = 8;
+        ctx.beginPath();
+        elevated.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
         ctx.stroke();
 
-        // Moving Particles Z=5 (lightweight double-circle halo instead of expensive shadowBlur)
-        if (!isReducedMotionRef.current) {
-          frame.rawParticles.forEach(pt => {
-            const pEntry = rangeProgress(sp, pt.startWindow, pt.startWindow + 0.12);
-            if (pEntry <= 0.01) return;
-            const loopT = (frame.particleTime + pt.phase) % 1.0;
-            let cx = 0, cy = 0;
-            if (pt.vertical) { cx = pt.x!; cy = lerp(pt.yStart!, pt.yEnd!, loopT); }
-            else if (pt.diag) { cx = lerp(pt.xStart!, pt.xEnd!, loopT); cy = lerp(pt.yStart!, pt.yEnd!, loopT); }
-            else { cx = lerp(pt.xStart!, pt.xEnd!, loopT); cy = pt.y!; }
+        ctx.strokeStyle = '#00E5FF';
+        ctx.lineWidth = 3.2;
+        ctx.beginPath();
+        elevated.forEach((p, i) => (i === 0 ? ctx.moveTo(p.x, p.y) : ctx.lineTo(p.x, p.y)));
+        ctx.stroke();
+        ctx.setLineDash([]);
 
-            const pIso = projectIso(cx, cy, 5, frame, mobile);
-            ctx.fillStyle = '#6C8CFF';
-            ctx.globalAlpha = pEntry * 0.22;
+        if (!mobile) {
+          ctx.strokeStyle = 'rgba(0, 229, 255, 0.35)';
+          ctx.lineWidth = 1;
+          pts.forEach(([x, y]) => {
+            const b = projectPoint(x, y, 0, frame, false);
+            const t = projectPoint(x, y, 38, frame, false);
             ctx.beginPath();
-            ctx.arc(pIso.x, pIso.y, 6, 0, Math.PI * 2);
-            ctx.fill();
-
-            ctx.globalAlpha = pEntry * 0.88;
-            ctx.beginPath();
-            ctx.arc(pIso.x, pIso.y, 3, 0, Math.PI * 2);
-            ctx.fill();
+            ctx.moveTo(b.x, b.y);
+            ctx.lineTo(t.x, t.y);
+            ctx.stroke();
           });
         }
         ctx.globalAlpha = 1.0;
       }
 
-      // Z=15: Prediction Overlays
-      if (frame.predictionOpacity > 0.01) {
-        ctx.globalAlpha = frame.predictionOpacity;
-        ctx.strokeStyle = '#6C8CFF';
-        ctx.lineWidth = 2;
-        ctx.setLineDash([6, 6]);
-        ctx.lineDashOffset = frame.predictionDashOffset;
-        ctx.beginPath();
-        let p1 = projectIso(380, 120, 15, frame, mobile);
-        let p2 = projectIso(680, 120, 15, frame, mobile);
-        ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
-        p1 = projectIso(120, 360, 15, frame, mobile);
-        p2 = projectIso(380, 360, 15, frame, mobile);
-        ctx.moveTo(p1.x, p1.y); ctx.lineTo(p2.x, p2.y);
-        ctx.stroke();
-        ctx.setLineDash([]);
-        ctx.globalAlpha = 1.0;
-      }
-
-      // Z=40: Anomaly & A* Routing
-      if (frame.anomalyGlow > 0.01 || frame.aStarDrawProgress > 0.01) {
-        // Anomaly ring & marker (rendered on both desktop and mobile)
-        if (frame.anomalyGlow > 0.01) {
-          ctx.globalAlpha = frame.anomalyGlow;
-          const f0 = projectIso(380, 240, 0, frame, mobile);
-          const fZ = projectIso(380, 240, mobile ? 0 : 40, frame, mobile);
-          if (!mobile) {
-            ctx.strokeStyle = '#F44336';
-            ctx.lineWidth = 1;
-            ctx.setLineDash([2, 2]);
-            ctx.beginPath();
-            ctx.moveTo(f0.x, f0.y); ctx.lineTo(fZ.x, fZ.y);
-            ctx.stroke();
-            ctx.setLineDash([]);
-          }
-
-          // Anomaly expanding ring
-          ctx.fillStyle = 'rgba(244, 67, 54, 0.12)';
-          ctx.strokeStyle = '#F44336';
-          ctx.lineWidth = 1.5;
-          ctx.setLineDash([4, 4]);
-          ctx.beginPath();
-          ctx.arc(fZ.x, fZ.y, frame.anomalyRingRadius * (mobile ? 0.85 : frame.cameraScale), 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-          ctx.setLineDash([]);
-
-          // Anomaly Marker
-          if (frame.anomalyMarkerVisible > 0.02) {
-            ctx.globalAlpha = frame.anomalyMarkerVisible;
-            ctx.fillStyle = '#F44336';
-            ctx.beginPath();
-            ctx.arc(fZ.x, fZ.y, lerp(4, 8, frame.anomalyMarkerVisible), 0, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.globalAlpha = 1.0;
-        }
-
-        // A* Dynamic Route Z=40
-        if (frame.aStarDrawProgress > 0.01) {
-          ctx.globalAlpha = frame.aStarDrawProgress;
-
-          // Ground shadows for A* Route
-          if (!mobile) {
-            ctx.strokeStyle = 'rgba(0,0,0,0.45)';
-            ctx.lineWidth = 7;
-            ctx.beginPath();
-            let s1 = projectIso(120, 240, 0, frame, mobile);
-            let s2 = projectIso(120, 360, 0, frame, mobile);
-            let s3 = projectIso(380, 360, 0, frame, mobile);
-            let s4 = projectIso(680, 360, 0, frame, mobile);
-            let s5 = projectIso(680, 240, 0, frame, mobile);
-            ctx.moveTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y); ctx.lineTo(s3.x, s3.y); ctx.lineTo(s4.x, s4.y); ctx.lineTo(s5.x, s5.y);
-            ctx.stroke();
-          }
-
-          let e1 = projectIso(120, 240, 40, frame, mobile);
-          let e2 = projectIso(120, 360, 40, frame, mobile);
-          let e3 = projectIso(380, 360, 40, frame, mobile);
-          let e4 = projectIso(680, 360, 40, frame, mobile);
-          let e5 = projectIso(680, 240, 40, frame, mobile);
-
-          ctx.setLineDash([frame.aStarTotalLength]);
-          ctx.lineDashOffset = frame.aStarDashOffset;
-
-          // Lightweight halo stroke (replaces expensive shadowBlur)
-          ctx.strokeStyle = 'rgba(108, 140, 255, 0.25)';
-          ctx.lineWidth = 7;
-          ctx.beginPath();
-          ctx.moveTo(e1.x, e1.y); ctx.lineTo(e2.x, e2.y); ctx.lineTo(e3.x, e3.y); ctx.lineTo(e4.x, e4.y); ctx.lineTo(e5.x, e5.y);
-          ctx.stroke();
-
-          // Elevated A* Route
-          ctx.strokeStyle = '#6C8CFF';
-          ctx.lineWidth = 3.5;
-          ctx.beginPath();
-          ctx.moveTo(e1.x, e1.y); ctx.lineTo(e2.x, e2.y); ctx.lineTo(e3.x, e3.y); ctx.lineTo(e4.x, e4.y); ctx.lineTo(e5.x, e5.y);
-          ctx.stroke();
-          ctx.setLineDash([]);
-          
-          // Vertical struts at junctions
-          if (!mobile) {
-            ctx.strokeStyle = 'rgba(108, 140, 255, 0.4)';
-            ctx.lineWidth = 1;
-            const drawStrut = (x: number, y: number) => {
-              const b = projectIso(x, y, 0, frame, mobile);
-              const t = projectIso(x, y, 40, frame, mobile);
-              ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.stroke();
-            };
-            drawStrut(120, 240); drawStrut(120, 360); drawStrut(380, 360); drawStrut(680, 360); drawStrut(680, 240);
-          }
-          ctx.globalAlpha = 1.0;
-        }
-      }
-
-      // Z=70: Emergency Priority Corridor
+      // 10. Z=66: Emerald Emergency Priority Corridor + Active Dispatch Vehicle
       if (frame.emergencyRouteDraw > 0.01) {
         ctx.globalAlpha = frame.emergencyRouteDraw;
-        
-        // Ground Shadow
+
         if (!mobile) {
-          ctx.strokeStyle = 'rgba(0,0,0,0.5)';
-          ctx.lineWidth = 11;
-          let s1 = projectIso(120, 120, 0, frame, mobile);
-          let s2 = projectIso(680, 120, 0, frame, mobile);
-          ctx.beginPath(); ctx.moveTo(s1.x, s1.y); ctx.lineTo(s2.x, s2.y); ctx.stroke();
+          ctx.strokeStyle = 'rgba(0, 0, 0, 0.5)';
+          ctx.lineWidth = 10;
+          const s1 = projectPoint(120, 120, 0, frame, false);
+          const s2 = projectPoint(680, 120, 0, frame, false);
+          ctx.beginPath();
+          ctx.moveTo(s1.x, s1.y);
+          ctx.lineTo(s2.x, s2.y);
+          ctx.stroke();
         }
 
-        // Elevated Route
-        let e1 = projectIso(120, 120, 70, frame, mobile);
-        let e2 = projectIso(680, 120, 70, frame, mobile);
-
-        // Gradient
+        const e1 = projectPoint(120, 120, 66, frame, mobile);
+        const e2 = projectPoint(680, 120, 66, frame, mobile);
         const grad = ctx.createLinearGradient(e1.x, e1.y, e2.x, e2.y);
-        grad.addColorStop(0, '#00E676');
-        grad.addColorStop(1, '#6C8CFF');
+        grad.addColorStop(0, '#34D399');
+        grad.addColorStop(1, '#00E5FF');
 
         const dist = Math.hypot(e2.x - e1.x, e2.y - e1.y);
         ctx.setLineDash([dist]);
         ctx.lineDashOffset = dist * (1 - frame.emergencyRouteDraw);
 
-        // Lightweight halo stroke
-        ctx.strokeStyle = 'rgba(0, 230, 118, 0.22)';
-        ctx.lineWidth = 14;
-        ctx.beginPath(); ctx.moveTo(e1.x, e1.y); ctx.lineTo(e2.x, e2.y); ctx.stroke();
+        ctx.strokeStyle = 'rgba(52, 211, 153, 0.24)';
+        ctx.lineWidth = 13;
+        ctx.beginPath();
+        ctx.moveTo(e1.x, e1.y);
+        ctx.lineTo(e2.x, e2.y);
+        ctx.stroke();
 
         ctx.strokeStyle = grad;
-        ctx.lineWidth = 8;
-        ctx.beginPath(); ctx.moveTo(e1.x, e1.y); ctx.lineTo(e2.x, e2.y); ctx.stroke();
+        ctx.lineWidth = 6.5;
+        ctx.beginPath();
+        ctx.moveTo(e1.x, e1.y);
+        ctx.lineTo(e2.x, e2.y);
+        ctx.stroke();
         ctx.setLineDash([]);
 
-        // Emergency Vehicle
-        const vPos = projectIso(frame.emergencyVehicleX, 120, 70, frame, mobile);
-        ctx.fillStyle = '#00E676';
-        ctx.strokeStyle = '#ffffff';
-        ctx.lineWidth = 2;
-        ctx.beginPath(); ctx.arc(vPos.x, vPos.y, 7 * (mobile ? 1 : frame.cameraScale), 0, Math.PI * 2);
-        ctx.fill(); ctx.stroke();
+        // Emergency Dispatch Vehicle with pulsing priority halo
+        const vPos = projectPoint(frame.emergencyVehicleX, 120, 66, frame, mobile);
+        if (!isReducedMotionRef.current) {
+          const haloPhase = (animTime * 1.4) % 1.0;
+          ctx.strokeStyle = `rgba(52, 211, 153, ${1 - haloPhase})`;
+          ctx.lineWidth = 1.6;
+          ctx.beginPath();
+          ctx.arc(vPos.x, vPos.y, lerp(8, 22, haloPhase), 0, Math.PI * 2);
+          ctx.stroke();
+        }
 
-        // Struts
+        ctx.fillStyle = '#34D399';
+        ctx.strokeStyle = '#F4F5F8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(vPos.x, vPos.y, 6.5 * (mobile ? 1 : frame.cameraScale), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
         if (!mobile) {
-          ctx.strokeStyle = 'rgba(0, 230, 118, 0.4)';
+          ctx.strokeStyle = 'rgba(52, 211, 153, 0.4)';
           ctx.lineWidth = 1;
-          const drawStrut = (x: number, y: number) => {
-            const b = projectIso(x, y, 0, frame, mobile);
-            const t = projectIso(x, y, 70, frame, mobile);
-            ctx.beginPath(); ctx.moveTo(b.x, b.y); ctx.lineTo(t.x, t.y); ctx.stroke();
-          };
-          drawStrut(120, 120); drawStrut(380, 120); drawStrut(680, 120);
+          [120, 380, 680].forEach((x) => {
+            const b = projectPoint(x, 120, 0, frame, false);
+            const t = projectPoint(x, 120, 66, frame, false);
+            ctx.beginPath();
+            ctx.moveTo(b.x, b.y);
+            ctx.lineTo(t.x, t.y);
+            ctx.stroke();
+          });
         }
         ctx.globalAlpha = 1.0;
       }
-
     };
 
     const loop = (timestamp: number) => {
@@ -550,37 +777,58 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
   const stateData =
     project.simulationStates[currentStageIndex - 1] || project.simulationStates[0];
 
+  const inspectedJunction =
+    cityFlowJunctions.find((j) => j.id === selectedJunctionId) || cityFlowJunctions[4];
+  const inspectedMeta = INSPECT_TARGETS.find((t) => t.id === selectedJunctionId);
+
+  const junctionStatus =
+    selectedJunctionId === 'J-05' && sp > 0.44 && sp < 0.78
+      ? { label: 'ANOMALY SPIKE', color: '#F87171' }
+      : (selectedJunctionId === 'J-01' || selectedJunctionId === 'J-03') && sp > 0.74
+      ? { label: 'PRIORITY LOCK', color: '#34D399' }
+      : selectedJunctionId === 'J-08' && sp > 0.62
+      ? { label: 'A* DIVERSION', color: '#00E5FF' }
+      : { label: 'NOMINAL FLOW', color: '#00E5FF' };
+
   return (
-    <div ref={containerRef} className="w-full h-full flex flex-col justify-between bg-[#08090A] border border-[#222428] relative overflow-hidden select-none">
+    <div
+      ref={containerRef}
+      className="w-full h-full flex flex-col justify-between bg-[#07080B] border border-[#222428] relative overflow-hidden select-none"
+    >
       {/* Top Telemetry Header */}
-      <div className="flex flex-wrap items-center justify-between p-4 border-b border-[#222428] bg-[#0c0e10] font-mono text-xs z-10 relative">
-        <div className="flex items-center gap-3">
-          <span className="w-2 h-2 bg-[#6C8CFF] rounded-full animate-pulse"></span>
-          <span className="text-[#e2e2e5] font-semibold">CITYFLOW SCROLL ENGINE</span>
-          <span className="text-[#858999]">|</span>
-          <span className="text-[#6C8CFF] font-medium">{stateData?.badge || 'STAGE 01'}</span>
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#222428] bg-[#0B111A] font-mono text-xs z-10 relative">
+        <div className="flex items-center gap-2.5">
+          <span
+            className={`w-2 h-2 rounded-full bg-[#00E5FF] ${
+              isReducedMotion ? '' : 'animate-pulse'
+            }`}
+            aria-hidden="true"
+          />
+          <span className="text-[#F4F5F8] font-semibold tracking-wider">CITYFLOW COMMAND</span>
+          <span className="text-[#444653]" aria-hidden="true">|</span>
+          <span className="text-[#00E5FF] font-medium">{stateData?.badge || 'TOPOLOGY'}</span>
         </div>
 
-        <div className="flex items-center gap-4 text-[#8e909f]">
-          <span className="text-[11px]">
-            PROGRESS {(sp * 100).toFixed(0)}% · STAGE{' '}
-            {String(currentStageIndex).padStart(2, '0')} / {String(totalStates).padStart(2, '0')}
+        <div className="flex items-center gap-3 text-[#A1A8B8]">
+          <span className="font-telemetry text-[10px] uppercase tracking-wider">
+            SIMULATION · STAGE {String(currentStageIndex).padStart(2, '0')}/
+            {String(totalStates).padStart(2, '0')}
           </span>
           <div className="flex gap-1" role="group" aria-label="Simulation stages">
             {project.simulationStates.map((s, sIdx) => {
-              const activeRatio = clamp((sp - (sIdx * (1 / totalStates))) / (1 / totalStates), 0, 1);
+              const activeRatio = clamp((sp - sIdx * (1 / totalStates)) / (1 / totalStates), 0, 1);
               return (
                 <button
                   key={s.id}
                   type="button"
                   onClick={() => goToStage(s.id)}
-                  className="w-4 h-1.5 bg-[#1a1c1e] relative overflow-hidden cursor-pointer"
+                  className="w-3.5 h-1.5 bg-[#1a1c1e] relative overflow-hidden cursor-pointer"
                   title={`Stage ${s.id}: ${s.name}`}
                   aria-label={`Jump to stage ${s.id}: ${s.name}`}
                   aria-current={s.id === currentStageIndex ? 'step' : undefined}
                 >
                   <div
-                    className="h-full bg-[#6C8CFF] transition-all duration-75"
+                    className="h-full bg-[#00E5FF] transition-all duration-75"
                     style={{ width: `${activeRatio * 100}%` }}
                   />
                 </button>
@@ -591,99 +839,152 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
       </div>
 
       {/* Main Interactive Canvas Simulation */}
-      <div className="relative flex-1 min-h-[320px] md:min-h-[460px] flex items-center justify-center bg-[#08090A] overflow-hidden">
-        {/* Subtle background glow */}
-        <div className="absolute inset-0 bg-tech-grid opacity-30 pointer-events-none" />
-        <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 w-[600px] h-[600px] bg-[#6C8CFF] rounded-full blur-[120px] opacity-5 pointer-events-none" />
-        
-        <canvas
-          ref={canvasRef}
-          className="w-full h-full object-contain"
-          style={{ width: '100%', height: '100%' }}
-          role="img"
-          aria-label="CityFlow interactive isometric traffic network simulation"
+      <div className="relative flex-1 min-h-[320px] md:min-h-[420px] flex items-center justify-center bg-[#070B12] overflow-hidden">
+        <div className="absolute inset-0 bg-tech-grid opacity-25 pointer-events-none" />
+        <div
+          aria-hidden="true"
+          className="absolute inset-0 pointer-events-none"
+          style={{
+            background:
+              'radial-gradient(circle at 50% 45%, rgba(0, 229, 255, 0.08), transparent 64%)',
+          }}
         />
 
-        {/* Live HUD Simulation Metrics Overlay */}
-        <div className="absolute top-4 left-4 font-mono text-[10px] bg-[#08090A]/90 p-3 border border-[#222428] backdrop-blur-sm space-y-1 z-10 pointer-events-none">
-          <div className="text-[#8e909f]">NETWORK METRICS:</div>
-          <div className="text-[#e2e2e5]">
-            STAGE:{' '}
-            <span className="text-[#6C8CFF]">
+        <canvas
+          ref={canvasRef}
+          onClick={handleCanvasClick}
+          className="w-full h-full object-contain cursor-crosshair"
+          style={{ width: '100%', height: '100%' }}
+          role="img"
+          aria-label="CityFlow interactive isometric smart-city traffic network simulation. Click a junction or use the inspect controls to view junction telemetry."
+        />
+
+        {/* Top-Left Live Simulation Telemetry HUD */}
+        <div className="absolute top-3 left-3 font-telemetry text-[10px] bg-[#07080B]/92 px-3 py-2.5 border border-[#00E5FF]/30 backdrop-blur-sm space-y-1 z-10 pointer-events-none max-w-[230px]">
+          <div className="text-[#858999] uppercase tracking-wider">SIMULATED NETWORK HUD</div>
+          <div className="text-[#F4F5F8]">
+            MODE:{' '}
+            <span className="text-[#00E5FF]">
               {sp < 0.18
-                ? 'TOPOLOGY INGESTION'
+                ? 'TOPOLOGY GRAPH'
                 : sp < 0.35
-                ? 'TRAFFIC STREAMING'
+                ? 'STREAM INGESTION'
                 : sp < 0.50
-                ? 'LSTM PREDICTION (15m)'
+                ? 'LSTM FORECAST (15m)'
                 : sp < 0.65
-                ? 'ISOLATION FOREST ANOMALY'
+                ? 'ISOLATION FOREST'
                 : sp < 0.80
-                ? 'A* IMPEDANCE RE-ROUTING'
+                ? 'A* DYNAMIC REROUTE'
                 : sp < 0.94
-                ? 'EMERGENCY-PRIORITY ROUTING'
-                : 'FLOW STABILIZATION (RESOLVED)'}
+                ? 'EMERGENCY PRIORITY'
+                : 'FLOW STABILIZED'}
             </span>
           </div>
-          <div className="text-[#8e909f]">
-            STATUS:{' '}
+          <div className="text-[#A1A8B8]">
+            STATE:{' '}
             <span
-              className={
-                sp > 0.45 && sp < 0.75
-                  ? 'text-[#F44336] font-bold'
-                  : sp > 0.75
-                  ? sp >= 0.96
-                    ? 'text-[#e2e2e5]'
-                    : 'text-[#00E676] font-bold'
-                  : 'text-[#e2e2e5]'
-              }
+              className="font-bold"
+              style={{
+                color:
+                  sp > 0.45 && sp < 0.75
+                    ? '#F87171'
+                    : sp > 0.75
+                    ? '#34D399'
+                    : '#00E5FF',
+              }}
             >
               {sp > 0.45 && sp < 0.75
-                ? 'INCIDENT DETECTED'
+                ? 'INCIDENT AT J-05'
                 : sp > 0.75
                 ? sp >= 0.96
-                  ? 'CORRIDOR STABILIZED'
+                  ? 'CORRIDOR CLEAR'
                   : 'PRIORITY DISPATCH'
-                : 'ACTIVE'}
+                : 'ACTIVE FLOW'}
             </span>
           </div>
         </div>
 
-        {/* Legend Overlay */}
-        <div className="absolute bottom-4 right-4 font-mono text-[9px] bg-[#08090A]/90 p-2.5 border border-[#222428] backdrop-blur-sm space-y-1 z-10 pointer-events-none">
+        {/* Top-Right Selected Node Inspector Card */}
+        <div className="hidden sm:block absolute top-3 right-3 font-telemetry text-[10px] bg-[#07080B]/92 px-3 py-2.5 border border-[#222428] backdrop-blur-sm space-y-1 z-10 pointer-events-none max-w-[210px]">
+          <div className="flex items-center justify-between gap-2 text-[#00E5FF]">
+            <span className="inline-flex items-center gap-1 font-bold">
+              <Crosshair className="w-3 h-3" aria-hidden="true" />
+              <span>{inspectedJunction.id}</span>
+            </span>
+            <span className="font-bold" style={{ color: junctionStatus.color }}>
+              {junctionStatus.label}
+            </span>
+          </div>
+          <div className="text-[#F4F5F8] font-medium truncate">{inspectedJunction.name}</div>
+          <div className="text-[#858999] text-[9px] truncate">
+            {inspectedMeta?.role || 'Arterial Junction Node'}
+          </div>
+        </div>
+
+        {/* Bottom-Left Keyboard-Accessible Node Inspect Strip */}
+        <div
+          className="absolute bottom-3 left-3 flex flex-wrap gap-1 z-10"
+          role="group"
+          aria-label="Inspect CityFlow junctions"
+        >
+          {INSPECT_TARGETS.map((target) => {
+            const isActive = selectedJunctionId === target.id;
+            return (
+              <button
+                key={target.id}
+                type="button"
+                onClick={() => setSelectedJunctionId(target.id)}
+                aria-pressed={isActive}
+                className={`font-telemetry text-[9px] px-2 py-1 border uppercase tracking-wider transition-colors ${
+                  isActive
+                    ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-[#F4F5F8] font-bold'
+                    : 'border-[#222428] bg-[#07080B]/90 text-[#A1A8B8] hover:text-[#F4F5F8] hover:border-[#444653]'
+                }`}
+              >
+                {target.label}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Bottom-Right Legend */}
+        <div className="hidden md:block absolute bottom-3 right-3 font-telemetry text-[9px] bg-[#07080B]/92 px-2.5 py-2 border border-[#222428] backdrop-blur-sm space-y-1 z-10 pointer-events-none">
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-1 bg-[#6C8CFF]"></span>
-            <span className="text-[#8e909f]">OPTIMIZED CORRIDOR</span>
+            <span className="w-2.5 h-1 bg-[#00E5FF]" />
+            <span className="text-[#A1A8B8]">ACTIVE / A* ROUTE</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-1 bg-[#FF9800]"></span>
-            <span className="text-[#8e909f]">MEDIUM DENSITY</span>
+            <span className="w-2.5 h-1 bg-[#F59E0B]" />
+            <span className="text-[#A1A8B8]">CONGESTION</span>
           </div>
           <div className="flex items-center gap-2">
-            <span className="w-2.5 h-1 bg-[#F44336]"></span>
-            <span className="text-[#8e909f]">HIGH DENSITY / ANOMALY</span>
+            <span className="w-2.5 h-1 bg-[#F87171]" />
+            <span className="text-[#A1A8B8]">ANOMALY RADAR</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="w-2.5 h-1 bg-[#34D399]" />
+            <span className="text-[#A1A8B8]">EMERGENCY CORRIDOR</span>
           </div>
         </div>
       </div>
 
-      {/* Bottom State Explanation & Controller */}
-      <div className="p-4 md:p-6 border-t border-[#222428] bg-[#121416] z-10 relative">
+      {/* Bottom State Explanation & Playback Controller */}
+      <div className="p-4 md:p-5 border-t border-[#222428] bg-[#0E1015] z-10 relative">
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
           <div className="max-w-xl">
             <div className="flex items-center gap-2 mb-1">
-              <span className="font-mono text-xs text-[#6C8CFF] font-bold">
+              <span className="font-telemetry text-xs text-[#00E5FF] font-bold">
                 STAGE {String(currentStageIndex).padStart(2, '0')}:
               </span>
-              <span className="font-display text-sm font-semibold text-white">
+              <span className="font-display text-sm font-semibold text-[#F4F5F8]">
                 {stateData.name}
               </span>
             </div>
-            <p className="font-sans text-xs text-[#8e909f] leading-relaxed">
+            <p className="font-sans text-xs text-[#A1A8B8] leading-relaxed">
               {stateData.details}
             </p>
           </div>
 
-          {/* Controls */}
           {interactive && (
             <div className="flex items-center gap-2 self-end md:self-auto font-mono text-xs">
               <button
@@ -693,7 +994,7 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
                   goToStage(currentStageIndex - 1);
                 }}
                 disabled={currentStageIndex === 1}
-                className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
+                className="p-2 border border-[#222428] bg-[#07080B] text-[#A1A8B8] hover:text-[#F4F5F8] disabled:opacity-30 transition-colors"
                 title="Previous Stage"
                 aria-label="Previous simulation stage"
               >
@@ -704,8 +1005,12 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
                 type="button"
                 onClick={() => setIsPlaying((prev) => !prev)}
                 aria-pressed={isPlaying}
-                aria-label={isPlaying ? 'Pause automatic stage progression' : 'Auto-play simulation stages'}
-                className="px-3 py-2 border border-[#222428] bg-[#08090A] text-[#e2e2e5] hover:text-[#6C8CFF] hover:border-[#6C8CFF] transition-colors flex items-center gap-1.5 text-[11px] uppercase tracking-wider"
+                aria-label={
+                  isPlaying
+                    ? 'Pause automatic stage progression'
+                    : 'Auto-play simulation stages'
+                }
+                className="px-3 py-2 border border-[#222428] bg-[#07080B] text-[#F4F5F8] hover:text-[#00E5FF] hover:border-[#00E5FF] transition-colors flex items-center gap-1.5 text-[11px] uppercase tracking-wider"
               >
                 {isPlaying ? (
                   <>
@@ -727,7 +1032,7 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
                   goToStage(currentStageIndex + 1);
                 }}
                 disabled={currentStageIndex === totalStates}
-                className="p-2 border border-[#222428] bg-[#08090A] text-[#8e909f] hover:text-white disabled:opacity-30 transition-colors"
+                className="p-2 border border-[#222428] bg-[#07080B] text-[#A1A8B8] hover:text-[#F4F5F8] disabled:opacity-30 transition-colors"
                 title="Next Stage"
                 aria-label="Next simulation stage"
               >
