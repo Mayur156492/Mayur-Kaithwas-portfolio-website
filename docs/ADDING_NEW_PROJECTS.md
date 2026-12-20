@@ -81,7 +81,7 @@ Inside `caseStudy`, include only the sections relevant to your project:
 - `futureImprovements`: `string[]`
 - `keyLearnings`: `string[]`
 
-The case-study table of contents and page sections are generated dynamically from the sections present.
+The case-study table of contents and page sections are generated dynamically from the sections present. Detailed narratives can be placed either inline under `caseStudy` in `src/data/projects.ts` or in `src/data/caseStudies.ts` (which is lazy-loaded only when a visitor opens a case study).
 
 ## 7. Example Fourth Project Entry
 

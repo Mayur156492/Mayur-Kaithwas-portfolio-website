@@ -1,5 +1,8 @@
-import React, { useEffect, useState, useRef, useMemo } from 'react';
+import React, { useEffect, useLayoutEffect, useState, useRef, useMemo } from 'react';
+import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { getNextProject, getPrevProject, getProjectBySlug } from '../../data/projects';
+import { getCaseStudyBySlug } from '../../data/caseStudies';
 import { ProjectVisualizationRenderer } from '../../components/Projects/visualizationRegistry';
 import { CaseStudyHero } from '../../components/CaseStudy/CaseStudyHero';
 import {
@@ -13,6 +16,8 @@ import { CodeSnippetCard } from '../../components/CaseStudy/CodeSnippetCard';
 import { Cpu, CheckCircle } from 'lucide-react';
 import { getScrollBehavior, useReducedMotion } from '../../hooks/useReducedMotion';
 
+gsap.registerPlugin(ScrollTrigger);
+
 interface CaseStudyPageProps {
   slug: string;
   onNavigate: (route: string, hash?: string) => void;
@@ -20,10 +25,14 @@ interface CaseStudyPageProps {
 
 export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }) => {
   const project = getProjectBySlug(slug);
+  const resolvedCaseStudy = project
+    ? project.caseStudy ?? getCaseStudyBySlug(project.slug)
+    : undefined;
   const prevProject = getPrevProject(slug);
   const nextProject = getNextProject(slug);
   const isReducedMotion = useReducedMotion();
 
+  const articleRef = useRef<HTMLElement>(null);
   const [activeSimulationState, setActiveSimulationState] = useState(1);
   const [activeSection, setActiveSection] = useState<string>('overview');
   const [readingProgress, setReadingProgress] = useState<number>(0);
@@ -34,7 +43,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
 
   const sections = useMemo<CaseStudySectionItem[]>(() => {
     if (!project) return [];
-    const cs = project.caseStudy;
+    const cs = resolvedCaseStudy;
     const raw: { id: string; label: string }[] = [];
 
     if (cs?.overview || project.fullDescription) {
@@ -95,7 +104,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
       ...item,
       code: String(idx + 1).padStart(2, '0'),
     }));
-  }, [project]);
+  }, [project, resolvedCaseStudy]);
 
   const sectionCodeById = useMemo(() => {
     const map = new Map<string, string>();
@@ -109,9 +118,36 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
     lastProgressRef.current = 0;
     setReadingProgress(0);
     if (!window.location.hash) {
-      window.scrollTo({ top: 0, behavior: 'auto' });
+      window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
     }
   }, [slug, sections]);
+
+  // Restrained GSAP section entrance choreography (skipped under reduced motion)
+  useLayoutEffect(() => {
+    const article = articleRef.current;
+    if (!article) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const ctx = gsap.context(() => {
+      const revealSections = gsap.utils.toArray<HTMLElement>('.cs-section-reveal');
+      revealSections.forEach((sec) => {
+        gsap.from(sec, {
+          y: 14,
+          opacity: 0,
+          duration: 0.48,
+          ease: 'power3.out',
+          clearProps: 'transform,opacity',
+          scrollTrigger: {
+            trigger: sec,
+            start: 'top 92%',
+            once: true,
+          },
+        });
+      });
+    }, article);
+
+    return () => ctx.revert();
+  }, [slug]);
 
   // Active section & reading progress tracking via rAF-throttled passive scroll listener
   useEffect(() => {
@@ -236,7 +272,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
     );
   }
 
-  const cs = project.caseStudy;
+  const cs = resolvedCaseStudy;
   const accent = project.accentColor || '#6C8CFF';
   const wash = project.ambientWash || '#07080B';
   const hasSimulation = Boolean(project.visualization?.id && project.simulationStates.length > 0);
@@ -269,7 +305,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
           />
 
           {/* Narrative Content Column */}
-          <article className="lg:col-span-9 space-y-20 font-sans min-w-0">
+          <article ref={articleRef} className="lg:col-span-9 space-y-20 font-sans min-w-0">
             {/* Mobile Compact Sticky Section Bar */}
             <CaseStudyMobileIndexBar
               sections={sections}
@@ -319,7 +355,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
 
             {/* THE PROBLEM */}
             {cs?.problem && cs.problem.challenges.length > 0 && (
-              <section id="problem" className="scroll-mt-32 border-b border-[#222428] pb-16">
+              <section id="problem" className="cs-section-reveal scroll-mt-32 border-b border-[#222428] pb-16">
                 <div
                   className="font-telemetry text-xs uppercase tracking-[0.14em] mb-3"
                   style={{ color: accent }}
@@ -331,7 +367,14 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
                   {cs.problem.challenges.map((c, idx) => (
-                    <div key={idx} className="p-6 border border-[#222428] bg-[#0E1015]">
+                    <div key={idx} className="relative p-6 border border-[#222428] bg-[#0E1015]">
+                      <div
+                        aria-hidden="true"
+                        className="absolute top-0 left-0 right-0 h-[2px]"
+                        style={{
+                          background: `linear-gradient(90deg, ${accent} 0%, transparent 80%)`,
+                        }}
+                      />
                       <div
                         className="font-telemetry text-[11px] mb-2 font-bold tracking-wider"
                         style={{ color: accent }}
@@ -446,7 +489,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
 
             {/* TECHNICAL APPROACH */}
             {cs?.technicalApproach && cs.technicalApproach.points.length > 0 && (
-              <section id="approach" className="scroll-mt-32 border-b border-[#222428] pb-16">
+              <section id="approach" className="cs-section-reveal scroll-mt-32 border-b border-[#222428] pb-16">
                 <div
                   className="font-telemetry text-xs uppercase tracking-[0.14em] mb-3"
                   style={{ color: accent }}
@@ -476,7 +519,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
               (cs.implementation.modules.length > 0 || cs.implementation.codeSnippet) && (
                 <section
                   id="implementation"
-                  className="scroll-mt-32 border-b border-[#222428] pb-16"
+                  className="cs-section-reveal scroll-mt-32 border-b border-[#222428] pb-16"
                 >
                   <div
                     className="font-telemetry text-xs uppercase tracking-[0.14em] mb-3"
@@ -546,7 +589,7 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
 
             {/* ENGINEERING CHALLENGES */}
             {cs?.challenges && cs.challenges.items.length > 0 && (
-              <section id="challenges" className="scroll-mt-32 border-b border-[#222428] pb-16">
+              <section id="challenges" className="cs-section-reveal scroll-mt-32 border-b border-[#222428] pb-16">
                 <div
                   className="font-telemetry text-xs uppercase tracking-[0.14em] mb-3"
                   style={{ color: accent }}

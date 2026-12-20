@@ -212,9 +212,9 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ currentRoute, onNavigate }
             <button
               type="button"
               onClick={() => onNavigate('/')}
-              className="hidden sm:inline-flex items-center gap-2 font-mono text-xs text-[#A1A8B8] hover:text-[#6C8CFF] transition-colors border-l border-[#222428] pl-6"
+              className="hidden lg:inline-flex items-center gap-2 font-mono text-xs text-[#A1A8B8] hover:text-[#6C8CFF] transition-colors border-l border-[#222428] pl-6 whitespace-nowrap"
             >
-              <ArrowLeft className="w-3.5 h-3.5" aria-hidden="true" />
+              <ArrowLeft className="w-3.5 h-3.5 shrink-0" aria-hidden="true" />
               <span>BACK TO OVERVIEW</span>
             </button>
           )}
@@ -263,7 +263,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ currentRoute, onNavigate }
           <div className="h-4 w-[1px] bg-[#222428] mx-1" aria-hidden="true" />
 
           {/* Telemetry HUD Status Pill */}
-          <div className="flex items-center gap-2.5 px-3 py-1 bg-[#0E1015] border border-[#222428]">
+          <div className="flex items-center gap-2.5 px-3 py-1 bg-[#0E1015] border border-[#222428] whitespace-nowrap shrink-0">
             <span
               aria-hidden="true"
               className={`w-1.5 h-1.5 rounded-full bg-[#6C8CFF] ${

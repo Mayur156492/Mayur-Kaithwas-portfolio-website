@@ -81,13 +81,13 @@ export default function App() {
 
     if (pending.type === 'restore') {
       requestAnimationFrame(() => {
-        window.scrollTo({ top: pending.y, behavior: 'auto' });
+        window.scrollTo({ top: pending.y, behavior: 'instant' as ScrollBehavior });
       });
     } else if (pending.type === 'hash') {
       scrollToHashElement(pending.hash, getScrollBehavior(isReducedMotion));
     } else if (pending.type === 'top') {
       requestAnimationFrame(() => {
-        window.scrollTo({ top: 0, behavior: 'auto' });
+        window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
       });
     }
   }, [isReducedMotion]);
