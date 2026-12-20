@@ -1,5 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { motion } from 'motion/react';
+import { m } from 'motion/react';
 import { getScrollBehavior, useReducedMotion } from '../../hooks/useReducedMotion';
 
 interface ChapterItem {
@@ -124,7 +124,7 @@ export const SpatialChapterRail: React.FC = () => {
                   }`}
                 >
                   {isActive && (
-                    <motion.span
+                    <m.span
                       layoutId="chapter-rail-active-bg"
                       transition={
                         isReducedMotion

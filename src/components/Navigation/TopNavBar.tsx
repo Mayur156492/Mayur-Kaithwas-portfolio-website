@@ -1,6 +1,6 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { Menu, X, ArrowLeft } from 'lucide-react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, m } from 'motion/react';
 import { getFeaturedProjects } from '../../data/projects';
 import { getScrollBehavior, useReducedMotion } from '../../hooks/useReducedMotion';
 
@@ -246,7 +246,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ currentRoute, onNavigate }
                 </span>
                 <span>{item.label}</span>
                 {isActive && (
-                  <motion.span
+                  <m.span
                     layoutId="nav-active-indicator"
                     transition={
                       isReducedMotion
@@ -298,7 +298,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ currentRoute, onNavigate }
       {/* Mobile Drawer */}
       <AnimatePresence>
         {mobileMenuOpen && (
-          <motion.div
+          <m.div
             ref={mobileDrawerRef}
             id="mobile-menu-drawer"
             role="dialog"
@@ -354,7 +354,7 @@ export const TopNavBar: React.FC<TopNavBarProps> = ({ currentRoute, onNavigate }
               <span>05 // CONTACT</span>
               <span className="text-[#6C8CFF]">CONNECT</span>
             </button>
-          </motion.div>
+          </m.div>
         )}
       </AnimatePresence>
     </nav>

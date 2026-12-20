@@ -4,7 +4,7 @@
  */
 
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion } from 'motion/react';
+import { AnimatePresence, LazyMotion, m } from 'motion/react';
 import { TopNavBar } from './components/Navigation/TopNavBar';
 import { SpatialChapterRail } from './components/Navigation/SpatialChapterRail';
 import { Footer } from './components/Footer/Footer';
@@ -16,6 +16,8 @@ import { getScrollBehavior, useReducedMotion } from './hooks/useReducedMotion';
 const CaseStudyPage = lazy(() =>
   import('./pages/CaseStudy/CaseStudyPage').then((m) => ({ default: m.CaseStudyPage }))
 );
+
+const loadMotionFeatures = () => import('./lib/motionFeatures').then((mod) => mod.default);
 
 const DEFAULT_TITLE = 'Mayur Kaithwas — Developer | Intelligent Systems';
 const DEFAULT_DESCRIPTION =
@@ -198,75 +200,77 @@ export default function App() {
   );
 
   return (
-    <div className="relative min-h-screen bg-[var(--color-bg-obsidian)] text-[#e2e2e5] flex flex-col justify-between selection:bg-[#6C8CFF] selection:text-[#07080B]">
-      <a href="#main-content" className="skip-link">
-        Skip to main content
-      </a>
+    <LazyMotion features={loadMotionFeatures} strict>
+      <div className="relative min-h-screen bg-[var(--color-bg-obsidian)] text-[#e2e2e5] flex flex-col justify-between selection:bg-[#6C8CFF] selection:text-[#07080B]">
+        <a href="#main-content" className="skip-link">
+          Skip to main content
+        </a>
 
-      <BlueprintGridOverlay />
+        <BlueprintGridOverlay />
 
-      <TopNavBar currentRoute={currentPath} onNavigate={navigateTo} />
+        <TopNavBar currentRoute={currentPath} onNavigate={navigateTo} />
 
-      {isHome && <SpatialChapterRail />}
+        {isHome && <SpatialChapterRail />}
 
-      <div className="flex-1 w-full">
-        <AnimatePresence mode="wait" initial={false} onExitComplete={applyPendingScroll}>
-          <motion.div
-            key={routeKey}
-            initial={isReducedMotion ? false : { opacity: 0 }}
-            animate={{ opacity: 1 }}
-            exit={isReducedMotion ? { opacity: 1 } : { opacity: 0 }}
-            transition={
-              isReducedMotion
-                ? { duration: 0 }
-                : { duration: 0.2, ease: [0.19, 1, 0.22, 1] }
-            }
-            className="w-full"
-          >
-            {isValidCaseStudy ? (
-              <Suspense
-                fallback={
-                  <main
-                    id="main-content"
-                    className="min-h-screen flex items-center justify-center bg-[var(--color-bg-obsidian)] font-mono text-xs text-[#8e909f] uppercase tracking-widest"
-                  >
-                    LOADING TECHNICAL CASE STUDY...
-                  </main>
-                }
-              >
-                <CaseStudyPage slug={caseStudySlug} onNavigate={navigateTo} />
-              </Suspense>
-            ) : isNotFound ? (
-              <main
-                id="main-content"
-                className="min-h-screen flex flex-col items-center justify-center bg-[var(--color-bg-obsidian)] text-white p-6 font-mono"
-              >
-                <div className="text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
-                  HTTP 404 // ROUTE NOT FOUND
-                </div>
-                <h1 className="font-display text-3xl md:text-4xl font-bold mb-4 tracking-tight">
-                  System Route Unavailable
-                </h1>
-                <p className="font-sans text-sm text-[#8e909f] mb-8 text-center max-w-md">
-                  No portfolio section or technical case study matches{' '}
-                  <span className="text-[#e2e2e5]">{currentPath}</span>.
-                </p>
-                <button
-                  type="button"
-                  onClick={() => navigateTo('/')}
-                  className="button-outline font-mono text-xs px-6 py-3 uppercase tracking-widest text-[#6C8CFF]"
+        <div className="flex-1 w-full">
+          <AnimatePresence mode="wait" initial={false} onExitComplete={applyPendingScroll}>
+            <m.div
+              key={routeKey}
+              initial={isReducedMotion ? false : { opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={isReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+              transition={
+                isReducedMotion
+                  ? { duration: 0 }
+                  : { duration: 0.2, ease: [0.19, 1, 0.22, 1] }
+              }
+              className="w-full"
+            >
+              {isValidCaseStudy ? (
+                <Suspense
+                  fallback={
+                    <main
+                      id="main-content"
+                      className="min-h-screen flex items-center justify-center bg-[var(--color-bg-obsidian)] font-mono text-xs text-[#8e909f] uppercase tracking-widest"
+                    >
+                      LOADING TECHNICAL CASE STUDY...
+                    </main>
+                  }
                 >
-                  RETURN TO HOMEPAGE
-                </button>
-              </main>
-            ) : (
-              <HomePage onSelectProject={handleSelectProject} />
-            )}
-          </motion.div>
-        </AnimatePresence>
-      </div>
+                  <CaseStudyPage slug={caseStudySlug} onNavigate={navigateTo} />
+                </Suspense>
+              ) : isNotFound ? (
+                <main
+                  id="main-content"
+                  className="min-h-screen flex flex-col items-center justify-center bg-[var(--color-bg-obsidian)] text-white p-6 font-mono"
+                >
+                  <div className="text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
+                    HTTP 404 // ROUTE NOT FOUND
+                  </div>
+                  <h1 className="font-display text-3xl md:text-4xl font-bold mb-4 tracking-tight">
+                    System Route Unavailable
+                  </h1>
+                  <p className="font-sans text-sm text-[#8e909f] mb-8 text-center max-w-md">
+                    No portfolio section or technical case study matches{' '}
+                    <span className="text-[#e2e2e5]">{currentPath}</span>.
+                  </p>
+                  <button
+                    type="button"
+                    onClick={() => navigateTo('/')}
+                    className="button-outline font-mono text-xs px-6 py-3 uppercase tracking-widest text-[#6C8CFF]"
+                  >
+                    RETURN TO HOMEPAGE
+                  </button>
+                </main>
+              ) : (
+                <HomePage onSelectProject={handleSelectProject} />
+              )}
+            </m.div>
+          </AnimatePresence>
+        </div>
 
-      <Footer onNavigate={navigateTo} />
-    </div>
+        <Footer onNavigate={navigateTo} />
+      </div>
+    </LazyMotion>
   );
 }
