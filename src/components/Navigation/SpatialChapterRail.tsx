@@ -97,9 +97,9 @@ export const SpatialChapterRail: React.FC = () => {
     <nav
       id="spatial-chapter-rail"
       aria-label="Page chapters"
-      className="hidden xl:flex fixed right-3 top-1/2 -translate-y-1/2 z-40 flex-col items-center"
+      className="hidden xl:flex fixed right-2 top-1/2 -translate-y-1/2 z-40 flex-col items-center"
     >
-      <div className="relative flex flex-col items-center gap-1 py-2.5 px-1.5 bg-[#07080B]/80 backdrop-blur-sm border border-[#222428]/90">
+      <div className="relative flex flex-col items-center gap-1 py-2 px-1 bg-[#07080B]/85 backdrop-blur-sm border border-[#222428]/90">
         <span
           aria-hidden="true"
           className="font-telemetry text-[9px] text-[#858999] tracking-widest pb-1.5 mb-1 border-b border-[#222428] w-full text-center"
@@ -140,7 +140,7 @@ export const SpatialChapterRail: React.FC = () => {
                 {/* Hover / Focus Tooltip */}
                 <span
                   aria-hidden="true"
-                  className="pointer-events-none absolute right-full mr-2.5 top-1/2 -translate-y-1/2 px-2 py-1 bg-[#0E1015] border border-[#444653] font-mono text-[10px] uppercase tracking-widest text-[#F4F5F8] whitespace-nowrap opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 group-focus-within:opacity-100 group-focus-within:translate-x-0 transition-all duration-150"
+                  className="pointer-events-none absolute right-full mr-2.5 top-1/2 -translate-y-1/2 px-2 py-1 bg-[#0E1015] border border-[#444653] font-mono text-[10px] uppercase tracking-widest text-[#F4F5F8] whitespace-nowrap opacity-0 translate-x-1 group-hover:opacity-100 group-hover:translate-x-0 group-focus-within:opacity-100 group-focus-within:translate-x-0 transition-[opacity,transform] duration-150"
                 >
                   {chapter.code} // {chapter.label}
                 </span>

@@ -6,12 +6,6 @@ interface HeroSectionProps {
   onExploreWork: () => void;
 }
 
-const HERO_TELEMETRY = [
-  { label: 'SYSTEMS SHIPPED', value: '03', detail: 'AI · VISION · IOT' },
-  { label: 'EXECUTION LAYER', value: 'EDGE', detail: 'WASM · WEBGL · MCU' },
-  { label: 'ENGINEERING SCOPE', value: 'E2E', detail: 'SILICON TO INTERFACE' },
-];
-
 export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
   const sectionRef = useRef<HTMLElement>(null);
   const canvasRef = useRef<HTMLCanvasElement>(null);
@@ -366,17 +360,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
           0.54
         )
         .from(
-          '.hero-telemetry-cell',
-          {
-            y: 12,
-            opacity: 0,
-            duration: 0.55,
-            stagger: 0.08,
-            clearProps: 'transform,opacity',
-          },
-          0.64
-        )
-        .from(
           '.hero-scroll-indicator',
           {
             y: 8,
@@ -384,7 +367,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
             duration: 0.55,
             clearProps: 'transform,opacity',
           },
-          0.78
+          0.66
         );
     }, section);
 
@@ -455,7 +438,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
             </p>
 
             {/* Primary Actions */}
-            <div className="hero-cta flex flex-wrap items-center gap-4 mb-10">
+            <div className="hero-cta flex flex-wrap items-center gap-4">
               <button
                 id="hero-explore-work-btn"
                 type="button"
@@ -479,28 +462,6 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
                 <span>GITHUB</span>
                 <ArrowUpRight className="w-3.5 h-3.5 text-[#6C8CFF]" aria-hidden="true" />
               </a>
-            </div>
-
-            {/* Compact Architectural Telemetry Strip */}
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl">
-              {HERO_TELEMETRY.map((item) => (
-                <div
-                  key={item.label}
-                  className="hero-telemetry-cell border border-[#222428] bg-[#0E1015]/75 backdrop-blur-sm px-4 py-3 flex flex-col gap-1"
-                >
-                  <span className="font-telemetry text-[10px] text-[#858999] uppercase tracking-[0.12em]">
-                    {item.label}
-                  </span>
-                  <div className="flex items-baseline justify-between gap-2">
-                    <span className="font-display text-lg font-bold text-[#F4F5F8] tracking-tight">
-                      {item.value}
-                    </span>
-                    <span className="font-telemetry text-[10px] text-[#6C8CFF] uppercase tracking-wider">
-                      {item.detail}
-                    </span>
-                  </div>
-                </div>
-              ))}
             </div>
           </div>
 
@@ -534,7 +495,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
                   <img
                     src="/portrait.jpg"
                     alt="Portrait of Mayur Kaithwas"
-                    className="w-full h-full object-cover object-center filter grayscale contrast-125 opacity-92 transition-transform duration-700 hover:scale-105"
+                    className="w-full h-full object-cover object-center filter grayscale contrast-125 opacity-92"
                   />
 
                   {/* Subtle Optical Aperture Vignette */}
@@ -543,29 +504,9 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
                     className="pointer-events-none absolute inset-0"
                     style={{
                       background:
-                        'linear-gradient(to top, rgba(7,8,11,0.72) 0%, transparent 28%, transparent 78%, rgba(7,8,11,0.45) 100%)',
+                        'linear-gradient(to top, rgba(7,8,11,0.58) 0%, transparent 26%, transparent 80%, rgba(7,8,11,0.32) 100%)',
                     }}
                   />
-
-                  {/* Top Aperture Telemetry */}
-                  <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
-                    <span className="font-telemetry text-[9px] text-[#e2e2e5] uppercase tracking-[0.14em] bg-[#07080B]/85 px-2 py-1 border border-[#222428] backdrop-blur-sm">
-                      ID // MAYUR.K
-                    </span>
-                    <span className="font-telemetry text-[9px] text-[#6C8CFF] uppercase tracking-[0.14em] bg-[#07080B]/85 px-2 py-1 border border-[#222428] backdrop-blur-sm">
-                      APERTURE 01
-                    </span>
-                  </div>
-
-                  {/* Bottom Aperture Readout */}
-                  <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-end justify-between gap-2">
-                    <span className="font-telemetry text-[9px] text-[#A1A8B8] uppercase tracking-[0.12em] bg-[#07080B]/85 px-2 py-1 border border-[#222428] backdrop-blur-sm">
-                      SYS.ENG
-                    </span>
-                    <span className="font-telemetry text-[10px] text-[#6C8CFF] uppercase tracking-[0.14em] bg-[#07080B]/85 px-2.5 py-1 border border-[#222428] backdrop-blur-sm">
-                      V2.0.4
-                    </span>
-                  </div>
                 </div>
               </div>
             </div>
@@ -573,13 +514,12 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
         </div>
       </div>
 
-      {/* Bottom Scroll Telemetry Bar */}
+      {/* Bottom Scroll Indicator */}
       <div className="hero-scroll-indicator max-w-[1440px] w-full mx-auto relative z-10 pt-4 border-t border-[#222428]/70 flex items-center justify-between gap-4 font-telemetry text-[10px] uppercase tracking-[0.14em] text-[#8e909f]">
         <div className="flex items-center gap-3">
-          <span className="w-1.5 h-1.5 bg-[#6C8CFF] rounded-full animate-ping" aria-hidden="true" />
+          <span className="w-4 h-[1px] bg-[#6C8CFF]" aria-hidden="true" />
           <span>SCROLL TO EXPLORE ARCHITECTURE</span>
         </div>
-        <span className="hidden sm:inline text-[#858999]">SPATIAL BLUEPRINT // REV 03</span>
       </div>
     </section>
   );

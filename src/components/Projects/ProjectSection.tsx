@@ -292,8 +292,11 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
               {/* Continuous Chromatic Progress Bar */}
               <div className="w-full h-1 bg-[#1a1c1e] mb-4 overflow-hidden">
                 <div
-                  className="h-full transition-all duration-75"
-                  style={{ width: `${progress * 100}%`, backgroundColor: accent }}
+                  className="h-full w-full origin-left transition-transform duration-75 ease-out"
+                  style={{
+                    transform: `scaleX(${progress})`,
+                    backgroundColor: accent,
+                  }}
                 />
               </div>
 
@@ -333,7 +336,7 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
                             }
                           : undefined
                       }
-                      className={`font-telemetry text-[10px] px-2.5 py-1 transition-all border ${
+                      className={`font-telemetry text-[10px] px-2.5 py-1 transition-colors border ${
                         isStageActive
                           ? 'font-bold'
                           : 'border-[#222428] text-[#A1A8B8] hover:border-[#444653] hover:text-[#F4F5F8] bg-[#0E1015]'

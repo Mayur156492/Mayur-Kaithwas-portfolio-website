@@ -28,27 +28,19 @@ export const IntroductionSection: React.FC = () => {
     if (prefersReducedMotion) return;
 
     const ctx = gsap.context(() => {
-      // Scroll-scrubbed optical blur-to-focus on editorial manifesto headline
-      gsap.fromTo(
-        '.intro-optical-headline',
-        {
-          filter: 'blur(8px)',
-          opacity: 0.25,
-          y: 22,
+      // Compositor-only headline reveal (avoids GPU-heavy filter: blur scrub)
+      gsap.from('.intro-optical-headline', {
+        opacity: 0,
+        y: 18,
+        duration: 0.65,
+        ease: 'power3.out',
+        clearProps: 'transform,opacity',
+        scrollTrigger: {
+          trigger: '.intro-optical-headline',
+          start: 'top 86%',
+          once: true,
         },
-        {
-          filter: 'blur(0px)',
-          opacity: 1,
-          y: 0,
-          ease: 'none',
-          scrollTrigger: {
-            trigger: '.intro-optical-headline',
-            start: 'top 88%',
-            end: 'top 42%',
-            scrub: 0.6,
-          },
-        }
-      );
+      });
 
       // Restrained staggered entrance for editorial prose and principle cards
       gsap.from('.intro-reveal-item', {

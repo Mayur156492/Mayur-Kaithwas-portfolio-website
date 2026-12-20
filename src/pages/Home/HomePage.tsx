@@ -22,7 +22,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onSelectProject }) => {
   };
 
   return (
-    <main id="main-content" className="w-full">
+    <main id="main-content" className="w-full xl:pr-14">
       {/* 01 — HERO */}
       <HeroSection onExploreWork={handleExploreWork} />
 
