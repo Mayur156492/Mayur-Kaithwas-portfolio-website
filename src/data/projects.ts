@@ -14,7 +14,8 @@ const RAW_PROJECTS: Omit<ProjectEntry, 'simulationStates'>[] = [
     role: 'Lead System Architect & Algorithm Engineer',
     featured: true,
     displayOrder: 1,
-    accentColor: '#6C8CFF',
+    accentColor: '#00E5FF',
+    ambientWash: '#07111C',
     shortDescription:
       'An AI-driven traffic management system designed to predict congestion, classify traffic severity, detect anomalies, and optimize routes using traffic, GIS, weather, and contextual data.',
     fullDescription:
@@ -294,7 +295,8 @@ def compute_edge_impedance(length_m, base_speed_kmh, predicted_volume, capacity,
     role: 'Lead Systems Developer & Signal Processing Engineer',
     featured: true,
     displayOrder: 2,
-    accentColor: '#00E5FF',
+    accentColor: '#34D399',
+    ambientWash: '#061410',
     shortDescription:
       'A browser-based, edge-native clinical triage support prototype using webcam-based rPPG, facial landmark detection, signal processing, and signal-quality assessment to support preliminary physiological assessment and triage prioritization.',
     fullDescription:
@@ -608,7 +610,8 @@ export function extractChromPulse(r: number[], g: number[], b: number[]): number
     role: 'Lead Embedded Hardware & Firmware Engineer',
     featured: true,
     displayOrder: 3,
-    accentColor: '#00E676',
+    accentColor: '#F59E0B',
+    ambientWash: '#141007',
     shortDescription:
       'An ESP32-based classroom safety and automation system combining environmental sensing, threshold-based decision logic, wireless dashboard control, emergency overrides, and motor-driven responses.',
     fullDescription:

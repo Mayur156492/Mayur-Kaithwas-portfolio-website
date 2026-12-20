@@ -109,6 +109,7 @@ export interface ProjectEntry {
   featured: boolean;
   displayOrder: number;
   accentColor?: string;
+  ambientWash?: string;
   shortDescription: string;
   fullDescription: string;
   thumbnailImage?: string;

@@ -4,8 +4,11 @@
  */
 
 import React, { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
+import { AnimatePresence, motion } from 'motion/react';
 import { TopNavBar } from './components/Navigation/TopNavBar';
+import { SpatialChapterRail } from './components/Navigation/SpatialChapterRail';
 import { Footer } from './components/Footer/Footer';
+import { BlueprintGridOverlay } from './components/Layout/BlueprintGridOverlay';
 import { HomePage } from './pages/Home/HomePage';
 import { getProjectBySlug } from './data/projects';
 import { getScrollBehavior, useReducedMotion } from './hooks/useReducedMotion';
@@ -41,19 +44,51 @@ function scrollToHashElement(hashId: string, behavior: ScrollBehavior, attempts 
   tryScroll(attempts);
 }
 
+type PendingScrollAction =
+  | { type: 'restore'; y: number }
+  | { type: 'hash'; hash: string }
+  | { type: 'top' }
+  | null;
+
 export default function App() {
   const [currentPath, setCurrentPath] = useState<string>(() =>
     normalizePath(window.location.pathname)
   );
   const isReducedMotion = useReducedMotion();
   const scrollPositionsRef = useRef<Map<string, number>>(new Map());
-  const pendingRestoreScrollRef = useRef<number | null>(null);
+  const pendingScrollRef = useRef<PendingScrollAction>(null);
+  const currentPathRef = useRef<string>(currentPath);
+  currentPathRef.current = currentPath;
 
   const isHome = currentPath === '/';
   const isCaseStudy = currentPath.startsWith('/projects/');
   const caseStudySlug = isCaseStudy ? currentPath.slice('/projects/'.length) : '';
   const isValidCaseStudy = isCaseStudy && Boolean(caseStudySlug) && !caseStudySlug.includes('/');
   const isNotFound = !isHome && !isValidCaseStudy;
+
+  const routeKey = isValidCaseStudy
+    ? `project-${caseStudySlug}`
+    : isNotFound
+      ? `not-found-${currentPath}`
+      : 'home';
+
+  const applyPendingScroll = useCallback(() => {
+    const pending = pendingScrollRef.current;
+    if (!pending) return;
+    pendingScrollRef.current = null;
+
+    if (pending.type === 'restore') {
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: pending.y, behavior: 'auto' });
+      });
+    } else if (pending.type === 'hash') {
+      scrollToHashElement(pending.hash, getScrollBehavior(isReducedMotion));
+    } else if (pending.type === 'top') {
+      requestAnimationFrame(() => {
+        window.scrollTo({ top: 0, behavior: 'auto' });
+      });
+    }
+  }, [isReducedMotion]);
 
   // Sync canonical URL on initial load if trailing slash was stripped
   useEffect(() => {
@@ -95,37 +130,46 @@ export default function App() {
   useEffect(() => {
     const handlePopState = () => {
       const nextPath = normalizePath(window.location.pathname);
-      const savedY = scrollPositionsRef.current.get(nextPath);
-      pendingRestoreScrollRef.current = typeof savedY === 'number' ? savedY : 0;
-      setCurrentPath(nextPath);
+      const isSameRoute = nextPath === currentPathRef.current;
+
+      if (isSameRoute) {
+        if (window.location.hash) {
+          scrollToHashElement(window.location.hash, getScrollBehavior(isReducedMotion));
+        }
+        return;
+      }
 
       if (window.location.hash) {
-        pendingRestoreScrollRef.current = null;
-        scrollToHashElement(window.location.hash, getScrollBehavior(isReducedMotion));
+        pendingScrollRef.current = { type: 'hash', hash: window.location.hash };
+      } else {
+        const savedY = scrollPositionsRef.current.get(nextPath);
+        pendingScrollRef.current = {
+          type: 'restore',
+          y: typeof savedY === 'number' ? savedY : 0,
+        };
       }
+      setCurrentPath(nextPath);
     };
 
     window.addEventListener('popstate', handlePopState);
     return () => window.removeEventListener('popstate', handlePopState);
   }, [isReducedMotion]);
 
-  // Apply scroll restoration after route change renders
+  // Under reduced motion, AnimatePresence exits instantly; also ensure pending scroll runs
+  // if routeKey did not change (e.g. same-route navigation).
   useEffect(() => {
-    if (pendingRestoreScrollRef.current !== null) {
-      const y = pendingRestoreScrollRef.current;
-      pendingRestoreScrollRef.current = null;
-      requestAnimationFrame(() => {
-        window.scrollTo({ top: y, behavior: 'auto' });
-      });
+    if (isReducedMotion && pendingScrollRef.current) {
+      applyPendingScroll();
     }
-  }, [currentPath]);
+  }, [currentPath, isReducedMotion, applyPendingScroll]);
 
   const navigateTo = useCallback(
     (rawPath: string, hash?: string) => {
       const targetPath = normalizePath(rawPath);
       const currentNormalized = normalizePath(window.location.pathname);
+      const isRouteChange = currentNormalized !== targetPath;
 
-      if (currentNormalized !== targetPath) {
+      if (isRouteChange) {
         scrollPositionsRef.current.set(currentNormalized, window.scrollY);
       }
 
@@ -134,9 +178,10 @@ export default function App() {
         window.history.pushState({ path: targetPath }, '', newUrl);
       }
 
-      setCurrentPath(targetPath);
-
-      if (hash) {
+      if (isRouteChange) {
+        pendingScrollRef.current = hash ? { type: 'hash', hash } : { type: 'top' };
+        setCurrentPath(targetPath);
+      } else if (hash) {
         scrollToHashElement(hash, getScrollBehavior(isReducedMotion));
       } else {
         window.scrollTo({ top: 0, behavior: getScrollBehavior(isReducedMotion) });
@@ -153,56 +198,75 @@ export default function App() {
   );
 
   return (
-    <div className="min-h-screen bg-[#08090A] text-[#e2e2e5] flex flex-col justify-between selection:bg-[#6C8CFF] selection:text-[#08090A]">
+    <div className="relative min-h-screen bg-[var(--color-bg-obsidian)] text-[#e2e2e5] flex flex-col justify-between selection:bg-[#6C8CFF] selection:text-[#07080B]">
       <a href="#main-content" className="skip-link">
         Skip to main content
       </a>
 
+      <BlueprintGridOverlay />
+
       <TopNavBar currentRoute={currentPath} onNavigate={navigateTo} />
 
+      {isHome && <SpatialChapterRail />}
+
       <div className="flex-1 w-full">
-        {isValidCaseStudy ? (
-          <Suspense
-            fallback={
+        <AnimatePresence mode="wait" initial={false} onExitComplete={applyPendingScroll}>
+          <motion.div
+            key={routeKey}
+            initial={isReducedMotion ? false : { opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={isReducedMotion ? { opacity: 1 } : { opacity: 0 }}
+            transition={
+              isReducedMotion
+                ? { duration: 0 }
+                : { duration: 0.2, ease: [0.19, 1, 0.22, 1] }
+            }
+            className="w-full"
+          >
+            {isValidCaseStudy ? (
+              <Suspense
+                fallback={
+                  <main
+                    id="main-content"
+                    className="min-h-screen flex items-center justify-center bg-[var(--color-bg-obsidian)] font-mono text-xs text-[#8e909f] uppercase tracking-widest"
+                  >
+                    LOADING TECHNICAL CASE STUDY...
+                  </main>
+                }
+              >
+                <CaseStudyPage slug={caseStudySlug} onNavigate={navigateTo} />
+              </Suspense>
+            ) : isNotFound ? (
               <main
                 id="main-content"
-                className="min-h-screen flex items-center justify-center bg-[#08090A] font-mono text-xs text-[#8e909f] uppercase tracking-widest"
+                className="min-h-screen flex flex-col items-center justify-center bg-[var(--color-bg-obsidian)] text-white p-6 font-mono"
               >
-                LOADING TECHNICAL CASE STUDY...
+                <div className="text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
+                  HTTP 404 // ROUTE NOT FOUND
+                </div>
+                <h1 className="font-display text-3xl md:text-4xl font-bold mb-4 tracking-tight">
+                  System Route Unavailable
+                </h1>
+                <p className="font-sans text-sm text-[#8e909f] mb-8 text-center max-w-md">
+                  No portfolio section or technical case study matches{' '}
+                  <span className="text-[#e2e2e5]">{currentPath}</span>.
+                </p>
+                <button
+                  type="button"
+                  onClick={() => navigateTo('/')}
+                  className="button-outline font-mono text-xs px-6 py-3 uppercase tracking-widest text-[#6C8CFF]"
+                >
+                  RETURN TO HOMEPAGE
+                </button>
               </main>
-            }
-          >
-            <CaseStudyPage slug={caseStudySlug} onNavigate={navigateTo} />
-          </Suspense>
-        ) : isNotFound ? (
-          <main
-            id="main-content"
-            className="min-h-screen flex flex-col items-center justify-center bg-[#08090A] text-white p-6 font-mono"
-          >
-            <div className="text-xs text-[#6C8CFF] uppercase tracking-widest mb-3">
-              HTTP 404 // ROUTE NOT FOUND
-            </div>
-            <h1 className="font-display text-3xl md:text-4xl font-bold mb-4 tracking-tight">
-              System Route Unavailable
-            </h1>
-            <p className="font-sans text-sm text-[#8e909f] mb-8 text-center max-w-md">
-              No portfolio section or technical case study matches{' '}
-              <span className="text-[#e2e2e5]">{currentPath}</span>.
-            </p>
-            <button
-              type="button"
-              onClick={() => navigateTo('/')}
-              className="button-outline font-mono text-xs px-6 py-3 uppercase tracking-widest text-[#6C8CFF]"
-            >
-              RETURN TO HOMEPAGE
-            </button>
-          </main>
-        ) : (
-          <HomePage onSelectProject={handleSelectProject} />
-        )}
+            ) : (
+              <HomePage onSelectProject={handleSelectProject} />
+            )}
+          </motion.div>
+        </AnimatePresence>
       </div>
 
-      <Footer />
+      <Footer onNavigate={navigateTo} />
     </div>
   );
 }

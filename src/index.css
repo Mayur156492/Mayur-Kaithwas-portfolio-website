@@ -5,31 +5,45 @@
   --font-display: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'Geist Mono', monospace;
 
-  --color-bg-dark: #08090A;
+  --color-bg-dark: #07080B;
+  --color-bg-obsidian: #07080B;
   --color-surface: #121416;
   --color-surface-dim: #0c0e10;
+  --color-surface-elevated: #0E1015;
   --color-surface-container: #1a1c1e;
+  --color-surface-card: #151821;
   --color-surface-high: #282a2c;
   --color-accent: #6C8CFF;
+  --color-accent-cyan: #00E5FF;
+  --color-accent-emerald: #34D399;
+  --color-accent-amber: #F59E0B;
   --color-outline: #444653;
   --color-outline-variant: #222428;
-  --color-on-surface: #ffffff;
+  --color-grid-hairline: rgba(148, 163, 184, 0.065);
+  --color-grid-tick: rgba(148, 163, 184, 0.22);
+  --color-on-surface: #F4F5F8;
   --color-on-surface-muted: #e2e2e5;
+  --color-on-surface-secondary: #A1A8B8;
   --color-on-surface-variant: #8e909f;
   --color-on-surface-subtle: #858999;
+}
+
+:root {
+  --chapter-accent: #6C8CFF;
+  --chapter-wash: #07080B;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
-    background-color: #08090A;
-    color: #ffffff;
+    background-color: var(--color-bg-obsidian);
+    color: var(--color-on-surface);
     color-scheme: dark;
   }
 
   body {
-    background-color: #08090A;
-    color: #e2e2e5;
+    background-color: var(--color-bg-obsidian);
+    color: var(--color-on-surface-muted);
     font-family: var(--font-sans);
     font-weight: 400;
     overflow-x: clip;
@@ -151,6 +165,20 @@
   background-image: 
     linear-gradient(to right, rgba(68, 70, 83, 0.12) 1px, transparent 1px),
     linear-gradient(to bottom, rgba(68, 70, 83, 0.12) 1px, transparent 1px);
+}
+
+/* Spatial Blueprint Architectural Grid Overlay */
+.blueprint-column-line {
+  border-color: var(--color-grid-hairline);
+}
+
+.blueprint-tick {
+  color: var(--color-grid-tick);
+}
+
+.font-telemetry {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
 }
 
 /* Accessibility & Focus Rings */
