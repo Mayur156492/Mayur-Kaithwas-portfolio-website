@@ -2,26 +2,16 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight, Check, Copy, Github, Linkedin, Mail, Terminal } from 'lucide-react';
+import { CONTACT_EMAIL, CONTACT_LINKS } from '../../config/contact';
 
 gsap.registerPlugin(ScrollTrigger);
-
-/**
- * Contact email configuration.
- * Set VITE_CONTACT_EMAIL in your environment (e.g. .env.local) or replace the fallback
- * below once you confirm your preferred public contact email address.
- * Never hardcode an unverified email address.
- */
-const CONFIGURED_EMAIL =
-  (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim() || '';
-const EMAIL_PLACEHOLDER_TOKEN = '[CONFIGURE_VITE_CONTACT_EMAIL]';
 
 export const ContactSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
   const copyResetTimerRef = useRef<number | null>(null);
   const [copied, setCopied] = useState(false);
 
-  const hasConfiguredEmail = Boolean(CONFIGURED_EMAIL);
-  const copyTarget = hasConfiguredEmail ? CONFIGURED_EMAIL : EMAIL_PLACEHOLDER_TOKEN;
+  const hasContactEmail = Boolean(CONTACT_EMAIL);
 
   useEffect(() => {
     return () => {
@@ -56,12 +46,13 @@ export const ContactSection: React.FC = () => {
   }, []);
 
   const handleCopyEmail = async () => {
+    if (!hasContactEmail) return;
     try {
       if (navigator.clipboard && navigator.clipboard.writeText) {
-        await navigator.clipboard.writeText(copyTarget);
+        await navigator.clipboard.writeText(CONTACT_EMAIL);
       } else {
         const textarea = document.createElement('textarea');
-        textarea.value = copyTarget;
+        textarea.value = CONTACT_EMAIL;
         textarea.setAttribute('readonly', '');
         textarea.style.position = 'fixed';
         textarea.style.opacity = '0';
@@ -114,11 +105,15 @@ export const ContactSection: React.FC = () => {
           </p>
 
           {/* Three-Card Contact Matrix */}
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-10 font-mono text-xs">
+          <div
+            className={`grid grid-cols-1 sm:grid-cols-2 ${
+              hasContactEmail ? 'lg:grid-cols-3' : 'lg:grid-cols-2 max-w-2xl'
+            } gap-4 mb-10 font-mono text-xs`}
+          >
             {/* Card 1: GitHub */}
             <a
               id="contact-github-link"
-              href="https://github.com/Mayur156492"
+              href={CONTACT_LINKS.github.url}
               target="_blank"
               rel="noopener noreferrer"
               className="contact-reveal-item p-6 border border-[#222428] bg-[#07080B] hover:border-[#6C8CFF] transition-all flex flex-col justify-between gap-6 group"
@@ -140,14 +135,16 @@ export const ContactSection: React.FC = () => {
                 <div className="font-bold text-[#F4F5F8] text-sm uppercase tracking-wider group-hover:text-[#6C8CFF] transition-colors">
                   GITHUB
                 </div>
-                <div className="text-[11px] text-[#A1A8B8] mt-1">@Mayur156492</div>
+                <div className="text-[11px] text-[#A1A8B8] mt-1">
+                  {CONTACT_LINKS.github.handle}
+                </div>
               </div>
             </a>
 
             {/* Card 2: LinkedIn */}
             <a
               id="contact-linkedin-link"
-              href="https://www.linkedin.com/in/mayur-kaithwas-69241b385"
+              href={CONTACT_LINKS.linkedin.url}
               target="_blank"
               rel="noopener noreferrer"
               className="contact-reveal-item p-6 border border-[#222428] bg-[#07080B] hover:border-[#6C8CFF] transition-all flex flex-col justify-between gap-6 group"
@@ -169,80 +166,80 @@ export const ContactSection: React.FC = () => {
                 <div className="font-bold text-[#F4F5F8] text-sm uppercase tracking-wider group-hover:text-[#6C8CFF] transition-colors">
                   LINKEDIN
                 </div>
-                <div className="text-[11px] text-[#A1A8B8] mt-1">Mayur Kaithwas</div>
+                <div className="text-[11px] text-[#A1A8B8] mt-1">
+                  {CONTACT_LINKS.linkedin.label}
+                </div>
               </div>
             </a>
 
             {/* Card 3: One-Click Copy Email */}
-            <button
-              id="contact-copy-email-btn"
-              type="button"
-              onClick={handleCopyEmail}
-              aria-label={
-                hasConfiguredEmail
-                  ? `Copy email address ${CONFIGURED_EMAIL}`
-                  : 'Copy email placeholder (configure VITE_CONTACT_EMAIL)'
-              }
-              className={`contact-reveal-item text-left p-6 border bg-[#07080B] transition-all flex flex-col justify-between gap-6 group sm:col-span-2 lg:col-span-1 ${
-                copied
-                  ? 'border-[#34D399]'
-                  : 'border-[#222428] hover:border-[#6C8CFF]'
-              }`}
-            >
-              <div className="flex items-center justify-between w-full">
-                <div
-                  className={`w-9 h-9 border bg-[#0E1015] flex items-center justify-center transition-colors ${
-                    copied
-                      ? 'border-[#34D399]/60 text-[#34D399]'
-                      : 'border-[#222428] text-[#A1A8B8] group-hover:text-[#6C8CFF] group-hover:border-[#6C8CFF]/50'
-                  }`}
-                >
-                  {copied ? (
-                    <Check className="w-4 h-4" aria-hidden="true" />
-                  ) : (
-                    <Mail className="w-4 h-4" aria-hidden="true" />
-                  )}
+            {hasContactEmail && (
+              <button
+                id="contact-copy-email-btn"
+                type="button"
+                onClick={handleCopyEmail}
+                aria-label={`Copy email address ${CONTACT_EMAIL}`}
+                className={`contact-reveal-item text-left p-6 border bg-[#07080B] transition-all flex flex-col justify-between gap-6 group sm:col-span-2 lg:col-span-1 ${
+                  copied
+                    ? 'border-[#34D399]'
+                    : 'border-[#222428] hover:border-[#6C8CFF]'
+                }`}
+              >
+                <div className="flex items-center justify-between w-full">
+                  <div
+                    className={`w-9 h-9 border bg-[#0E1015] flex items-center justify-center transition-colors ${
+                      copied
+                        ? 'border-[#34D399]/60 text-[#34D399]'
+                        : 'border-[#222428] text-[#A1A8B8] group-hover:text-[#6C8CFF] group-hover:border-[#6C8CFF]/50'
+                    }`}
+                  >
+                    {copied ? (
+                      <Check className="w-4 h-4" aria-hidden="true" />
+                    ) : (
+                      <Mail className="w-4 h-4" aria-hidden="true" />
+                    )}
+                  </div>
+
+                  <span
+                    className={`inline-flex items-center gap-1.5 font-telemetry text-[10px] uppercase tracking-[0.14em] px-2 py-1 border ${
+                      copied
+                        ? 'border-[#34D399]/60 text-[#34D399] bg-[#34D399]/10'
+                        : 'border-[#222428] text-[#A1A8B8] group-hover:text-[#6C8CFF] group-hover:border-[#6C8CFF]/40'
+                    }`}
+                  >
+                    {copied ? (
+                      <span>COPIED!</span>
+                    ) : (
+                      <>
+                        <Copy className="w-3 h-3" aria-hidden="true" />
+                        <span>COPY</span>
+                      </>
+                    )}
+                  </span>
                 </div>
 
-                <span
-                  className={`inline-flex items-center gap-1.5 font-telemetry text-[10px] uppercase tracking-[0.14em] px-2 py-1 border ${
-                    copied
-                      ? 'border-[#34D399]/60 text-[#34D399] bg-[#34D399]/10'
-                      : 'border-[#222428] text-[#A1A8B8] group-hover:text-[#6C8CFF] group-hover:border-[#6C8CFF]/40'
-                  }`}
-                >
-                  {copied ? (
-                    <span>COPIED!</span>
-                  ) : (
-                    <>
-                      <Copy className="w-3 h-3" aria-hidden="true" />
-                      <span>COPY</span>
-                    </>
-                  )}
-                </span>
-              </div>
-
-              <div className="w-full">
-                <div className="font-telemetry text-[10px] text-[#858999] uppercase tracking-[0.14em] mb-1.5">
-                  03 // DIRECT MAIL
+                <div className="w-full">
+                  <div className="font-telemetry text-[10px] text-[#858999] uppercase tracking-[0.14em] mb-1.5">
+                    03 // DIRECT MAIL
+                  </div>
+                  <div
+                    className={`font-bold text-sm uppercase tracking-wider transition-colors ${
+                      copied ? 'text-[#34D399]' : 'text-[#F4F5F8] group-hover:text-[#6C8CFF]'
+                    }`}
+                  >
+                    {copied ? 'COPIED TO CLIPBOARD' : 'EMAIL'}
+                  </div>
+                  <div className="text-[11px] text-[#A1A8B8] mt-1 break-all">
+                    {CONTACT_EMAIL}
+                  </div>
                 </div>
-                <div
-                  className={`font-bold text-sm uppercase tracking-wider transition-colors ${
-                    copied ? 'text-[#34D399]' : 'text-[#F4F5F8] group-hover:text-[#6C8CFF]'
-                  }`}
-                >
-                  {copied ? 'COPIED TO CLIPBOARD' : 'COPY EMAIL'}
-                </div>
-                <div className="text-[11px] text-[#A1A8B8] mt-1 truncate">
-                  {hasConfiguredEmail ? CONFIGURED_EMAIL : 'EMAIL PLACEHOLDER (SET ENV)'}
-                </div>
-              </div>
-            </button>
+              </button>
+            )}
           </div>
 
           {/* Screen-reader live announcement for copy feedback */}
           <div className="sr-only" role="status" aria-live="polite">
-            {copied ? 'Copied email address to clipboard.' : ''}
+            {copied ? `Copied ${CONTACT_EMAIL} to clipboard.` : ''}
           </div>
 
           {/* Location & Collaboration Telemetry Bar */}
