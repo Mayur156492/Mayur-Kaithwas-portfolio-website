@@ -1,5 +1,30 @@
 export type VisualizationId = 'cityflow' | 'optitriage' | 'smart-classroom';
 
+export type ProjectSlug = 'cityflow-command' | 'optitriage' | 'smart-classroom';
+
+export type SystemLayerCode = 'L.01' | 'L.02' | 'L.03' | 'L.04';
+
+export interface SystemLayerProjectTrace {
+  projectSlug: ProjectSlug;
+  /** Verified 1-line role this layer performs in the showcased system */
+  appliedRole: string;
+  /** Exact subset of this layer's capabilities referenced in this project */
+  usedCapabilities: string[];
+}
+
+export interface SystemLayer {
+  id: 'physical-embedded' | 'ai-vision-dsp' | 'web-client-edge' | 'software-infra';
+  code: SystemLayerCode;
+  title: string;
+  premise: string;
+  /** Verified capabilities; portfolio-implemented vs. project-documented */
+  capabilities: string[];
+  /** Concise architectural explanation shown when the stratum is expanded */
+  architecturalNote: string;
+  /** Verified project associations (title & accent resolved from PROJECT_REGISTRY) */
+  projectTraces: SystemLayerProjectTrace[];
+}
+
 export interface SimulationState {
   id: number;
   name: string;

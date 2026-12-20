@@ -1,7 +1,5 @@
 import { CaseStudyData, ProjectMeta } from '../types/index';
-import { PROJECT_REGISTRY, SYSTEM_NODES } from './projects';
-
-export { SYSTEM_NODES };
+import { PROJECT_REGISTRY } from './projects';
 
 export const PROJECTS: ProjectMeta[] = PROJECT_REGISTRY.map((p, idx) => ({
   id: p.id,

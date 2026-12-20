@@ -1,5 +1,9 @@
 export type {
   VisualizationId,
+  ProjectSlug,
+  SystemLayerCode,
+  SystemLayerProjectTrace,
+  SystemLayer,
   SimulationState,
   ProjectVisualizationConfig,
   ArchitectureNode,
@@ -96,16 +100,4 @@ export interface CaseStudyData {
   limitations: string[];
   futureDirections: string[];
   keyLearnings: string[];
-}
-
-export interface SystemNode {
-  id: string;
-  label: string;
-  category: 'core' | 'primary' | 'sub' | 'project';
-  x: number;
-  y: number;
-  connections: string[];
-  description: string;
-  technologies: string[];
-  projectSlug?: string;
 }
