@@ -949,11 +949,19 @@ export function getProjectBySlug(slug: string): ProjectEntry | undefined {
   return PROJECT_REGISTRY.find((project) => project.slug.toLowerCase() === normalized);
 }
 
-export function getNextProject(slug: string): ProjectEntry | undefined {
-  if (PROJECT_REGISTRY.length === 0) return undefined;
+export function getPrevProject(slug: string): ProjectEntry | undefined {
+  if (PROJECT_REGISTRY.length <= 1) return undefined;
   const normalized = slug.replace(/\/+$/, '').toLowerCase();
   const idx = PROJECT_REGISTRY.findIndex((project) => project.slug.toLowerCase() === normalized);
-  if (idx === -1) return PROJECT_REGISTRY[0];
+  if (idx === -1) return undefined;
+  return PROJECT_REGISTRY[(idx - 1 + PROJECT_REGISTRY.length) % PROJECT_REGISTRY.length];
+}
+
+export function getNextProject(slug: string): ProjectEntry | undefined {
+  if (PROJECT_REGISTRY.length <= 1) return undefined;
+  const normalized = slug.replace(/\/+$/, '').toLowerCase();
+  const idx = PROJECT_REGISTRY.findIndex((project) => project.slug.toLowerCase() === normalized);
+  if (idx === -1) return undefined;
   return PROJECT_REGISTRY[(idx + 1) % PROJECT_REGISTRY.length];
 }
 
