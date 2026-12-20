@@ -1,10 +1,16 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
-import { ArrowDown } from 'lucide-react';
+import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import gsap from 'gsap';
 
 interface HeroSectionProps {
   onExploreWork: () => void;
 }
+
+const HERO_TELEMETRY = [
+  { label: 'SYSTEMS SHIPPED', value: '03', detail: 'AI · VISION · IOT' },
+  { label: 'EXECUTION LAYER', value: 'EDGE', detail: 'WASM · WEBGL · MCU' },
+  { label: 'ENGINEERING SCOPE', value: 'E2E', detail: 'SILICON TO INTERFACE' },
+];
 
 export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
   const sectionRef = useRef<HTMLElement>(null);
@@ -39,29 +45,29 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
     void main() {
       vec2 uv = v_texCoord;
       vec2 mouse = u_mouse / u_resolution;
-      
-      // Technical dark background #08090A
-      vec3 bgColor = vec3(0.031, 0.035, 0.039);
-      
+
+      // Obsidian ground #07080B
+      vec3 bgColor = vec3(0.027, 0.031, 0.043);
+
       // Subtle organic grain
-      float grain = hash(uv + u_time * 0.01) * 0.03;
-      
+      float grain = hash(uv + u_time * 0.01) * 0.026;
+
       // Faint technical engineering grid
       vec2 gridUv = uv * vec2(u_resolution.x / u_resolution.y, 1.0) * 36.0;
       vec2 grid = abs(fract(gridUv - 0.5) - 0.5);
       float line = min(grid.x, grid.y);
       float gridPattern = 1.0 - smoothstep(0.0, 0.025, line);
-      
+
       // Mouse-responsive radiant glow
       float dist = distance(uv, mouse);
-      float glow = smoothstep(0.55, 0.0, dist) * 0.07;
+      float glow = smoothstep(0.55, 0.0, dist) * 0.075;
       vec3 accentColor = vec3(0.42, 0.55, 1.0); // #6C8CFF
-      
+
       vec3 color = bgColor;
-      color = mix(color, vec3(0.07, 0.08, 0.11), gridPattern * 0.12);
+      color = mix(color, vec3(0.07, 0.08, 0.12), gridPattern * 0.12);
       color += accentColor * glow;
       color += grain;
-      
+
       gl_FragColor = vec4(color, 1.0);
     }`;
 
@@ -294,7 +300,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
     };
   }, []);
 
-  // Phase 1: Coordinated GSAP Hero Entrance Choreography
+  // Coordinated GSAP Hero Entrance Choreography (Phase 1 preserved + Stage 3C telemetry reveal)
   useLayoutEffect(() => {
     const section = sectionRef.current;
     const portraitEl = portraitRef.current;
@@ -311,19 +317,27 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
         defaults: { ease: 'power3.out' },
       });
 
-      tl.from('.hero-identity', {
-        y: 14,
-        opacity: 0,
-        duration: 0.65,
-        clearProps: 'transform,opacity',
-      }, 0.05)
-        .from('.hero-line', {
-          yPercent: 105,
-          duration: 0.9,
-          stagger: 0.1,
-          ease: 'power4.out',
-          clearProps: 'transform',
-        }, 0.12)
+      tl.from(
+        '.hero-identity',
+        {
+          y: 14,
+          opacity: 0,
+          duration: 0.65,
+          clearProps: 'transform,opacity',
+        },
+        0.05
+      )
+        .from(
+          '.hero-line',
+          {
+            yPercent: 108,
+            duration: 0.92,
+            stagger: 0.1,
+            ease: 'power4.out',
+            clearProps: 'transform',
+          },
+          0.12
+        )
         .call(
           () => {
             portraitEl?.classList.add('visible');
@@ -331,24 +345,47 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
           [],
           0.24
         )
-        .from('.hero-copy', {
-          y: 18,
-          opacity: 0,
-          duration: 0.75,
-          clearProps: 'transform,opacity',
-        }, 0.42)
-        .from('.hero-cta', {
-          y: 14,
-          opacity: 0,
-          duration: 0.65,
-          clearProps: 'transform,opacity',
-        }, 0.55)
-        .from('.hero-scroll-indicator', {
-          y: 8,
-          opacity: 0,
-          duration: 0.6,
-          clearProps: 'transform,opacity',
-        }, 0.72);
+        .from(
+          '.hero-copy',
+          {
+            y: 18,
+            opacity: 0,
+            duration: 0.72,
+            clearProps: 'transform,opacity',
+          },
+          0.42
+        )
+        .from(
+          '.hero-cta',
+          {
+            y: 14,
+            opacity: 0,
+            duration: 0.65,
+            clearProps: 'transform,opacity',
+          },
+          0.54
+        )
+        .from(
+          '.hero-telemetry-cell',
+          {
+            y: 12,
+            opacity: 0,
+            duration: 0.55,
+            stagger: 0.08,
+            clearProps: 'transform,opacity',
+          },
+          0.64
+        )
+        .from(
+          '.hero-scroll-indicator',
+          {
+            y: 8,
+            opacity: 0,
+            duration: 0.55,
+            clearProps: 'transform,opacity',
+          },
+          0.78
+        );
     }, section);
 
     return () => {
@@ -361,10 +398,10 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
     <section
       ref={sectionRef}
       id="hero-section"
-      className="relative min-h-[92vh] md:min-h-screen flex items-center justify-center px-6 md:px-16 pt-28 md:pt-32 pb-20 overflow-hidden border-b border-[#222428]"
+      className="relative min-h-[94vh] md:min-h-screen flex flex-col justify-between px-6 md:px-12 pt-28 md:pt-32 pb-10 overflow-hidden border-b border-[#222428] bg-[var(--color-bg-obsidian)]"
     >
       {/* WebGL Technical Shader Background */}
-      <div className="absolute inset-0 w-full h-full z-0 pointer-events-none opacity-70">
+      <div className="absolute inset-0 w-full h-full z-0 pointer-events-none opacity-75">
         <canvas
           ref={canvasRef}
           id="shader-canvas-hero"
@@ -372,94 +409,177 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
         />
       </div>
 
-      <div className="max-w-[1440px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-12 relative z-10 items-center">
-        {/* Left Column: Typography & Positioning */}
-        <div className="lg:col-span-8 flex flex-col justify-center">
-          {/* Identity Tag */}
-          <div className="hero-identity inline-flex flex-wrap items-center gap-3 font-mono text-xs text-[#8e909f] uppercase tracking-widest mb-6">
-            <span className="w-1.5 h-1.5 bg-[#6C8CFF]"></span>
-            <span className="text-white font-medium">MAYUR KAITHWAS</span>
-            <span className="text-[#444653]">|</span>
-            <span>DEVELOPER // SYSTEMS + AI</span>
+      {/* Subtle architectural top radial spotlight */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 z-[1]"
+        style={{
+          background:
+            'radial-gradient(ellipse 68% 50% at 24% 28%, rgba(108, 140, 255, 0.085), transparent 70%)',
+        }}
+      />
+
+      {/* Main Editorial Composition */}
+      <div className="max-w-[1440px] w-full mx-auto flex-1 flex items-center relative z-10 py-6 md:py-10">
+        <div className="w-full grid grid-cols-1 lg:grid-cols-12 gap-12 lg:gap-10 items-center">
+          {/* Left Column: Editorial Headline & Telemetry */}
+          <div className="lg:col-span-8 flex flex-col justify-center">
+            {/* Architectural Identity Strip */}
+            <div className="hero-identity flex flex-wrap items-center gap-x-3 gap-y-2 font-telemetry text-[11px] text-[#A1A8B8] uppercase tracking-[0.14em] mb-7">
+              <span className="inline-flex items-center gap-2 px-2.5 py-1 bg-[#0E1015]/90 border border-[#222428] text-[#F4F5F8]">
+                <span className="w-1.5 h-1.5 bg-[#6C8CFF]" aria-hidden="true" />
+                <span className="font-medium">00 // MAYUR KAITHWAS</span>
+              </span>
+              <span className="text-[#444653]" aria-hidden="true">/</span>
+              <span>SYSTEMS ARCHITECT &amp; AI ENGINEER</span>
+            </div>
+
+            {/* Display Headline */}
+            <h1 className="font-display font-bold text-[#F4F5F8] text-[clamp(3.1rem,7.4vw,6.4rem)] tracking-[-0.045em] mb-7 leading-[0.88]">
+              <span className="block overflow-hidden pb-1">
+                <span className="hero-line block">I BUILD</span>
+              </span>
+              <span className="block overflow-hidden pb-1">
+                <span className="hero-line block text-[#6C8CFF]">INTELLIGENT</span>
+              </span>
+              <span className="block overflow-hidden pb-1">
+                <span className="hero-line block text-[#F4F5F8]">
+                  SYSTEMS<span className="text-[#6C8CFF]">.</span>
+                </span>
+              </span>
+            </h1>
+
+            {/* Positioning Copy */}
+            <p className="hero-copy font-sans text-base md:text-[19px] text-[#A1A8B8] max-w-xl leading-[1.65] mb-9 font-normal">
+              Developer with a systems-oriented mindset, exploring the intersection of artificial intelligence, embedded hardware, and rigorous engineering to solve complex, real-world problems.
+            </p>
+
+            {/* Primary Actions */}
+            <div className="hero-cta flex flex-wrap items-center gap-4 mb-10">
+              <button
+                id="hero-explore-work-btn"
+                type="button"
+                onClick={onExploreWork}
+                className="button-solid font-mono text-xs px-7 py-4 uppercase tracking-[0.14em] flex items-center gap-3 group"
+              >
+                <span>EXPLORE WORK</span>
+                <ArrowDown
+                  className="w-3.5 h-3.5 text-[#07080B] group-hover:translate-y-0.5 transition-transform"
+                  aria-hidden="true"
+                />
+              </button>
+
+              <a
+                id="hero-github-link"
+                href="https://github.com/Mayur156492"
+                target="_blank"
+                rel="noopener noreferrer"
+                className="button-outline font-mono text-xs px-6 py-4 uppercase tracking-[0.14em] inline-flex items-center gap-2 text-[#e2e2e5]"
+              >
+                <span>GITHUB</span>
+                <ArrowUpRight className="w-3.5 h-3.5 text-[#6C8CFF]" aria-hidden="true" />
+              </a>
+            </div>
+
+            {/* Compact Architectural Telemetry Strip */}
+            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-2xl">
+              {HERO_TELEMETRY.map((item) => (
+                <div
+                  key={item.label}
+                  className="hero-telemetry-cell border border-[#222428] bg-[#0E1015]/75 backdrop-blur-sm px-4 py-3 flex flex-col gap-1"
+                >
+                  <span className="font-telemetry text-[10px] text-[#858999] uppercase tracking-[0.12em]">
+                    {item.label}
+                  </span>
+                  <div className="flex items-baseline justify-between gap-2">
+                    <span className="font-display text-lg font-bold text-[#F4F5F8] tracking-tight">
+                      {item.value}
+                    </span>
+                    <span className="font-telemetry text-[10px] text-[#6C8CFF] uppercase tracking-wider">
+                      {item.detail}
+                    </span>
+                  </div>
+                </div>
+              ))}
+            </div>
           </div>
 
-          <h1 className="font-display font-bold text-white text-fluid-hero tracking-tighter mb-8 leading-[0.92]">
-            <span className="block overflow-hidden">
-              <span className="hero-line block">I BUILD</span>
-            </span>
-            <span className="block overflow-hidden">
-              <span className="hero-line block text-white">INTELLIGENT</span>
-            </span>
-            <span className="block overflow-hidden">
-              <span className="hero-line block text-white">SYSTEMS.</span>
-            </span>
-          </h1>
-
-          <p className="hero-copy font-sans text-lg md:text-[19px] text-[#8e909f] max-w-xl leading-[1.65] mb-10 font-normal">
-            Developer with a systems-oriented mindset, exploring the intersection of artificial intelligence, embedded hardware, and rigorous engineering to solve complex, real-world problems.
-          </p>
-
-          <div className="hero-cta flex flex-wrap items-center gap-4">
-            <button
-              id="hero-explore-work-btn"
-              onClick={onExploreWork}
-              className="button-outline font-mono text-xs px-8 py-4 uppercase tracking-widest flex items-center gap-3 group"
-            >
-              <span>EXPLORE WORK</span>
-              <ArrowDown className="w-3.5 h-3.5 text-[#6C8CFF] group-hover:translate-y-0.5 transition-transform" />
-            </button>
-
-            <a
-              id="hero-github-link"
-              href="https://github.com/Mayur156492"
-              target="_blank"
-              rel="noopener noreferrer"
-              className="font-mono text-xs px-6 py-4 border border-[#222428] text-[#8e909f] hover:text-white hover:border-[#444653] transition-colors uppercase tracking-widest"
-            >
-              GITHUB ↗
-            </a>
-          </div>
-        </div>
-
-        {/* Right Column: Approved Editorial Portrait */}
-        <div className="lg:col-span-4 flex justify-start lg:justify-end">
-          <div
-            ref={portraitRef}
-            className="clip-reveal relative w-full max-w-[360px] aspect-[3/4] border border-[#222428] bg-[#121416] p-2"
-          >
-            <div className="relative w-full h-full overflow-hidden bg-[#08090A]">
-              <img
-                src="/portrait.jpg"
-                alt="Portrait of Mayur Kaithwas"
-                className="w-full h-full object-cover object-center filter grayscale contrast-125 opacity-90 transition-transform duration-700 hover:scale-105"
+          {/* Right Column: Architectural Optical Portrait Aperture */}
+          <div className="lg:col-span-4 flex justify-start lg:justify-end">
+            <div className="relative w-full max-w-[360px] p-3">
+              {/* Architectural Corner Reticle Brackets */}
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-0 w-5 h-5 border-t-2 border-l-2 border-[#6C8CFF]/80"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 right-0 w-5 h-5 border-t-2 border-r-2 border-[#6C8CFF]/80"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 left-0 w-5 h-5 border-b-2 border-l-2 border-[#6C8CFF]/80"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 right-0 w-5 h-5 border-b-2 border-r-2 border-[#6C8CFF]/80"
               />
 
-              {/* Technical HUD Badges */}
-              <div className="absolute top-4 left-4 flex flex-col gap-1">
-                <span className="font-mono text-[9px] text-[#8e909f] uppercase tracking-widest bg-[#08090A]/80 px-2 py-1 border border-[#222428] backdrop-blur-sm">
-                  ID: MAYUR.K
-                </span>
-              </div>
+              {/* Portrait Frame */}
+              <div
+                ref={portraitRef}
+                className="clip-reveal relative w-full aspect-[3/4] border border-[#222428] bg-[#0E1015] p-2"
+              >
+                <div className="relative w-full h-full overflow-hidden bg-[#07080B]">
+                  <img
+                    src="/portrait.jpg"
+                    alt="Portrait of Mayur Kaithwas"
+                    className="w-full h-full object-cover object-center filter grayscale contrast-125 opacity-92 transition-transform duration-700 hover:scale-105"
+                  />
 
-              <div className="absolute bottom-4 right-4 flex flex-col items-end gap-1 text-right">
-                <span className="font-mono text-[10px] text-[#e2e2e5] uppercase tracking-widest bg-[#08090A]/80 px-2.5 py-1 border border-[#222428] backdrop-blur-sm">
-                  SYS.ENG
-                </span>
-                <span className="font-mono text-[10px] text-[#6C8CFF] uppercase tracking-widest bg-[#08090A]/80 px-2.5 py-1 border border-[#222428] backdrop-blur-sm">
-                  v2.0.4
-                </span>
+                  {/* Subtle Optical Aperture Vignette */}
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(to top, rgba(7,8,11,0.72) 0%, transparent 28%, transparent 78%, rgba(7,8,11,0.45) 100%)',
+                    }}
+                  />
+
+                  {/* Top Aperture Telemetry */}
+                  <div className="absolute top-3.5 left-3.5 right-3.5 flex items-center justify-between gap-2">
+                    <span className="font-telemetry text-[9px] text-[#e2e2e5] uppercase tracking-[0.14em] bg-[#07080B]/85 px-2 py-1 border border-[#222428] backdrop-blur-sm">
+                      ID // MAYUR.K
+                    </span>
+                    <span className="font-telemetry text-[9px] text-[#6C8CFF] uppercase tracking-[0.14em] bg-[#07080B]/85 px-2 py-1 border border-[#222428] backdrop-blur-sm">
+                      APERTURE 01
+                    </span>
+                  </div>
+
+                  {/* Bottom Aperture Readout */}
+                  <div className="absolute bottom-3.5 left-3.5 right-3.5 flex items-end justify-between gap-2">
+                    <span className="font-telemetry text-[9px] text-[#A1A8B8] uppercase tracking-[0.12em] bg-[#07080B]/85 px-2 py-1 border border-[#222428] backdrop-blur-sm">
+                      SYS.ENG
+                    </span>
+                    <span className="font-telemetry text-[10px] text-[#6C8CFF] uppercase tracking-[0.14em] bg-[#07080B]/85 px-2.5 py-1 border border-[#222428] backdrop-blur-sm">
+                      V2.0.4
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>
         </div>
       </div>
 
-      {/* Scroll indicator */}
-      <div className="hero-scroll-indicator absolute bottom-8 left-6 md:left-16 flex items-center gap-3 text-[#8e909f]">
-        <div className="w-1.5 h-1.5 bg-[#6C8CFF] rounded-full animate-ping"></div>
-        <span className="font-mono text-[10px] uppercase tracking-widest">
-          SCROLL TO EXPLORE ARCHITECTURE
-        </span>
+      {/* Bottom Scroll Telemetry Bar */}
+      <div className="hero-scroll-indicator max-w-[1440px] w-full mx-auto relative z-10 pt-4 border-t border-[#222428]/70 flex items-center justify-between gap-4 font-telemetry text-[10px] uppercase tracking-[0.14em] text-[#8e909f]">
+        <div className="flex items-center gap-3">
+          <span className="w-1.5 h-1.5 bg-[#6C8CFF] rounded-full animate-ping" aria-hidden="true" />
+          <span>SCROLL TO EXPLORE ARCHITECTURE</span>
+        </div>
+        <span className="hidden sm:inline text-[#858999]">SPATIAL BLUEPRINT // REV 03</span>
       </div>
     </section>
   );
