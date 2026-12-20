@@ -140,6 +140,92 @@ const RAW_PROJECTS: Omit<ProjectEntry, 'simulationStates'>[] = [
         headline: 'Multi-Tier Predictive and Emergency Routing Traffic Pipeline',
         description:
           'The architecture decouples telemetry ingestion, state inference, path optimization, and actuation into discrete deterministic modules.',
+        nodes: [
+          {
+            id: 'cf-ingest',
+            step: '01',
+            label: 'Data & Graph Ingestion',
+            layer: 'INGESTION',
+            summary: 'Normalizes junction counts, speed telemetry, and road multigraph topology.',
+            responsibility:
+              'Constructs the directed metropolitan multigraph (J-01 through J-09) and fuses asynchronous detector readings with meteorological context into unified temporal feature vectors.',
+            inputs: ['Junction loop counts & speeds', 'GIS road topology graph', 'Weather friction indicators'],
+            outputs: ['Normalized temporal feature vectors', 'Directed multigraph edge state'],
+            connectsTo: ['cf-predict', 'cf-anomaly'],
+            decision:
+              'Kalman filtering and spatial imputation bridge dropped sensor packets before downstream inference.',
+          },
+          {
+            id: 'cf-predict',
+            step: '02',
+            label: 'LSTM / GRU Inference',
+            layer: 'PREDICTION',
+            summary: 'Forecasts 15-minute congestion horizons and classifies severity tiers.',
+            responsibility:
+              'Executes stacked LSTM / GRU time-series forecasting across rolling 15-minute lookahead windows while Random Forest / XGBoost classifies junction severity tiers.',
+            inputs: ['Rolling 15-min mean speeds', 'Acceleration differentials', 'Cyclical time & weather features'],
+            outputs: ['Predicted corridor saturation', 'Severity tier labels'],
+            connectsTo: ['cf-routing'],
+            decision:
+              'Separating neural congestion forecasting from deterministic graph routing keeps path selection explainable.',
+          },
+          {
+            id: 'cf-anomaly',
+            step: '03',
+            label: 'Isolation Forest Sentry',
+            layer: 'ANOMALY',
+            summary: 'Flags non-recurrent congestion spikes and sudden impedance outliers.',
+            responsibility:
+              'Monitors junction transition rates (contamination = 0.05) to isolate non-recurrent incidents such as lane obstructions at Metropolitan Core J-05.',
+            inputs: ['Live junction transition rates', 'Baseline diurnal flow curves'],
+            outputs: ['Outlier anomaly flag (J-05)', 'Localized subgraph re-route trigger'],
+            connectsTo: ['cf-routing', 'cf-viz'],
+            decision:
+              'Localized subgraph partitioning constrains re-routing to the bounding radius around detected bottleneck vertices.',
+          },
+          {
+            id: 'cf-routing',
+            step: '04',
+            label: 'A* / Dijkstra Routing',
+            layer: 'OPTIMIZATION',
+            summary: 'Recomputes impedance-weighted vehicle distribution paths.',
+            responsibility:
+              'Computes dynamic edge impedance using a modified BPR volume-capacity curve and weather multiplier, diverting upstream load onto unsaturated arterials (J-07 -> J-08 -> J-09).',
+            inputs: ['Predicted volume & road capacity', 'Anomaly bottleneck flags', 'Weather degradation factor'],
+            outputs: ['Updated edge impedance weights', 'Diverted A* arterial bypass'],
+            connectsTo: ['cf-priority', 'cf-viz'],
+            decision:
+              'Deterministic A* / Dijkstra traversal guarantees predictable, auditable rerouting compared to black-box control.',
+          },
+          {
+            id: 'cf-priority',
+            step: '05',
+            label: 'Emergency Priority Engine',
+            layer: 'PRIORITY',
+            summary: 'Establishes low-impedance corridors for emergency dispatch.',
+            responsibility:
+              'Re-weights traversal costs along the J-01 -> J-02 -> J-03 corridor for emergency vehicles and coordinates phased dispersion recovery across subsequent cycles.',
+            inputs: ['Emergency dispatch trajectory', 'Active network load matrix'],
+            outputs: ['Priority corridor lock', 'Phased recovery advisory plan'],
+            connectsTo: ['cf-viz'],
+            decision:
+              'Phased 3-cycle dispersion recovery prevents perpendicular arterial starvation after priority clearance.',
+          },
+          {
+            id: 'cf-viz',
+            step: '06',
+            label: 'Isometric Command Canvas',
+            layer: 'SIMULATION UI',
+            summary: 'Deterministic Canvas 2D renderer with inspectable telemetry.',
+            responsibility:
+              'Renders the deterministic CityFlowModel state as a layered isometric smart-city view (and 2D tactical grid on mobile) with moving vehicles, anomaly sonar, and clickable junction inspection.',
+            inputs: ['Deterministic CityFlowFrame state', 'Scroll or manual stage index', 'User junction selection'],
+            outputs: ['DPR-capped Canvas 2D frame', 'Live simulated network HUD'],
+            connectsTo: [],
+            decision:
+              'Separating deterministic model math from the IntersectionObserver-gated Canvas loop eliminates React render storms.',
+          },
+        ],
         pipeline: [
           {
             step: '01',
@@ -435,6 +521,92 @@ def compute_edge_impedance(length_m, base_speed_kmh, predicted_volume, capacity,
         headline: 'Client-Side Edge Optical Signal Extraction Pipeline',
         description:
           'The entire computer vision and signal processing pipeline executes inside the client browser via WebAssembly and Web Workers.',
+        nodes: [
+          {
+            id: 'ot-cam',
+            step: '01',
+            label: 'Edge Webcam Capture',
+            layer: 'ACQUISITION',
+            summary: 'Captures uncompressed client RGB frames with zero cloud upload.',
+            responsibility:
+              'Initializes local 30fps/60fps video capture through browser MediaDevices API with locked exposure so raw patient video never leaves the device.',
+            inputs: ['Client RGB camera stream', 'Exposure lock parameters'],
+            outputs: ['Local uncompressed frame buffers'],
+            connectsTo: ['ot-mesh'],
+            decision:
+              '100% zero-cloud video processing avoids transmitting sensitive facial video over external networks.',
+          },
+          {
+            id: 'ot-mesh',
+            step: '02',
+            label: '468-Pt Face Mesh & ROI',
+            layer: 'VISION',
+            summary: 'Tracks 3D facial landmarks and isolates microvascular skin ROIs.',
+            responsibility:
+              'Uses MediaPipe Face Landmarker (468 3D points) to stabilize micro-head motion and isolate forehead and bilateral malar cheek skin regions while masking eyes and mouth.',
+            inputs: ['Local RGB video frames'],
+            outputs: ['Stabilized 468-pt mesh coordinates', 'Spatially averaged R(t), G(t), B(t) series'],
+            connectsTo: ['ot-chrom'],
+            decision:
+              'Offloading dense mesh parsing to Web Workers / OffscreenCanvas keeps the main UI thread smooth.',
+          },
+          {
+            id: 'ot-chrom',
+            step: '03',
+            label: 'CHROM rPPG Processor',
+            layer: 'SIGNAL DSP',
+            summary: 'Projects normalized RGB channels onto orthogonal chrominance vectors.',
+            responsibility:
+              'Computes Xs = 3R - 2G and Ys = 1.5R + G - 1.5B, then extracts blood volume pulse BVP = Xs - (σx / σy) * Ys to cancel specular reflection and motion artifacts.',
+            inputs: ['Raw R(t), G(t), B(t) ROI time series'],
+            outputs: ['Motion-resilient BVP(t) pulse signal'],
+            connectsTo: ['ot-fft'],
+            decision:
+              'Orthogonal chrominance projection suppresses intensity flicker far better than single-channel green extraction.',
+          },
+          {
+            id: 'ot-fft',
+            step: '04',
+            label: 'Bandpass & FFT Spectral',
+            layer: 'FREQUENCY',
+            summary: 'Isolates cardiac harmonics (0.7–3.5 Hz) to estimate vital trends.',
+            responsibility:
+              'Applies 4th-order Butterworth bandpass filtering (42–210 BPM) and 1024-point FFT spectral density analysis to derive Heart Rate, RMSSD HRV, and Respiratory Rate estimates.',
+            inputs: ['CHROM BVP(t) waveform'],
+            outputs: ['Dominant cardiac peak frequency', 'Estimated HR, HRV & RR trends'],
+            connectsTo: ['ot-sqi'],
+            decision:
+              'Temporal detrending and bandpass gating reject 50Hz/60Hz indoor lighting flicker before peak picking.',
+          },
+          {
+            id: 'ot-sqi',
+            step: '05',
+            label: 'SQI Gate & NEWS2 Logic',
+            layer: 'TRIAGE LOGIC',
+            summary: 'Validates signal quality and maps prototype NEWS2 risk tiers.',
+            responsibility:
+              'Evaluates Signal Quality Index (SNR & spectral prominence) to withhold noisy epochs, then maps validated trends to NEWS2-aligned prototype tiers (Green / Amber / Red).',
+            inputs: ['Spectral peak SNR', 'Derived HR, HRV & RR values'],
+            outputs: ['SQI confidence status', 'Prototype NEWS2 queue tier'],
+            connectsTo: ['ot-hud'],
+            decision:
+              'Explicit SQI gating ensures low-confidence readings are withheld; clearly scoped as a research prototype, not a diagnostic device.',
+          },
+          {
+            id: 'ot-hud',
+            step: '06',
+            label: 'Edge Telemetry & Queue UI',
+            layer: 'SIMULATION UI',
+            summary: 'Streams derived metrics and simulated triage queue state.',
+            responsibility:
+              'Renders imperative SVG waveforms, optical tracking overlay, and inspectable simulated NEWS2 queue cases driven by OptiTriageModel without per-frame React state updates.',
+            inputs: ['OptiTriageFrame deterministic state', 'Selected simulated case profile'],
+            outputs: ['Imperative SVG rPPG waveforms', 'Inspectable triage queue HUD'],
+            connectsTo: [],
+            decision:
+              'Direct SVG path ref updates inside an IntersectionObserver-gated RAF loop eliminate main-thread React re-renders.',
+          },
+        ],
         pipeline: [
           {
             step: '01',
@@ -737,6 +909,92 @@ export function extractChromPulse(r: number[], g: number[], b: number[]): number
         headline: 'Decoupled Hardware Circuit & Threshold Logic Architecture',
         description:
           'The physical architecture strictly isolates the sensitive 3.3V ESP32 microcontroller logic rail from the 9V high-current motor actuation rail via an L293D dual H-bridge motor driver.',
+        nodes: [
+          {
+            id: 'sc-sensors',
+            step: '01',
+            label: 'DHT11 & LDR Sensors',
+            layer: 'SENSING',
+            summary: 'Captures ambient temperature, humidity, and classroom luminosity.',
+            responsibility:
+              'DHT11 sends single-wire digital temperature/humidity packets over GPIO 4 while the LDR photoresistor divider feeds ambient light voltage into ESP32 12-bit SAR ADC GPIO 34.',
+            inputs: ['Classroom temperature & humidity', 'Ambient lux level'],
+            outputs: ['Digital 1-wire pulse packets', '12-bit ADC light readings'],
+            connectsTo: ['sc-mcu'],
+            decision:
+              '500ms cyclic sampling with debounce filtering prevents spurious transient spikes from tripping alarms.',
+          },
+          {
+            id: 'sc-mcu',
+            step: '02',
+            label: 'ESP32 Dual-Core MCU',
+            layer: 'FIRMWARE',
+            summary: 'Evaluates multi-tier threshold rules and manual overrides locally.',
+            responsibility:
+              'Core 0 executes deterministic threshold checks (Fire >= 30°C, Motor >= 35°C) with 0.8°C hysteresis and immediate emergency override priority; Core 1 handles Wi-Fi independently.',
+            inputs: ['DHT11 & LDR sensor readings', 'Configurable setpoints & override command'],
+            outputs: ['GPIO 18 buzzer trigger', 'L293D IN1/IN2 logic signals', 'JSON state snapshot'],
+            connectsTo: ['sc-buzzer', 'sc-driver', 'sc-web'],
+            decision:
+              'Pinning sensor logic to Core 0 prevents DHT11 bit-banged timing from dropping Wi-Fi TCP packets on Core 1.',
+          },
+          {
+            id: 'sc-buzzer',
+            step: '03',
+            label: 'Piezo Alarm Stage',
+            layer: 'ALERT',
+            summary: 'Local audible and visual warning triggered at >= 30°C or override.',
+            responsibility:
+              'Engages immediately via GPIO 18 when Fire Threshold (30°C) is crossed or when an operator triggers the dashboard Emergency Override, operating even if Wi-Fi drops.',
+            inputs: ['ESP32 GPIO 18 digital logic signal'],
+            outputs: ['Audible piezo alert', 'Status LED alarm indicator'],
+            connectsTo: [],
+            decision:
+              'Decoupling the 30°C alarm threshold from the 35°C motor threshold warns occupants before engaging mechanical exhaust.',
+          },
+          {
+            id: 'sc-driver',
+            step: '04',
+            label: 'L293D H-Bridge Isolation',
+            layer: 'ISOLATION',
+            summary: 'Electrically isolates 3.3V logic from the 9V inductive motor rail.',
+            responsibility:
+              'Switches high-current 9V actuator power using 3.3V ESP32 logic inputs, paired with 100uF decoupling capacitors and 1N4007 flyback diodes to clamp inductive kickback.',
+            inputs: ['ESP32 3.3V IN1/IN2 logic', 'External 9V isolated DC rail'],
+            outputs: ['Protected H-bridge motor drive current'],
+            connectsTo: ['sc-motor'],
+            decision:
+              'Strict power-rail isolation eliminates ESP32 brownouts and resets caused by DC motor back-EMF spikes.',
+          },
+          {
+            id: 'sc-motor',
+            step: '05',
+            label: 'DC Ventilation Motor',
+            layer: 'ACTUATION',
+            summary: 'Engages exhaust ventilation when temperature reaches >= 35°C.',
+            responsibility:
+              'Drives active classroom exhaust ventilation from the isolated 9V supply whenever ESP32 asserts Motor Threshold logic through the L293D output stage.',
+            inputs: ['L293D OUT1 / OUT2 9V drive'],
+            outputs: ['Active mechanical ventilation'],
+            connectsTo: [],
+            decision:
+              'Software 0.8°C hysteresis prevents rapid on/off oscillation when ambient temperature hovers near the setpoint.',
+          },
+          {
+            id: 'sc-web',
+            step: '06',
+            label: 'Async HTTP & Schematic UI',
+            layer: 'TELEMETRY UI',
+            summary: 'Serves live JSON telemetry and renders the interactive circuit.',
+            responsibility:
+              'ESPAsyncWebServer exposes REST/JSON telemetry and override endpoints over local Wi-Fi, mirrored in the portfolio by SmartClassroomModel and the inspectable SVG schematic.',
+            inputs: ['MCU JSON state payload', 'Dashboard override / setpoint requests'],
+            outputs: ['HTTP 200 JSON telemetry stream', 'Interactive hardware schematic HUD'],
+            connectsTo: ['sc-mcu'],
+            decision:
+              'Local-first execution ensures safety automation never depends on external cloud reachability.',
+          },
+        ],
         pipeline: [
           {
             step: '01',

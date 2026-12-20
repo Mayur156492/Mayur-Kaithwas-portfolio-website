@@ -2,6 +2,7 @@ export type {
   VisualizationId,
   SimulationState,
   ProjectVisualizationConfig,
+  ArchitectureNode,
   ProjectCaseStudy,
   ProjectEntry,
 } from './project';

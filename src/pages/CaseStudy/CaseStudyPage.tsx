@@ -8,6 +8,8 @@ import {
   CaseStudySectionItem,
 } from '../../components/CaseStudy/CaseStudyIndexRail';
 import { CaseStudyPagination } from '../../components/CaseStudy/CaseStudyPagination';
+import { ArchitectureSchematic } from '../../components/CaseStudy/ArchitectureSchematic';
+import { CodeSnippetCard } from '../../components/CaseStudy/CodeSnippetCard';
 import { Cpu, CheckCircle } from 'lucide-react';
 import { getScrollBehavior, useReducedMotion } from '../../hooks/useReducedMotion';
 
@@ -392,50 +394,14 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
                   {cs.architecture.description}
                 </p>
 
-                {cs.architecture.pipeline && cs.architecture.pipeline.length > 0 && (
-                  <div className="space-y-3 mb-10">
-                    <div className="font-telemetry text-[11px] text-[#858999] uppercase tracking-widest mb-2">
-                      DETERMINISTIC PIPELINE STAGES
-                    </div>
-                    {cs.architecture.pipeline.map((p, idx) => (
-                      <div
-                        key={idx}
-                        className="p-4 border border-[#222428] bg-[#0E1015] flex flex-col sm:flex-row sm:items-center justify-between gap-4 font-mono text-xs"
-                      >
-                        <div className="flex items-center gap-3">
-                          <span
-                            className="px-2 py-0.5 bg-[#07080B] border border-[#222428] font-bold"
-                            style={{ color: accent }}
-                          >
-                            {p.step}
-                          </span>
-                          <span className="font-bold text-[#F4F5F8]">{p.label}</span>
-                        </div>
-                        <span className="text-[#A1A8B8] sm:text-right font-sans text-xs max-w-md">
-                          {p.description}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-
-                {cs.architecture.specifications && cs.architecture.specifications.length > 0 && (
-                  <div>
-                    <div className="font-telemetry text-[11px] text-[#858999] uppercase tracking-widest mb-3">
-                      SYSTEM SPECIFICATIONS
-                    </div>
-                    <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3 font-mono text-xs">
-                      {cs.architecture.specifications.map((s, idx) => (
-                        <div key={idx} className="p-3.5 border border-[#222428] bg-[#0E1015]">
-                          <div className="font-telemetry text-[10px] text-[#858999] uppercase tracking-wider">
-                            {s.label}
-                          </div>
-                          <div className="text-[#F4F5F8] font-medium mt-1">{s.value}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                )}
+                <ArchitectureSchematic
+                  key={project.slug}
+                  projectTitle={project.title}
+                  nodes={cs.architecture.nodes}
+                  pipeline={cs.architecture.pipeline}
+                  specifications={cs.architecture.specifications}
+                  accentColor={accent}
+                />
               </section>
             )}
 
@@ -541,17 +507,12 @@ export const CaseStudyPage: React.FC<CaseStudyPageProps> = ({ slug, onNavigate }
                   )}
 
                   {cs.implementation.codeSnippet && (
-                    <div className="border border-[#222428] bg-[#07080B] p-4 font-mono text-xs">
-                      <div className="flex justify-between items-center pb-3 border-b border-[#222428] text-[#A1A8B8] text-[11px] mb-3">
-                        <span style={{ color: accent }}>
-                          // {cs.implementation.codeSnippet.filename}
-                        </span>
-                        <span>{cs.implementation.codeSnippet.language.toUpperCase()}</span>
-                      </div>
-                      <pre className="text-[#e2e2e5] overflow-x-auto text-[11px] leading-relaxed py-2">
-                        <code>{cs.implementation.codeSnippet.code}</code>
-                      </pre>
-                    </div>
+                    <CodeSnippetCard
+                      filename={cs.implementation.codeSnippet.filename}
+                      language={cs.implementation.codeSnippet.language}
+                      code={cs.implementation.codeSnippet.code}
+                      accentColor={accent}
+                    />
                   )}
                 </section>
               )}

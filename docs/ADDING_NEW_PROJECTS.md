@@ -47,7 +47,7 @@ Required core fields:
 - `tags`, `keyTechnologies`
 
 Optional fields (rendered gracefully if omitted):
-- `number`, `tagline`, `role`, `timeline`, `accentColor`
+- `number`, `tagline`, `role`, `timeline`, `accentColor`, `ambientWash`
 - `githubUrl`, `liveDemoUrl`, `systemPipeline`, `metricsDisclaimer`
 
 ## 5. Optional Custom Visualizations
@@ -69,7 +69,9 @@ Inside `caseStudy`, include only the sections relevant to your project:
 - `overview`: `{ summary, context?, scope? }`
 - `problem`: `{ headline, challenges: [{ title, description }] }`
 - `goals`: `{ headline?, items: string[] }`
-- `architecture`: `{ headline, description, pipeline?, specifications? }`
+- `architecture`: `{ headline, description, nodes?, pipeline?, specifications? }`
+  - Supply `nodes` (`ArchitectureNode[]`: `id`, `step`, `label`, `layer`, `summary`, `responsibility`, `inputs`, `outputs`, `connectsTo`, `decision`) to power the interactive **Architecture Schematic** & contextual node inspector automatically.
+  - If `nodes` is omitted and only `pipeline` is supplied, `ArchitectureSchematic` automatically converts `pipeline` stages into interactive nodes.
 - `technicalApproach`: `{ headline, points: [{ title, detail }] }`
 - `implementation`: `{ headline, modules: [{ name, technology, details }], codeSnippet? }`
 - `keyFeatures`: `{ headline?, items: [{ title, description }] }`

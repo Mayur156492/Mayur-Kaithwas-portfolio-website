@@ -16,6 +16,19 @@ export interface ProjectVisualizationConfig {
   fallbackCaption?: string;
 }
 
+export interface ArchitectureNode {
+  id: string;
+  step: string;
+  label: string;
+  layer: string;
+  summary: string;
+  responsibility: string;
+  inputs: string[];
+  outputs: string[];
+  connectsTo: string[];
+  decision: string;
+}
+
 export interface ProjectCaseStudy {
   overview?: {
     summary: string;
@@ -36,6 +49,7 @@ export interface ProjectCaseStudy {
   architecture?: {
     headline: string;
     description: string;
+    nodes?: ArchitectureNode[];
     pipeline?: {
       step: string;
       label: string;
