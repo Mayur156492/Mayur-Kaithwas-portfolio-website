@@ -1,6 +1,7 @@
 import React, { useEffect, useLayoutEffect, useRef } from 'react';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import gsap from 'gsap';
+import { TextDecode } from '../ui/TextDecode';
 
 interface HeroSectionProps {
   onExploreWork: () => void;
@@ -411,7 +412,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({ onExploreWork }) => {
             <div className="hero-identity flex flex-wrap items-center gap-x-3 gap-y-2 font-telemetry text-[11px] text-[#A1A8B8] uppercase tracking-[0.14em] mb-7">
               <span className="inline-flex items-center gap-2 px-2.5 py-1 bg-[#0E1015]/90 border border-[#222428] text-[#F4F5F8]">
                 <span className="w-1.5 h-1.5 bg-[#6C8CFF]" aria-hidden="true" />
-                <span className="font-medium">00 // MAYUR KAITHWAS</span>
+                <TextDecode text="00 // MAYUR KAITHWAS" className="font-medium" />
               </span>
               <span className="text-[#444653]" aria-hidden="true">/</span>
               <span>SYSTEMS ARCHITECT &amp; AI ENGINEER</span>

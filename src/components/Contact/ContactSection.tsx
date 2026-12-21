@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUpRight, Copy, Github, Linkedin, Mail, Terminal } from 'lucide-react';
 import { CONTACT_EMAIL, CONTACT_LINKS } from '../../config/contact';
 import { AnimatedCheckmark } from '../ui/AnimatedCheckmark';
+import { useToast } from '../ui/ToastProvider';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -12,6 +13,7 @@ export const ContactSection: React.FC = () => {
   const copyResetTimerRef = useRef<number | null>(null);
   const [copied, setCopied] = useState(false);
   const [copyCount, setCopyCount] = useState(0);
+  const { toast } = useToast();
 
   const hasContactEmail = Boolean(CONTACT_EMAIL);
 
@@ -65,6 +67,11 @@ export const ContactSection: React.FC = () => {
       }
       setCopied(true);
       setCopyCount((prev) => prev + 1);
+      toast({
+        title: 'EMAIL COPIED',
+        description: CONTACT_EMAIL,
+        variant: 'success',
+      });
       if (copyResetTimerRef.current) {
         window.clearTimeout(copyResetTimerRef.current);
       }
@@ -73,6 +80,11 @@ export const ContactSection: React.FC = () => {
       }, 2200);
     } catch {
       setCopied(false);
+      toast({
+        title: 'COPY FAILED',
+        description: 'Clipboard access was blocked by the browser.',
+        variant: 'error',
+      });
     }
   };
 
@@ -238,11 +250,6 @@ export const ContactSection: React.FC = () => {
                 </div>
               </button>
             )}
-          </div>
-
-          {/* Screen-reader live announcement for copy feedback */}
-          <div className="sr-only" role="status" aria-live="polite">
-            {copied ? `Copied ${CONTACT_EMAIL} to clipboard.` : ''}
           </div>
 
           {/* Location & Collaboration Telemetry Bar */}

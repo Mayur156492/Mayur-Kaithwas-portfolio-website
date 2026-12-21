@@ -1,6 +1,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { Copy, FileCode2 } from 'lucide-react';
 import { AnimatedCheckmark } from '../ui/AnimatedCheckmark';
+import { useToast } from '../ui/ToastProvider';
 
 interface CodeSnippetCardProps {
   filename: string;
@@ -18,6 +19,7 @@ export const CodeSnippetCard: React.FC<CodeSnippetCardProps> = ({
   const [copied, setCopied] = useState(false);
   const [copyCount, setCopyCount] = useState(0);
   const timerRef = useRef<number | null>(null);
+  const { toast } = useToast();
 
   useEffect(() => {
     return () => {
@@ -42,10 +44,21 @@ export const CodeSnippetCard: React.FC<CodeSnippetCardProps> = ({
       }
       setCopied(true);
       setCopyCount((prev) => prev + 1);
+      toast({
+        title: 'CODE COPIED',
+        description: filename,
+        variant: 'success',
+        accentColor,
+      });
       if (timerRef.current) window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(() => setCopied(false), 2000);
     } catch {
       setCopied(false);
+      toast({
+        title: 'COPY FAILED',
+        description: `Could not copy ${filename} to clipboard.`,
+        variant: 'error',
+      });
     }
   };
 
@@ -108,10 +121,6 @@ export const CodeSnippetCard: React.FC<CodeSnippetCardProps> = ({
             ))}
           </code>
         </pre>
-      </div>
-
-      <div className="sr-only" role="status" aria-live="polite">
-        {copied ? `Copied ${filename} snippet to clipboard.` : ''}
       </div>
     </div>
   );

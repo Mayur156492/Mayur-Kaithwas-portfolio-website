@@ -9,6 +9,7 @@ import { TopNavBar } from './components/Navigation/TopNavBar';
 import { SpatialChapterRail } from './components/Navigation/SpatialChapterRail';
 import { Footer } from './components/Footer/Footer';
 import { BlueprintGridOverlay } from './components/Layout/BlueprintGridOverlay';
+import { ToastProvider } from './components/ui/ToastProvider';
 import { HomePage } from './pages/Home/HomePage';
 import { getProjectBySlug } from './data/projects';
 import { getScrollBehavior, useReducedMotion } from './hooks/useReducedMotion';
@@ -201,7 +202,8 @@ export default function App() {
 
   return (
     <LazyMotion features={loadMotionFeatures} strict>
-      <div className="relative min-h-screen bg-[var(--color-bg-obsidian)] text-[#e2e2e5] flex flex-col justify-between selection:bg-[#6C8CFF] selection:text-[#07080B]">
+      <ToastProvider>
+        <div className="relative min-h-screen bg-[var(--color-bg-obsidian)] text-[#e2e2e5] flex flex-col justify-between selection:bg-[#6C8CFF] selection:text-[#07080B]">
         <a href="#main-content" className="skip-link">
           Skip to main content
         </a>
@@ -270,7 +272,8 @@ export default function App() {
         </div>
 
         <Footer onNavigate={navigateTo} />
-      </div>
+        </div>
+      </ToastProvider>
     </LazyMotion>
   );
 }
