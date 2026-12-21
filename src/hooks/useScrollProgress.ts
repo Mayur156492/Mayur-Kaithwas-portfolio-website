@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef, useCallback, RefObject } from 'react';
 import { clamp } from '../utils/interpolation';
+import { getScrollBehavior, useReducedMotion } from './useReducedMotion';
 
 interface UseScrollProgressOptions {
   totalStages?: number;
@@ -13,20 +14,16 @@ export function useScrollProgress(
   const { totalStages = 1, onProgressChange } = options;
   const [progress, setProgress] = useState(0);
   const [isIntersecting, setIsIntersecting] = useState(false);
-  const [isReducedMotion, setIsReducedMotion] = useState(false);
+  const isReducedMotion = useReducedMotion();
 
   const progressRef = useRef(0);
   const rafIdRef = useRef<number | null>(null);
+  const isIntersectingRef = useRef(false);
+  const onProgressChangeRef = useRef(onProgressChange);
 
-  // Reduced motion detection
   useEffect(() => {
-    const mediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    setIsReducedMotion(mediaQuery.matches);
-
-    const handler = (e: MediaQueryListEvent) => setIsReducedMotion(e.matches);
-    mediaQuery.addEventListener('change', handler);
-    return () => mediaQuery.removeEventListener('change', handler);
-  }, []);
+    onProgressChangeRef.current = onProgressChange;
+  }, [onProgressChange]);
 
   // Update progress calculation via RAF
   const updateProgress = useCallback(() => {
@@ -49,11 +46,9 @@ export function useScrollProgress(
     if (Math.abs(currentProgress - progressRef.current) > 0.0005) {
       progressRef.current = currentProgress;
       setProgress(currentProgress);
-      if (onProgressChange) {
-        onProgressChange(currentProgress);
-      }
+      onProgressChangeRef.current?.(currentProgress);
     }
-  }, [containerRef, onProgressChange]);
+  }, [containerRef]);
 
   // Scroll listener with RAF throttling and IntersectionObserver culling
   useEffect(() => {
@@ -62,6 +57,7 @@ export function useScrollProgress(
 
     const observer = new IntersectionObserver(
       ([entry]) => {
+        isIntersectingRef.current = entry.isIntersecting;
         setIsIntersecting(entry.isIntersecting);
         if (entry.isIntersecting) {
           updateProgress();
@@ -72,26 +68,37 @@ export function useScrollProgress(
 
     observer.observe(el);
 
-    const handleScroll = () => {
-      if (rafIdRef.current) return;
+    const scheduleUpdate = () => {
+      if (!isIntersectingRef.current || rafIdRef.current !== null) return;
       rafIdRef.current = requestAnimationFrame(() => {
-        updateProgress();
         rafIdRef.current = null;
+        if (isIntersectingRef.current) {
+          updateProgress();
+        }
       });
     };
 
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    window.addEventListener('resize', handleScroll, { passive: true });
+    const handleResize = () => {
+      if (rafIdRef.current !== null) return;
+      rafIdRef.current = requestAnimationFrame(() => {
+        rafIdRef.current = null;
+        updateProgress();
+      });
+    };
+
+    window.addEventListener('scroll', scheduleUpdate, { passive: true });
+    window.addEventListener('resize', handleResize, { passive: true });
 
     // Initial check
     updateProgress();
 
     return () => {
       observer.disconnect();
-      window.removeEventListener('scroll', handleScroll);
-      window.removeEventListener('resize', handleScroll);
-      if (rafIdRef.current) {
+      window.removeEventListener('scroll', scheduleUpdate);
+      window.removeEventListener('resize', handleResize);
+      if (rafIdRef.current !== null) {
         cancelAnimationFrame(rafIdRef.current);
+        rafIdRef.current = null;
       }
     };
   }, [containerRef, updateProgress]);
@@ -111,18 +118,18 @@ export function useScrollProgress(
         const targetScrollY = containerTop + targetProgress * scrollableDistance;
         window.scrollTo({
           top: targetScrollY,
-          behavior: 'smooth',
+          behavior: getScrollBehavior(isReducedMotion),
         });
       } else {
         // Fallback for smaller screens
         const targetScrollY = containerTop;
         window.scrollTo({
           top: targetScrollY,
-          behavior: 'smooth',
+          behavior: getScrollBehavior(isReducedMotion),
         });
       }
     },
-    [containerRef, totalStages]
+    [containerRef, totalStages, isReducedMotion]
   );
 
   return {

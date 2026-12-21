@@ -1,303 +1,401 @@
 import React, { useState } from 'react';
-import { SYSTEM_NODES } from '../../data/projectsData';
-import { SystemNode } from '../../types/index';
-import { Cpu, Network, Layers, Sparkles, Terminal, Activity } from 'lucide-react';
+import { ArrowUpRight, Minus, Plus } from 'lucide-react';
+import { SYSTEM_LAYERS } from '../../data/systemLayers';
+import { getFeaturedProjects, getProjectBySlug } from '../../data/projects';
+import { ProjectSlug } from '../../types/index';
+import { useReducedMotion } from '../../hooks/useReducedMotion';
 
 interface SystemsGraphProps {
   onSelectProject?: (slug: string) => void;
 }
 
-export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) => {
-  const [selectedNode, setSelectedNode] = useState<SystemNode>(
-    SYSTEM_NODES.find((n) => n.id === 'mayur') || SYSTEM_NODES[0]
-  );
-  const [hoveredNode, setHoveredNode] = useState<string | null>(null);
+const SHORT_PROJECT_LABEL: Record<string, string> = {
+  'cityflow-command': 'CITYFLOW',
+  optitriage: 'OPTITRIAGE',
+  'smart-classroom': 'SMART CLASSROOM',
+};
 
-  const activeNode = hoveredNode
-    ? SYSTEM_NODES.find((n) => n.id === hoveredNode) || selectedNode
-    : selectedNode;
+function getShortProjectLabel(slug: string, fallbackTitle: string): string {
+  return SHORT_PROJECT_LABEL[slug] ?? fallbackTitle;
+}
+
+export const SystemsGraph: React.FC<SystemsGraphProps> = ({ onSelectProject }) => {
+  const [activeProjectSlug, setActiveProjectSlug] = useState<ProjectSlug | null>(null);
+  const [expandedLayerId, setExpandedLayerId] = useState<string | null>(null);
+  const isReducedMotion = useReducedMotion();
+
+  const featuredProjects = getFeaturedProjects();
+  const activeProject = activeProjectSlug ? getProjectBySlug(activeProjectSlug) : undefined;
+  const activeAccent = activeProject?.accentColor || '#6C8CFF';
+
+  const participatingCount = activeProjectSlug
+    ? SYSTEM_LAYERS.filter((layer) =>
+        layer.projectTraces.some((trace) => trace.projectSlug === activeProjectSlug)
+      ).length
+    : SYSTEM_LAYERS.length;
+
+  const handleFilterClick = (slug: ProjectSlug | null) => {
+    setActiveProjectSlug((prev) => (prev === slug ? null : slug));
+  };
+
+  const handleToggleLayer = (layerId: string) => {
+    setExpandedLayerId((prev) => (prev === layerId ? null : layerId));
+  };
+
+  const transitionClass = isReducedMotion
+    ? ''
+    : 'transition-[opacity,border-color,background-color,color] duration-200 ease-out';
 
   return (
     <section
       id="systems"
-      className="py-24 md:py-36 px-6 md:px-16 border-b border-[#222428] bg-[#0c0e10] relative overflow-hidden"
+      aria-labelledby="systems-heading"
+      className="py-24 md:py-32 px-6 md:px-12 border-b border-[#222428] bg-[var(--color-bg-obsidian)] relative"
     >
       <div className="max-w-[1440px] w-full mx-auto relative z-10">
-        {/* Section Header */}
-        <div className="grid grid-cols-1 md:grid-cols-12 gap-8 mb-12">
-          <div className="md:col-span-3">
-            <span className="font-mono text-xs text-[#8e909f] uppercase tracking-widest block mb-2">
+        {/* Editorial Section Header + System Trace Filter */}
+        <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-8 pb-10 border-b border-[#222428]">
+          <div className="max-w-2xl">
+            <span className="font-telemetry text-xs text-[#6C8CFF] uppercase tracking-[0.14em] block mb-3">
               02 // SYSTEMS &amp; EXPERTISE
             </span>
-            <div className="w-8 h-[1px] bg-[#6C8CFF] mt-2 mb-4"></div>
-          </div>
-          <div className="md:col-span-9">
-            <h3 className="font-display text-2xl md:text-3xl font-semibold text-white mb-4 leading-[1.1]">
-              Interconnected Systems Architecture
-            </h3>
-            <p className="font-sans text-base md:text-[18px] text-[#8e909f] max-w-2xl leading-[1.65] font-normal">
-              Engineering across boundaries. Select or hover over nodes in the topological graph to inspect competencies, signal pathways, and production architectures.
+            <h2
+              id="systems-heading"
+              className="font-display text-3xl md:text-4xl font-bold text-[#F4F5F8] tracking-[-0.03em] leading-[1.08] mb-3"
+            >
+              Architectural Stack Strata
+            </h2>
+            <p className="font-sans text-base text-[#A1A8B8] leading-[1.65] max-w-[60ch]">
+              Four engineering layers spanning embedded hardware, signal processing, browser runtimes, and deterministic software foundations. Filter by shipped system to trace how each layer connects.
             </p>
+          </div>
+
+          {/* System Trace Filter Bar */}
+          <div className="flex flex-col items-start lg:items-end gap-2.5">
+            <span className="font-telemetry text-[11px] text-[#858999] uppercase tracking-[0.14em]">
+              SYSTEM TRACE FILTER
+            </span>
+            <div
+              role="group"
+              aria-label="Filter engineering stack by shipped system"
+              className="flex flex-wrap gap-2"
+            >
+              <button
+                type="button"
+                onClick={() => handleFilterClick(null)}
+                aria-pressed={activeProjectSlug === null}
+                className={`min-h-[44px] lg:min-h-[34px] px-3.5 py-2 lg:py-1.5 border font-telemetry text-[11px] uppercase tracking-[0.12em] cursor-pointer ${transitionClass} ${
+                  activeProjectSlug === null
+                    ? 'border-[#6C8CFF] bg-[#0E1015] text-[#F4F5F8] font-medium'
+                    : 'border-[#222428] bg-[#07080B] text-[#A1A8B8] hover:border-[#444653] hover:text-[#F4F5F8]'
+                }`}
+              >
+                ALL ({SYSTEM_LAYERS.length})
+              </button>
+
+              {featuredProjects.map((project) => {
+                const slug = project.slug as ProjectSlug;
+                const isSelected = activeProjectSlug === slug;
+                const accent = project.accentColor || '#6C8CFF';
+                const label = getShortProjectLabel(project.slug, project.title);
+
+                return (
+                  <button
+                    key={project.id}
+                    type="button"
+                    onClick={() => handleFilterClick(slug)}
+                    aria-pressed={isSelected}
+                    style={
+                      isSelected
+                        ? {
+                            borderColor: accent,
+                            backgroundColor: `${accent}14`,
+                            color: '#F4F5F8',
+                          }
+                        : undefined
+                    }
+                    className={`min-h-[44px] lg:min-h-[34px] px-3.5 py-2 lg:py-1.5 border font-telemetry text-[11px] uppercase tracking-[0.12em] inline-flex items-center gap-2 cursor-pointer ${transitionClass} ${
+                      isSelected
+                        ? 'font-medium'
+                        : 'border-[#222428] bg-[#07080B] text-[#A1A8B8] hover:border-[#444653] hover:text-[#F4F5F8]'
+                    }`}
+                  >
+                    <span
+                      aria-hidden="true"
+                      className="w-1.5 h-1.5 rounded-full shrink-0"
+                      style={{ backgroundColor: accent }}
+                    />
+                    <span>{label}</span>
+                  </button>
+                );
+              })}
+            </div>
           </div>
         </div>
 
-        {/* Graph Canvas Container & Live Telemetry Inspector */}
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-start">
-          {/* Interactive SVG Graph */}
-          <div className="lg:col-span-8 border border-[#222428] bg-[#08090A] relative p-4 md:p-6 min-h-[460px] md:min-h-[560px] flex flex-col justify-between">
-            {/* Top Toolbar */}
-            <div className="flex justify-between items-center pb-4 border-b border-[#1a1c1e] text-[#8e909f] font-mono text-[10px] uppercase tracking-widest">
-              <div className="flex items-center gap-2">
-                <Network className="w-3.5 h-3.5 text-[#6C8CFF]" />
-                <span>TOPOLOGY: MULTI-DISCIPLINARY GRAPH</span>
-              </div>
-              <div className="flex items-center gap-4">
-                <span className="hidden sm:inline text-[#444653]">INTERACTIVE NODES</span>
-                <span className="text-[#6C8CFF]">11 ACTIVE NODES</span>
-              </div>
-            </div>
+        {/* Screen-reader live announcement for filter changes */}
+        <div className="sr-only" role="status" aria-live="polite">
+          {activeProject
+            ? `Filtered stack to ${activeProject.title}: ${participatingCount} of ${SYSTEM_LAYERS.length} layers active.`
+            : `Showing all ${SYSTEM_LAYERS.length} engineering stack layers.`}
+        </div>
 
-            {/* SVG Graph Visualization */}
-            <div className="relative w-full h-[360px] md:h-[440px] my-2">
-              <svg
-                viewBox="0 0 1000 600"
-                className="w-full h-full select-none"
-                preserveAspectRatio="xMidYMid meet"
+        {/* Architectural Strata List (Full-Width Hairline Bands, L.01 -> L.04) */}
+        <div className="divide-y divide-[#222428] border-b border-[#222428]">
+          {SYSTEM_LAYERS.map((layer) => {
+            const activeTrace = activeProjectSlug
+              ? layer.projectTraces.find((t) => t.projectSlug === activeProjectSlug)
+              : undefined;
+            const isParticipating = !activeProjectSlug || Boolean(activeTrace);
+            const isExpanded = expandedLayerId === layer.id;
+            const panelId = `system-layer-panel-${layer.id}`;
+            const triggerId = `system-layer-trigger-${layer.id}`;
+
+            return (
+              <div
+                key={layer.id}
+                style={
+                  activeTrace
+                    ? {
+                        borderLeftWidth: '2px',
+                        borderLeftColor: activeAccent,
+                      }
+                    : undefined
+                }
+                className={`relative ${transitionClass} ${
+                  isParticipating ? 'opacity-100' : 'opacity-35'
+                } ${isExpanded || activeTrace ? 'bg-[#0E1015]/60' : 'bg-transparent'}`}
               >
-                <defs>
-                  <filter id="glow" x="-20%" y="-20%" width="140%" height="140%">
-                    <feGaussianBlur stdDeviation="4" result="blur" />
-                    <feComposite in="SourceGraphic" in2="blur" operator="over" />
-                  </filter>
-                  <linearGradient id="line-grad-active" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#6C8CFF" stopOpacity="0.8" />
-                    <stop offset="100%" stopColor="#6C8CFF" stopOpacity="0.2" />
-                  </linearGradient>
-                </defs>
+                {/* Main Stratum Row (Sibling Trigger + Independent Provenance Links) */}
+                <div className="grid grid-cols-1 lg:grid-cols-12 gap-4 lg:gap-6 py-6 md:py-7 px-3 sm:px-4 md:px-5 items-start">
+                  {/* Stratum Toggle Button (Covers Code, Title, Premise, Capabilities & Expand Indicator) */}
+                  <button
+                    id={triggerId}
+                    type="button"
+                    onClick={() => handleToggleLayer(layer.id)}
+                    aria-expanded={isExpanded}
+                    aria-controls={panelId}
+                    className="lg:col-span-9 grid grid-cols-1 md:grid-cols-9 gap-3 md:gap-6 text-left cursor-pointer group"
+                  >
+                    {/* Layer Elevation Code */}
+                    <div className="md:col-span-1 flex items-center justify-between md:block">
+                      <span
+                        className="font-telemetry text-xs font-medium tracking-[0.14em]"
+                        style={{ color: activeTrace ? activeAccent : '#6C8CFF' }}
+                      >
+                        {layer.code}
+                      </span>
+                      <span
+                        className="inline-flex md:hidden items-center gap-1 font-telemetry text-[11px] text-[#A1A8B8] uppercase tracking-wider"
+                        aria-hidden="true"
+                      >
+                        <span>{isExpanded ? 'HIDE' : 'DETAILS'}</span>
+                        {isExpanded ? (
+                          <Minus className="w-3.5 h-3.5" />
+                        ) : (
+                          <Plus className="w-3.5 h-3.5" />
+                        )}
+                      </span>
+                    </div>
 
-                {/* Connection Lines */}
-                <g className="fill-none">
-                  {SYSTEM_NODES.map((node) =>
-                    node.connections.map((targetId) => {
-                      const target = SYSTEM_NODES.find((n) => n.id === targetId);
-                      if (!target) return null;
+                    {/* Domain Title & Premise */}
+                    <div className="md:col-span-4">
+                      <h3 className="font-display text-lg md:text-xl font-semibold text-[#F4F5F8] group-hover:text-white leading-snug mb-1">
+                        {layer.title}
+                      </h3>
+                      <p className="font-sans text-sm text-[#A1A8B8] leading-[1.55]">
+                        {layer.premise}
+                      </p>
+                    </div>
 
-                      const isConnectedToActive =
-                        activeNode.id === node.id ||
-                        activeNode.id === target.id ||
-                        activeNode.connections.includes(node.id) ||
-                        activeNode.connections.includes(target.id);
-
-                      return (
-                        <g key={`${node.id}-${target.id}`}>
-                          <line
-                            x1={node.x}
-                            y1={node.y}
-                            x2={target.x}
-                            y2={target.y}
-                            stroke={isConnectedToActive ? '#6C8CFF' : '#222428'}
-                            strokeWidth={isConnectedToActive ? 1.5 : 1}
-                            strokeOpacity={isConnectedToActive ? 0.9 : 0.4}
-                            strokeDasharray={node.category === 'project' || target.category === 'project' ? '4,4' : undefined}
-                            className="transition-all duration-300"
-                          />
-                          {isConnectedToActive && (
-                            <circle
-                              r="2"
-                              fill="#6C8CFF"
-                              className="animate-ping"
+                    {/* Inline Typographic Capabilities */}
+                    <div className="md:col-span-4 flex flex-wrap items-start content-start gap-x-2 gap-y-1.5 pt-0.5 font-mono text-xs leading-relaxed">
+                      {layer.capabilities.map((cap, idx) => {
+                        const isUsedInActiveFilter = activeTrace
+                          ? activeTrace.usedCapabilities.includes(cap)
+                          : true;
+                        return (
+                          <React.Fragment key={cap}>
+                            <span
+                              className={`${transitionClass} ${
+                                activeTrace
+                                  ? isUsedInActiveFilter
+                                    ? 'text-[#F4F5F8] font-medium'
+                                    : 'text-[#636877]'
+                                  : 'text-[#d4d7e0]'
+                              }`}
                             >
-                              <animateMotion
-                                path={`M${node.x},${node.y} L${target.x},${target.y}`}
-                                dur="3s"
-                                repeatCount="indefinite"
-                              />
-                            </circle>
-                          )}
-                        </g>
-                      );
-                    })
-                  )}
-                </g>
+                              {cap}
+                            </span>
+                            {idx < layer.capabilities.length - 1 && (
+                              <span className="text-[#444653]" aria-hidden="true">
+                                ·
+                              </span>
+                            )}
+                          </React.Fragment>
+                        );
+                      })}
+                    </div>
+                  </button>
 
-                {/* Nodes */}
-                {SYSTEM_NODES.map((node) => {
-                  const isSelected = activeNode.id === node.id;
-                  const isCore = node.category === 'core';
-                  const isProject = node.category === 'project';
-                  const isPrimary = node.category === 'primary';
+                  {/* Right Column: Independent Project Provenance Links + Desktop Expand Indicator */}
+                  <div className="lg:col-span-3 flex flex-wrap lg:flex-nowrap items-center lg:items-start justify-between lg:justify-end gap-3 pt-1 lg:pt-0">
+                    <div className="flex flex-wrap lg:flex-col items-start lg:items-end gap-1.5">
+                      {layer.projectTraces.map((trace) => {
+                        const project = getProjectBySlug(trace.projectSlug);
+                        if (!project) return null;
+                        const accent = project.accentColor || '#6C8CFF';
+                        const isFocusedProject = activeProjectSlug === trace.projectSlug;
+                        const shortName = getShortProjectLabel(project.slug, project.title);
 
-                  return (
-                    <g
-                      key={node.id}
-                      transform={`translate(${node.x}, ${node.y})`}
-                      className="cursor-pointer group"
-                      onClick={() => {
-                        setSelectedNode(node);
-                        if (isProject && onSelectProject) {
-                          if (node.id === 'cityflow_node') onSelectProject('cityflow-command');
-                          if (node.id === 'optitriage_node') onSelectProject('optitriage');
-                          if (node.id === 'smart_classroom_node') onSelectProject('smart-classroom');
-                        }
-                      }}
-                      onMouseEnter={() => setHoveredNode(node.id)}
-                      onMouseLeave={() => setHoveredNode(null)}
+                        return (
+                          <button
+                            key={trace.projectSlug}
+                            type="button"
+                            onClick={() => onSelectProject?.(project.slug)}
+                            aria-label={`Open ${project.title} technical case study`}
+                            style={
+                              isFocusedProject
+                                ? { borderColor: `${accent}88`, color: '#F4F5F8' }
+                                : undefined
+                            }
+                            className={`min-h-[36px] lg:min-h-[26px] px-2 py-1 border border-transparent hover:border-[#444653] inline-flex items-center gap-1.5 font-telemetry text-[11px] uppercase tracking-[0.11em] cursor-pointer ${transitionClass} ${
+                              activeProjectSlug && !isFocusedProject
+                                ? 'text-[#636877]'
+                                : 'text-[#A1A8B8] hover:text-[#F4F5F8]'
+                            }`}
+                          >
+                            <span
+                              aria-hidden="true"
+                              className="w-1.5 h-1.5 rounded-full shrink-0"
+                              style={{ backgroundColor: accent }}
+                            />
+                            <span>{shortName}</span>
+                            <ArrowUpRight className="w-3 h-3 shrink-0" aria-hidden="true" />
+                          </button>
+                        );
+                      })}
+                    </div>
+
+                    {/* Desktop Expand Indicator Button (Mirrors Row Toggle for Clear Affordance) */}
+                    <button
+                      type="button"
+                      onClick={() => handleToggleLayer(layer.id)}
+                      aria-expanded={isExpanded}
+                      aria-controls={panelId}
+                      aria-label={
+                        isExpanded
+                          ? `Collapse ${layer.title} details`
+                          : `Expand ${layer.title} details`
+                      }
+                      className={`hidden md:inline-flex items-center justify-center w-8 h-8 border border-[#222428] bg-[#07080B] text-[#A1A8B8] hover:border-[#444653] hover:text-[#F4F5F8] shrink-0 cursor-pointer ${transitionClass}`}
                     >
-                      {/* Node Halo / Pulse for Core or Selected */}
-                      {isCore && (
-                        <circle
-                          r="38"
-                          fill="rgba(108, 140, 255, 0.05)"
-                          stroke="#6C8CFF"
-                          strokeWidth="0.5"
-                          strokeDasharray="2,2"
-                        />
+                      {isExpanded ? (
+                        <Minus className="w-3.5 h-3.5" aria-hidden="true" />
+                      ) : (
+                        <Plus className="w-3.5 h-3.5" aria-hidden="true" />
                       )}
+                    </button>
+                  </div>
+                </div>
 
-                      {/* Main Node Shape */}
-                      <circle
-                        r={isCore ? 6 : isPrimary ? 5 : isProject ? 4.5 : 3.5}
-                        fill={isSelected ? '#6C8CFF' : '#08090A'}
-                        stroke={isSelected ? '#ffffff' : isProject ? '#6C8CFF' : '#444653'}
-                        strokeWidth={isSelected ? 2 : 1}
-                        className="transition-all duration-200 group-hover:scale-125"
-                      />
-
-                      {/* Node Label */}
-                      <text
-                        y={isCore ? -14 : node.y > 300 ? 18 : -12}
-                        textAnchor="middle"
-                        className={`font-mono text-[10px] font-medium tracking-wider transition-all duration-200 ${
-                          isSelected
-                            ? 'fill-[#ffffff] font-bold'
-                            : isProject
-                            ? 'fill-[#6C8CFF]'
-                            : 'fill-[#8e909f] group-hover:fill-[#e2e2e5]'
-                        }`}
-                      >
-                        {node.label}
-                      </text>
-
-                      {isCore && (
-                        <text
-                          y={20}
-                          textAnchor="middle"
-                          className="font-mono text-[8px] fill-[#6C8CFF] tracking-widest"
+                {/* Inline Active-Filter Trace Strip (Shown when filtered and row is collapsed) */}
+                {activeTrace && !isExpanded && (
+                  <div className="px-3 sm:px-4 md:px-5 pb-5 lg:pl-[calc(8.333%+1.25rem)]">
+                    <div className="pt-3 border-t border-[#222428]/80 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <p className="font-sans text-xs md:text-sm text-[#d4d7e0] leading-relaxed max-w-[68ch]">
+                        <span
+                          className="font-telemetry text-[11px] uppercase tracking-wider mr-2 font-medium"
+                          style={{ color: activeAccent }}
                         >
-                          CORE ARCHITECT
-                        </text>
+                          APPLIED ROLE //
+                        </span>
+                        {activeTrace.appliedRole}
+                      </p>
+                      {activeProject && (
+                        <button
+                          type="button"
+                          onClick={() => onSelectProject?.(activeProject.slug)}
+                          aria-label={`Open ${activeProject.title} case study`}
+                          style={{ borderColor: `${activeAccent}66` }}
+                          className={`min-h-[36px] px-3 py-1.5 border bg-[#07080B] font-telemetry text-[11px] uppercase tracking-[0.12em] text-[#F4F5F8] hover:bg-[#0E1015] inline-flex items-center gap-1.5 shrink-0 cursor-pointer ${transitionClass}`}
+                        >
+                          <span>CASE STUDY</span>
+                          <ArrowUpRight
+                            className="w-3.5 h-3.5"
+                            style={{ color: activeAccent }}
+                            aria-hidden="true"
+                          />
+                        </button>
                       )}
-                    </g>
-                  );
-                })}
-              </svg>
-            </div>
+                    </div>
+                  </div>
+                )}
 
-            {/* Bottom Legend */}
-            <div className="flex flex-wrap items-center justify-between gap-4 pt-3 border-t border-[#1a1c1e] font-mono text-[10px] text-[#8e909f]">
-              <div className="flex items-center gap-6">
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full border border-[#ffffff] bg-[#6C8CFF]"></span>
-                  <span>CORE</span>
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full border border-[#444653] bg-[#08090A]"></span>
-                  <span>DISCIPLINES</span>
-                </span>
-                <span className="flex items-center gap-1.5">
-                  <span className="w-2 h-2 rounded-full border border-[#6C8CFF] bg-[#08090A]"></span>
-                  <span>PROJECT ARTIFACTS</span>
-                </span>
-              </div>
-              <span className="text-[#444653] text-[9px] uppercase tracking-wider">
-                CLICK TO INSPECT DOMAIN
-              </span>
-            </div>
-          </div>
+                {/* Restrained Expanded Architectural Specification Panel */}
+                {isExpanded && (
+                  <div
+                    id={panelId}
+                    role="region"
+                    aria-labelledby={triggerId}
+                    className="px-3 sm:px-4 md:px-5 pb-6 lg:pl-[calc(8.333%+1.25rem)]"
+                  >
+                    <div className="pt-4 border-t border-[#222428] space-y-4">
+                      <p className="font-sans text-sm text-[#d4d7e0] leading-[1.65] max-w-[68ch]">
+                        {layer.architecturalNote}
+                      </p>
 
-          {/* Right Column: Node Detail Telemetry HUD */}
-          <div className="lg:col-span-4 border border-[#222428] bg-[#121416] p-6 relative">
-            <div className="flex items-center justify-between pb-4 border-b border-[#222428] mb-6">
-              <div className="flex items-center gap-2">
-                <Terminal className="w-4 h-4 text-[#6C8CFF]" />
-                <span className="font-mono text-xs text-[#e2e2e5] font-semibold uppercase tracking-wider">
-                  NODE TELEMETRY
-                </span>
-              </div>
-              <span className="font-mono text-[10px] text-[#6C8CFF] px-2 py-0.5 border border-[#222428] bg-[#08090A]">
-                {activeNode.category.toUpperCase()}
-              </span>
-            </div>
+                      {/* Verified Applied Project Roles */}
+                      <div className="space-y-2">
+                        {layer.projectTraces.map((trace) => {
+                          const project = getProjectBySlug(trace.projectSlug);
+                          if (!project) return null;
+                          const accent = project.accentColor || '#6C8CFF';
+                          const isDimmedTrace =
+                            Boolean(activeProjectSlug) && activeProjectSlug !== trace.projectSlug;
 
-            <div className="mb-6">
-              <h4 className="font-display text-xl font-bold text-white mb-2">
-                {activeNode.label}
-              </h4>
-              <p className="font-sans text-sm text-[#8e909f] leading-relaxed">
-                {activeNode.description}
-              </p>
-            </div>
+                          return (
+                            <div
+                              key={trace.projectSlug}
+                              className={`flex flex-col sm:flex-row sm:items-center justify-between gap-2.5 py-2.5 px-3 border border-[#222428] bg-[#07080B] ${transitionClass} ${
+                                isDimmedTrace ? 'opacity-45' : 'opacity-100'
+                              }`}
+                            >
+                              <div className="min-w-0">
+                                <span
+                                  className="font-telemetry text-[11px] font-medium uppercase tracking-[0.12em] mr-2"
+                                  style={{ color: accent }}
+                                >
+                                  {getShortProjectLabel(project.slug, project.title)} //
+                                </span>
+                                <span className="font-sans text-xs md:text-sm text-[#A1A8B8]">
+                                  {trace.appliedRole}
+                                </span>
+                              </div>
 
-            {/* Technologies */}
-            <div className="mb-6">
-              <div className="font-mono text-[10px] text-[#8e909f] uppercase tracking-widest mb-3 flex items-center gap-2">
-                <Layers className="w-3 h-3 text-[#6C8CFF]" />
-                <span>APPLIED TECHNOLOGIES &amp; METHODS</span>
-              </div>
-              <div className="flex flex-wrap gap-1.5">
-                {activeNode.technologies.map((tech, idx) => (
-                  <span key={idx} className="chip text-[10px]">
-                    {tech}
-                  </span>
-                ))}
-              </div>
-            </div>
-
-            {/* Connected Pathways */}
-            <div className="pt-4 border-t border-[#222428]">
-              <div className="font-mono text-[10px] text-[#8e909f] uppercase tracking-widest mb-2 flex items-center gap-2">
-                <Activity className="w-3 h-3 text-[#6C8CFF]" />
-                <span>SIGNAL ROUTING PATHWAYS</span>
-              </div>
-              <div className="space-y-1">
-                {activeNode.connections.length > 0 ? (
-                  activeNode.connections.map((cId) => {
-                    const conn = SYSTEM_NODES.find((n) => n.id === cId);
-                    return (
-                      <div
-                        key={cId}
-                        className="font-mono text-xs text-[#e2e2e5] flex items-center justify-between py-1 px-2 bg-[#08090A] border border-[#1a1c1e]"
-                      >
-                        <span className="text-[#8e909f]">→ {conn?.label || cId}</span>
-                        <span className="text-[#6C8CFF] text-[9px]">LINKED</span>
+                              <button
+                                type="button"
+                                onClick={() => onSelectProject?.(project.slug)}
+                                aria-label={`Open ${project.title} case study`}
+                                className={`min-h-[36px] px-2.5 py-1 border border-[#222428] hover:border-[#444653] font-telemetry text-[11px] uppercase tracking-[0.12em] text-[#F4F5F8] inline-flex items-center gap-1.5 shrink-0 cursor-pointer ${transitionClass}`}
+                              >
+                                <span>CASE STUDY</span>
+                                <ArrowUpRight
+                                  className="w-3.5 h-3.5"
+                                  style={{ color: accent }}
+                                  aria-hidden="true"
+                                />
+                              </button>
+                            </div>
+                          );
+                        })}
                       </div>
-                    );
-                  })
-                ) : (
-                  <div className="font-mono text-xs text-[#444653] italic py-1">
-                    Leaf node / terminal subsystem
+                    </div>
                   </div>
                 )}
               </div>
-            </div>
-
-            {activeNode.category === 'project' && (
-              <div className="mt-6 pt-4 border-t border-[#222428]">
-                <button
-                  onClick={() => {
-                    if (onSelectProject) {
-                      if (activeNode.id === 'cityflow_node') onSelectProject('cityflow-command');
-                      if (activeNode.id === 'optitriage_node') onSelectProject('optitriage');
-                      if (activeNode.id === 'smart_classroom_node') onSelectProject('smart-classroom');
-                    }
-                  }}
-                  className="w-full button-outline font-mono text-xs py-3 text-center uppercase tracking-widest text-[#6C8CFF] hover:bg-[#6C8CFF]/10 block"
-                >
-                  VIEW CASE STUDY ↗
-                </button>
-              </div>
-            )}
-          </div>
+            );
+          })}
         </div>
       </div>
     </section>

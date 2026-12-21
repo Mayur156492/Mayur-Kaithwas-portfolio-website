@@ -1,13 +1,27 @@
+export type {
+  VisualizationId,
+  ProjectSlug,
+  SystemLayerCode,
+  SystemLayerProjectTrace,
+  SystemLayer,
+  SimulationState,
+  ProjectVisualizationConfig,
+  ArchitectureNode,
+  ProjectCaseStudy,
+  ProjectEntry,
+} from './project';
+
 export interface ProjectMeta {
   id: string;
   slug: string;
   number: string;
   title: string;
   subtitle: string;
+  tagline?: string;
   category: string;
   shortDescription: string;
   fullDescription: string;
-  image: string;
+  image?: string;
   tags: string[];
   systemPipeline: string[];
   keyTechnologies: string[];
@@ -86,15 +100,4 @@ export interface CaseStudyData {
   limitations: string[];
   futureDirections: string[];
   keyLearnings: string[];
-}
-
-export interface SystemNode {
-  id: string;
-  label: string;
-  category: 'core' | 'primary' | 'sub' | 'project';
-  x: number;
-  y: number;
-  connections: string[];
-  description: string;
-  technologies: string[];
 }

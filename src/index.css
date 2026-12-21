@@ -5,33 +5,52 @@
   --font-display: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
   --font-mono: 'Geist Mono', monospace;
 
-  --color-bg-dark: #08090A;
+  --color-bg-dark: #07080B;
+  --color-bg-obsidian: #07080B;
   --color-surface: #121416;
   --color-surface-dim: #0c0e10;
+  --color-surface-elevated: #0E1015;
   --color-surface-container: #1a1c1e;
+  --color-surface-card: #151821;
   --color-surface-high: #282a2c;
   --color-accent: #6C8CFF;
+  --color-accent-cyan: #00E5FF;
+  --color-accent-emerald: #34D399;
+  --color-accent-amber: #F59E0B;
   --color-outline: #444653;
   --color-outline-variant: #222428;
-  --color-on-surface: #ffffff;
+  --color-grid-hairline: rgba(148, 163, 184, 0.065);
+  --color-grid-tick: rgba(148, 163, 184, 0.22);
+  --color-on-surface: #F4F5F8;
   --color-on-surface-muted: #e2e2e5;
+  --color-on-surface-secondary: #A1A8B8;
   --color-on-surface-variant: #8e909f;
+  --color-on-surface-subtle: #858999;
+}
+
+:root {
+  --chapter-accent: #6C8CFF;
+  --chapter-wash: #07080B;
 }
 
 @layer base {
   html {
     scroll-behavior: smooth;
-    background-color: #08090A;
-    color: #ffffff;
+    background-color: var(--color-bg-obsidian);
+    color: var(--color-on-surface);
     color-scheme: dark;
   }
 
   body {
-    background-color: #08090A;
-    color: #e2e2e5;
+    background-color: var(--color-bg-obsidian);
+    color: var(--color-on-surface-muted);
     font-family: var(--font-sans);
     font-weight: 400;
-    overflow-x: hidden;
+    overflow-x: clip;
+  }
+
+  section[id] {
+    scroll-margin-top: 5rem;
   }
 }
 
@@ -61,7 +80,9 @@
   background: transparent;
   font-family: var(--font-mono);
   font-weight: 400;
-  transition: all 150ms cubic-bezier(0.19, 1, 0.22, 1);
+  transition: color 150ms cubic-bezier(0.19, 1, 0.22, 1),
+    border-color 150ms cubic-bezier(0.19, 1, 0.22, 1),
+    background-color 150ms cubic-bezier(0.19, 1, 0.22, 1);
   border-radius: 0px;
 }
 
@@ -77,7 +98,8 @@
   font-family: var(--font-sans);
   font-weight: 600;
   border-radius: 0px;
-  transition: all 150ms cubic-bezier(0.19, 1, 0.22, 1);
+  transition: background-color 150ms cubic-bezier(0.19, 1, 0.22, 1),
+    color 150ms cubic-bezier(0.19, 1, 0.22, 1);
 }
 
 .button-solid:hover {
@@ -152,14 +174,69 @@
     linear-gradient(to bottom, rgba(68, 70, 83, 0.12) 1px, transparent 1px);
 }
 
+/* Spatial Blueprint Architectural Grid Overlay */
+.blueprint-column-line {
+  border-color: var(--color-grid-hairline);
+}
+
+.blueprint-tick {
+  color: var(--color-grid-tick);
+}
+
+.font-telemetry {
+  font-family: var(--font-mono);
+  font-variant-numeric: tabular-nums;
+}
+
 /* Accessibility & Focus Rings */
 :focus-visible {
   outline: 2px solid #6C8CFF;
   outline-offset: 2px;
 }
 
+.skip-link {
+  position: fixed;
+  top: -100px;
+  left: 16px;
+  z-index: 100;
+  padding: 10px 16px;
+  background-color: #08090A;
+  color: #ffffff;
+  border: 1px solid #6C8CFF;
+  font-family: var(--font-mono);
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  transition: top 150ms ease;
+}
+
+.skip-link:focus-visible {
+  top: 16px;
+}
+
+/* One-shot Checkmark Draw Animation */
+@keyframes checkmark-draw {
+  from {
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.checkmark-draw-path {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  animation: checkmark-draw 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 /* Reduced Motion Mode */
 @media (prefers-reduced-motion: reduce) {
+  .checkmark-draw-path {
+    stroke-dashoffset: 0;
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {
