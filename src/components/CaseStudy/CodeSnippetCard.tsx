@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { Check, Copy, FileCode2 } from 'lucide-react';
+import { Copy, FileCode2 } from 'lucide-react';
+import { AnimatedCheckmark } from '../ui/AnimatedCheckmark';
 
 interface CodeSnippetCardProps {
   filename: string;
@@ -15,6 +16,7 @@ export const CodeSnippetCard: React.FC<CodeSnippetCardProps> = ({
   accentColor,
 }) => {
   const [copied, setCopied] = useState(false);
+  const [copyCount, setCopyCount] = useState(0);
   const timerRef = useRef<number | null>(null);
 
   useEffect(() => {
@@ -39,6 +41,7 @@ export const CodeSnippetCard: React.FC<CodeSnippetCardProps> = ({
         document.body.removeChild(textarea);
       }
       setCopied(true);
+      setCopyCount((prev) => prev + 1);
       if (timerRef.current) window.clearTimeout(timerRef.current);
       timerRef.current = window.setTimeout(() => setCopied(false), 2000);
     } catch {
@@ -75,7 +78,7 @@ export const CodeSnippetCard: React.FC<CodeSnippetCardProps> = ({
           >
             {copied ? (
               <>
-                <Check className="w-3 h-3" aria-hidden="true" />
+                <AnimatedCheckmark key={copyCount} className="w-3 h-3" />
                 <span>COPIED!</span>
               </>
             ) : (

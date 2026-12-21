@@ -4,6 +4,7 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { getFeaturedProjects } from '../../data/projects';
 import { ProjectEntry } from '../../types/index';
 import { ProjectVisualizationRenderer } from './visualizationRegistry';
+import { OdometerNumber } from '../ui/OdometerNumber';
 import { ArrowUpRight } from 'lucide-react';
 import { useScrollProgress } from '../../hooks/useScrollProgress';
 import { getScrollBehavior, useReducedMotion } from '../../hooks/useReducedMotion';
@@ -284,8 +285,9 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
             >
               <div className="flex items-center justify-between font-telemetry text-[10px] uppercase tracking-[0.12em] mb-3">
                 <span className="text-[#A1A8B8]">SCROLL PIPELINE PROGRESS</span>
-                <span className="font-bold" style={{ color: accent }}>
-                  {String(activeStage).padStart(2, '0')} / {String(totalStages).padStart(2, '0')} · {(progress * 100).toFixed(0)}%
+                <span className="font-bold inline-flex items-baseline gap-1" style={{ color: accent }}>
+                  <OdometerNumber value={activeStage} pad={2} />
+                  <span>/ {String(totalStages).padStart(2, '0')} · {(progress * 100).toFixed(0)}%</span>
                 </span>
               </div>
 

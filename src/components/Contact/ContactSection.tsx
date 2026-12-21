@@ -1,8 +1,9 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowUpRight, Check, Copy, Github, Linkedin, Mail, Terminal } from 'lucide-react';
+import { ArrowUpRight, Copy, Github, Linkedin, Mail, Terminal } from 'lucide-react';
 import { CONTACT_EMAIL, CONTACT_LINKS } from '../../config/contact';
+import { AnimatedCheckmark } from '../ui/AnimatedCheckmark';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -10,6 +11,7 @@ export const ContactSection: React.FC = () => {
   const sectionRef = useRef<HTMLElement>(null);
   const copyResetTimerRef = useRef<number | null>(null);
   const [copied, setCopied] = useState(false);
+  const [copyCount, setCopyCount] = useState(0);
 
   const hasContactEmail = Boolean(CONTACT_EMAIL);
 
@@ -62,6 +64,7 @@ export const ContactSection: React.FC = () => {
         document.body.removeChild(textarea);
       }
       setCopied(true);
+      setCopyCount((prev) => prev + 1);
       if (copyResetTimerRef.current) {
         window.clearTimeout(copyResetTimerRef.current);
       }
@@ -194,7 +197,7 @@ export const ContactSection: React.FC = () => {
                     }`}
                   >
                     {copied ? (
-                      <Check className="w-4 h-4" aria-hidden="true" />
+                      <AnimatedCheckmark key={copyCount} className="w-4 h-4" />
                     ) : (
                       <Mail className="w-4 h-4" aria-hidden="true" />
                     )}

@@ -214,8 +214,29 @@
   top: 16px;
 }
 
+/* One-shot Checkmark Draw Animation */
+@keyframes checkmark-draw {
+  from {
+    stroke-dashoffset: 20;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+.checkmark-draw-path {
+  stroke-dasharray: 20;
+  stroke-dashoffset: 20;
+  animation: checkmark-draw 240ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
 /* Reduced Motion Mode */
 @media (prefers-reduced-motion: reduce) {
+  .checkmark-draw-path {
+    stroke-dashoffset: 0;
+    animation: none !important;
+  }
+
   *,
   *::before,
   *::after {

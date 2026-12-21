@@ -1,4 +1,5 @@
 import React from 'react';
+import { OdometerNumber } from '../ui/OdometerNumber';
 
 export interface CaseStudySectionItem {
   id: string;
@@ -28,6 +29,10 @@ export const CaseStudyDesktopIndexRail: React.FC<CaseStudyIndexRailProps> = ({
   onSelectSection,
 }) => {
   const clampedProgress = Math.max(0, Math.min(100, Math.round(readingProgress)));
+  const displayStep =
+    clampedProgress === 0 || clampedProgress === 100
+      ? clampedProgress
+      : Math.round(clampedProgress / 5) * 5;
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, id: string) => {
     e.preventDefault();
@@ -42,7 +47,7 @@ export const CaseStudyDesktopIndexRail: React.FC<CaseStudyIndexRailProps> = ({
           <div className="flex items-center justify-between font-telemetry text-[10px] uppercase tracking-[0.14em] mb-2.5">
             <span className="text-[#A1A8B8]">CASE STUDY INDEX</span>
             <span className="font-bold" style={{ color: accentColor }}>
-              {clampedProgress}%
+              <OdometerNumber value={displayStep} suffix="%" />
             </span>
           </div>
           <div
