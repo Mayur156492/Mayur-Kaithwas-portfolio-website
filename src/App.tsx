@@ -18,6 +18,10 @@ const CaseStudyPage = lazy(() =>
   import('./pages/CaseStudy/CaseStudyPage').then((m) => ({ default: m.CaseStudyPage }))
 );
 
+const AtlasSpikePage = import.meta.env.DEV
+  ? lazy(() => import('./prototypes/atlas-spike/AtlasSpikePage'))
+  : null;
+
 const loadMotionFeatures = () => import('./lib/motionFeatures').then((mod) => mod.default);
 
 const DEFAULT_TITLE = 'Mayur Kaithwas — Developer | Intelligent Systems';
@@ -64,16 +68,19 @@ export default function App() {
   currentPathRef.current = currentPath;
 
   const isHome = currentPath === '/';
+  const isAtlasSpike = import.meta.env.DEV && currentPath === '/__atlas-spike';
   const isCaseStudy = currentPath.startsWith('/projects/');
   const caseStudySlug = isCaseStudy ? currentPath.slice('/projects/'.length) : '';
   const isValidCaseStudy = isCaseStudy && Boolean(caseStudySlug) && !caseStudySlug.includes('/');
-  const isNotFound = !isHome && !isValidCaseStudy;
+  const isNotFound = !isHome && !isValidCaseStudy && !isAtlasSpike;
 
-  const routeKey = isValidCaseStudy
-    ? `project-${caseStudySlug}`
-    : isNotFound
-      ? `not-found-${currentPath}`
-      : 'home';
+  const routeKey = isAtlasSpike
+    ? 'atlas-spike'
+    : isValidCaseStudy
+      ? `project-${caseStudySlug}`
+      : isNotFound
+        ? `not-found-${currentPath}`
+        : 'home';
 
   const applyPendingScroll = useCallback(() => {
     const pending = pendingScrollRef.current;
@@ -228,7 +235,20 @@ export default function App() {
               }
               className="w-full"
             >
-              {isValidCaseStudy ? (
+              {isAtlasSpike && AtlasSpikePage ? (
+                <Suspense
+                  fallback={
+                    <main
+                      id="main-content"
+                      className="min-h-screen flex items-center justify-center bg-[var(--color-bg-obsidian)] font-mono text-xs text-[#8e909f] uppercase tracking-widest"
+                    >
+                      LOADING ATLAS SPIKE...
+                    </main>
+                  }
+                >
+                  <AtlasSpikePage onNavigate={navigateTo} />
+                </Suspense>
+              ) : isValidCaseStudy ? (
                 <Suspense
                   fallback={
                     <main
