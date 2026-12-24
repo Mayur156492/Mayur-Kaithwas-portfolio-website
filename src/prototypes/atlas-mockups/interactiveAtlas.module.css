@@ -125,7 +125,12 @@
   background: #0b0f18;
 }
 
-.renderer { width: 100%; height: 100%; }
+.renderer {
+  width: 100%;
+  height: clamp(240px, 75vw, 360px);
+}
+
+.renderer canvas { touch-action: pan-y pinch-zoom; }
 
 .map {
   display: block;
@@ -181,6 +186,6 @@
   .layout { grid-template-columns: minmax(0, 4fr) minmax(0, 7fr); gap: 48px; }
   .intro { margin-top: 32px; }
   .stage { min-height: clamp(320px, 46vh, 510px); }
-  .renderer { position: absolute; inset: 0; }
+  .renderer { position: absolute; inset: 0; height: 100%; }
   .map { max-height: clamp(320px, 46vh, 510px); }
 }

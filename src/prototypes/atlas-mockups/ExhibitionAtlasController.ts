@@ -104,8 +104,6 @@ export class ExhibitionAtlasController {
   private init(): void {
     const width = Math.max(this.container.clientWidth, 1);
     const height = Math.max(this.container.clientHeight, 1);
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
-
     let renderer: WebGLRenderer;
     try {
       renderer = new WebGLRenderer({
@@ -118,8 +116,6 @@ export class ExhibitionAtlasController {
       return;
     }
 
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(width, height, false);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     renderer.toneMapping = ACESFilmicToneMapping;
@@ -138,6 +134,7 @@ export class ExhibitionAtlasController {
 
     const camera = new PerspectiveCamera(35, width / height, 0.1, 70);
     this.camera = camera;
+    this.sizeRenderer(renderer, camera, width, height);
 
     // 4-point Illuminated Architectural Exhibition Lighting Rig
     const hemi = new HemisphereLight('#D6E4FF', '#192234', 1.2);
@@ -311,12 +308,18 @@ export class ExhibitionAtlasController {
     if (!this.renderer || !this.camera || this.isDisposed) return;
     const w = Math.max(this.container.clientWidth, 1);
     const h = Math.max(this.container.clientHeight, 1);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-    this.renderer.setSize(w, h, false);
+    this.sizeRenderer(this.renderer, this.camera, w, h);
     if (this.rafId === null) this.renderFrame(0);
   };
+
+  private sizeRenderer(renderer: WebGLRenderer, camera: PerspectiveCamera, width: number, height: number): void {
+    const touch = this.cityFlowDemo !== undefined && window.matchMedia('(pointer: coarse)').matches;
+    camera.aspect = width / height;
+    camera.zoom = this.cityFlowDemo ? Math.min(1, camera.aspect / (touch ? 1.67 : 1.55)) : 1;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touch ? 1.25 : 1.75));
+    renderer.setSize(width, height, false);
+  }
 
   private handleVisibility = (): void => {
     this.isDocumentVisible = document.visibilityState === 'visible';
@@ -346,11 +349,11 @@ export class ExhibitionAtlasController {
     const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
     const ny = -(((e.clientY - r.top) / r.height) * 2 - 1);
     this.pointerNdc.set(nx, ny);
-    this.parallaxTarget.set(nx, ny);
+    if (e.pointerType === 'mouse') this.parallaxTarget.set(nx, ny);
   }
 
   private handlePointerMove = (e: PointerEvent): void => {
-    if (!this.renderer || !this.canRun()) return;
+    if (!this.renderer || !this.canRun() || e.pointerType === 'touch') return;
     this.updatePointer(e);
     const picked = this.pickNode();
     if (picked !== this.hoveredNode) {

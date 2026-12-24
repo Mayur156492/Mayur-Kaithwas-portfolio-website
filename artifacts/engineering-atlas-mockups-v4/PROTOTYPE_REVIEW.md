@@ -21,7 +21,7 @@ The demonstration uses the existing CityFlow model and junction coordinates for 
 - [J-08 reroute, 1024 × 768](c-compact-rerouted.png)
 - [SVG reroute, 390 × 844](c-mobile-rerouted.png)
 
-## Verification
+## Original verification
 
 Headless Chrome 159 on Windows passed the Overview, CityFlow, blockage, reroute, reset and rapid exhibit-switch sequence. The desktop run used the keyboard to simulate the blockage and verified the CTA reached `/projects/cityflow-command`. Both earlier mockup variants rendered.
 
@@ -33,3 +33,14 @@ Headless Chrome 159 on Windows passed the Overview, CityFlow, blockage, reroute,
 | 1440 × 900, reduced motion | 0 | SVG updates directly to the bypass with zero WebGL context calls or exhibition controller requests. |
 
 TypeScript, the production build and the source diff check passed. The compiled JavaScript excludes the prototype route and controller. Main JavaScript remains 172.99 kB gzip and the production Atlas controller remains 142.35 kB gzip. Prototype CSS is scoped to the dev route, and emitted production CSS is 10.10 kB gzip. This run used software WebGL and did not benchmark GPU frame time for the prototype.
+
+## Mobile 3D revision
+
+Variant C now uses the same scene geometry, lights, exhibit controls and CityFlow sequence on supported touch devices. It fits the camera to the narrower stage, caps the touch render resolution at 1.25×, and lets visitors scroll vertically or pinch to zoom over the canvas. The SVG remains available for reduced motion, unavailable WebGL2 and renderer failures. This revision is scoped to the dev-only prototype.
+
+- [Mobile 3D overview, 390 × 844](mobile-3d-overview.png)
+- [Mobile 3D reroute, 390 × 844](mobile-3d-rerouted.png)
+
+Chrome device emulation at 390 × 844 and 360 × 800 used touch input to select CityFlow, trigger the blockage, see the bypass and reset. Both sizes used one canvas and fit the viewport without horizontal overflow. Enabling reduced motion on touch switched to the SVG, and clearing it restored one canvas. Fresh reduced-motion loads created zero WebGL contexts. With WebGL2 forced unavailable, the SVG and route controls worked without fetching the renderer. This was tested in Chrome emulation. Physical-phone frame rate remains unmeasured.
+
+A vertical swipe starting on the canvas scrolled the page at both phone sizes. Lint and build passed, and the production assets matched the preceding checkpoint byte for byte.

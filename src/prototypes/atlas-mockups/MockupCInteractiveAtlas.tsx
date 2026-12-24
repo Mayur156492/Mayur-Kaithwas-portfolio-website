@@ -138,6 +138,7 @@ export function MockupCInteractiveAtlas({ selectedNode, onSelectNode, onNavigate
             <AtlasViewport
               selectedNode={selectedNode}
               onSelectNode={selectExhibit}
+              allowMobile3D
               cityFlowDemo={demo}
               fallback={isCityFlow ? <CityFlowMap state={demo} /> : undefined}
               className={styles.renderer}

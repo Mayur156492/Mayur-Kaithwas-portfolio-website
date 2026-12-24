@@ -1,5 +1,9 @@
 import React, { useEffect, useRef, useState } from 'react';
-import { evaluateAtlasCapabilities } from '../../components/Hero/atlas/atlasCapabilities';
+import {
+  evaluateAtlasCapabilities,
+  supportsWebGL2,
+} from '../../components/Hero/atlas/atlasCapabilities';
+import { getPrefersReducedMotion } from '../../hooks/useReducedMotion';
 import type { AtlasNodeId } from '../atlas-spike/atlasTypes';
 import type { CityFlowDemoState } from './cityFlowDemo';
 import type { ExhibitionAtlasController } from './ExhibitionAtlasController';
@@ -9,25 +13,28 @@ interface AtlasViewportProps {
   selectedNode: AtlasNodeId;
   onSelectNode: (id: AtlasNodeId) => void;
   className?: string;
+  allowMobile3D?: boolean;
   cityFlowDemo?: CityFlowDemoState;
   fallback?: React.ReactNode;
 }
 
-/**
- * Isolated exploration viewport that mounts the illuminated ExhibitionAtlasController
- * on eligible desktops (>=1024px, fine pointer, WebGL2, motion enabled) and falls
- * back to StaticAtlasPreview on tablet, mobile, or reduced motion.
- */
+function canRenderAtlas(allowMobile3D: boolean) {
+  return allowMobile3D
+    ? !getPrefersReducedMotion() && supportsWebGL2()
+    : evaluateAtlasCapabilities().eligible;
+}
+
 export const AtlasViewport: React.FC<AtlasViewportProps> = ({
   selectedNode,
   onSelectNode,
   className = 'w-full h-full',
+  allowMobile3D = false,
   cityFlowDemo,
   fallback,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<ExhibitionAtlasController | null>(null);
-  const [eligible, setEligible] = useState(() => evaluateAtlasCapabilities().eligible);
+  const [eligible, setEligible] = useState(() => canRenderAtlas(allowMobile3D));
   const [contextLost, setContextLost] = useState(false);
   const selection = useRef({ selectedNode, onSelectNode, cityFlowDemo });
 
@@ -39,9 +46,9 @@ export const AtlasViewport: React.FC<AtlasViewportProps> = ({
 
   useEffect(() => {
     const sync = () => {
-      const caps = evaluateAtlasCapabilities();
-      setEligible(caps.eligible);
-      if (!caps.eligible && controllerRef.current) {
+      const nextEligible = canRenderAtlas(allowMobile3D);
+      setEligible(nextEligible);
+      if (!nextEligible && controllerRef.current) {
         controllerRef.current.dispose();
         controllerRef.current = null;
       }
@@ -56,7 +63,7 @@ export const AtlasViewport: React.FC<AtlasViewportProps> = ({
       motion.removeEventListener('change', sync);
       pointer.removeEventListener('change', sync);
     };
-  }, []);
+  }, [allowMobile3D]);
 
   useEffect(() => {
     if (!eligible) return;
