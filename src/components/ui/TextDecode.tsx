@@ -49,20 +49,29 @@ export const TextDecode: React.FC<TextDecodeProps> = ({
 
     const totalSteps = Math.max(4, Math.round(durationMs / 40));
     let step = 0;
+    let raf1: number | null = null;
+    let raf2: number | null = null;
+    let timer: number | null = null;
 
-    const timer = window.setInterval(() => {
-      step += 1;
-      if (step >= totalSteps) {
-        window.clearInterval(timer);
-        hasPlayedRef.current = true;
-        setDisplayText(text);
-        return;
-      }
-      setDisplayText(buildDecodedFrame(text, step / totalSteps, step));
-    }, Math.max(25, Math.round(durationMs / totalSteps)));
+    raf1 = requestAnimationFrame(() => {
+      raf2 = requestAnimationFrame(() => {
+        timer = window.setInterval(() => {
+          step += 1;
+          if (step >= totalSteps) {
+            if (timer !== null) window.clearInterval(timer);
+            hasPlayedRef.current = true;
+            setDisplayText(text);
+            return;
+          }
+          setDisplayText(buildDecodedFrame(text, step / totalSteps, step));
+        }, Math.max(25, Math.round(durationMs / totalSteps)));
+      });
+    });
 
     return () => {
-      window.clearInterval(timer);
+      if (raf1 !== null) cancelAnimationFrame(raf1);
+      if (raf2 !== null) cancelAnimationFrame(raf2);
+      if (timer !== null) window.clearInterval(timer);
     };
   }, [text, durationMs, isReducedMotion]);
 

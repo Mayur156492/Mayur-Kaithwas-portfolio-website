@@ -77,66 +77,80 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
     const section = sectionRef.current;
     if (!section || reduceMotion) return;
 
+    let raf1: number | null = null;
+    let raf2: number | null = null;
+
     const ctx = gsap.context(() => {
+      // Create paused so initial hidden states apply before first paint, then start
+      // on the first clean post-paint frame after React mount & ScrollTrigger layout settle.
       const tl = gsap.timeline({
+        paused: true,
         defaults: { ease: 'power3.out' },
       });
 
       tl.from(
         '.hero-identity',
         {
-          y: 14,
+          y: 12,
           opacity: 0,
-          duration: 0.65,
+          duration: 0.55,
           clearProps: 'transform,opacity',
         },
-        0.05
+        0
       )
         .from(
           '.hero-line',
           {
             yPercent: 108,
-            duration: 0.92,
-            stagger: 0.1,
+            duration: 0.82,
+            stagger: 0.06,
             ease: 'power4.out',
             clearProps: 'transform',
           },
-          0.12
-        )
-        .from(
-          '.hero-copy',
-          {
-            y: 18,
-            opacity: 0,
-            duration: 0.72,
-            clearProps: 'transform,opacity',
-          },
-          0.42
-        )
-        .from(
-          '.hero-cta',
-          {
-            y: 14,
-            opacity: 0,
-            duration: 0.65,
-            clearProps: 'transform,opacity',
-          },
-          0.54
+          0
         )
         .from(
           '.hero-atlas-shell',
           {
-            y: 18,
+            y: 16,
             opacity: 0,
-            duration: 0.8,
+            duration: 0.68,
             ease: 'power3.out',
             clearProps: 'transform,opacity',
           },
-          0.18
+          0
+        )
+        .from(
+          '.hero-copy',
+          {
+            y: 14,
+            opacity: 0,
+            duration: 0.6,
+            clearProps: 'transform,opacity',
+          },
+          0.08
+        )
+        .from(
+          '.hero-cta',
+          {
+            y: 12,
+            opacity: 0,
+            duration: 0.55,
+            clearProps: 'transform,opacity',
+          },
+          0.14
         );
+
+      raf1 = requestAnimationFrame(() => {
+        raf2 = requestAnimationFrame(() => {
+          tl.play(0);
+        });
+      });
     }, section);
 
     return () => {
+      if (raf1 !== null) cancelAnimationFrame(raf1);
+      if (raf2 !== null) cancelAnimationFrame(raf2);
       ctx.revert();
     };
   }, [reduceMotion]);
@@ -251,6 +265,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
               selectedNode={selectedNode}
               onSelectNode={selectExhibit}
               allowMobile3D
+              bootDelayMs={420}
               demos={{
                 cityFlow: cityFlowDemo,
                 optiTriageNoisy,

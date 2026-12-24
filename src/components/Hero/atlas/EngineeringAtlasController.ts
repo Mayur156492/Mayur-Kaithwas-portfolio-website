@@ -119,38 +119,13 @@ export class EngineeringAtlasController {
       lightZ: preset.lightPos[2],
     };
 
-    this.init();
-
-    if (shouldAnimateIntro && !this.isDisposed && this.renderer) {
-      gsap.to(this.rig, {
-        posY: preset.position[1],
-        posZ: preset.position[2],
-        duration: 1.15,
-        ease: 'power3.out',
-        overwrite: true,
-        onUpdate: () => {
-          if (this.rafId === null) this.renderFrame(0);
-        },
-        onComplete: () => {
-          this.renderFrame(0);
-        },
-      });
-      gsap.to(this.introState, {
-        progress: 1,
-        duration: 1.25,
-        ease: 'power2.out',
-        overwrite: true,
-        onUpdate: () => {
-          if (this.rafId === null) this.renderFrame(0);
-        },
-        onComplete: () => {
-          this.renderFrame(0);
-        },
-      });
-    }
+    this.init(shouldAnimateIntro, preset);
   }
 
-  private init(): void {
+  private init(
+    shouldAnimateIntro: boolean,
+    initialPreset: (typeof ATLAS_CAMERAS)[AtlasNodeId]
+  ): void {
     const width = Math.max(this.container.clientWidth, 1);
     const height = Math.max(this.container.clientHeight, 1);
 
@@ -184,6 +159,8 @@ export class EngineeringAtlasController {
     renderer.domElement.style.width = '100%';
     renderer.domElement.style.height = '100%';
     renderer.domElement.style.display = 'block';
+    renderer.domElement.style.opacity = '0';
+    renderer.domElement.style.transition = 'opacity 160ms ease-out';
     renderer.domElement.setAttribute('aria-hidden', 'true');
     this.container.appendChild(renderer.domElement);
     this.renderer = renderer;
@@ -253,8 +230,52 @@ export class EngineeringAtlasController {
     renderer.domElement.addEventListener('webglcontextrestored', this.handleContextRestored);
 
     this.callbacks.onFallbackChange?.(false);
-    this.renderFrame(0);
-    this.syncLoop();
+
+    // Compile shaders asynchronously off the main thread (KHR_parallel_shader_compile)
+    // before revealing the canvas and starting the camera descent & trace-boot tweens.
+    const finalizeBoot = () => {
+      if (this.isDisposed || !this.renderer) return;
+      this.renderFrame(0);
+      this.renderer.domElement.style.opacity = '1';
+      this.syncLoop();
+
+      if (shouldAnimateIntro && this.selectedNode === 'overview') {
+        gsap.to(this.rig, {
+          posY: initialPreset.position[1],
+          posZ: initialPreset.position[2],
+          duration: 1.15,
+          ease: 'power3.out',
+          overwrite: true,
+          onUpdate: () => {
+            if (this.rafId === null) this.renderFrame(0);
+          },
+          onComplete: () => {
+            this.renderFrame(0);
+          },
+        });
+        gsap.to(this.introState, {
+          progress: 1,
+          duration: 1.25,
+          ease: 'power2.out',
+          overwrite: true,
+          onUpdate: () => {
+            if (this.rafId === null) this.renderFrame(0);
+          },
+          onComplete: () => {
+            this.renderFrame(0);
+          },
+        });
+      }
+    };
+
+    if (typeof renderer.compileAsync === 'function') {
+      void renderer
+        .compileAsync(scene, camera)
+        .then(finalizeBoot)
+        .catch(finalizeBoot);
+    } else {
+      finalizeBoot();
+    }
   }
 
   private sizeRenderer(

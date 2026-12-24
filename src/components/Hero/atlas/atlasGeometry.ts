@@ -150,7 +150,6 @@ export function buildAtlasSceneGraph(
     const sleeve = new Mesh(track(new BoxGeometry(width, 0.045, len)), materials.buildingDark);
     sleeve.position.set(mx, y, mz);
     sleeve.rotation.y = angle;
-    sleeve.castShadow = true;
     sleeve.receiveShadow = true;
     parent.add(sleeve);
 
@@ -271,13 +270,11 @@ export function buildAtlasSceneGraph(
 
   const corePedestal = new Mesh(track(new CylinderGeometry(1.15, 1.35, 0.22, 8)), materials.plinthBase);
   corePedestal.position.y = 0.11;
-  corePedestal.castShadow = true;
   corePedestal.receiveShadow = true;
   coreGroup.add(corePedestal);
 
   const coreCollar = new Mesh(track(new CylinderGeometry(0.76, 0.86, 0.14, 8)), materials.brushedMetal);
   coreCollar.position.y = 0.29;
-  coreCollar.castShadow = true;
   coreGroup.add(coreCollar);
 
   const coreTower = new Mesh(track(new BoxGeometry(0.64, 1.15, 0.64)), materials.buildingDark);
@@ -306,7 +303,6 @@ export function buildAtlasSceneGraph(
 
   const cityBase = new Mesh(track(new BoxGeometry(5.15, 0.28, 5.15)), materials.plinthBase);
   cityBase.position.y = 0.14;
-  cityBase.castShadow = true;
   cityBase.receiveShadow = true;
   cityGroup.add(cityBase);
 
@@ -471,7 +467,6 @@ export function buildAtlasSceneGraph(
 
   const optiBase = new Mesh(track(new CylinderGeometry(2.25, 2.42, 0.26, 8)), materials.plinthBase);
   optiBase.position.y = 0.13;
-  optiBase.castShadow = true;
   optiBase.receiveShadow = true;
   optiGroup.add(optiBase);
 
@@ -614,7 +609,6 @@ export function buildAtlasSceneGraph(
 
   const roomBase = new Mesh(track(new BoxGeometry(3.85, 0.24, 2.85)), materials.plinthBase);
   roomBase.position.y = 0.12;
-  roomBase.castShadow = true;
   roomBase.receiveShadow = true;
   roomGroup.add(roomBase);
 
