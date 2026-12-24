@@ -74,22 +74,66 @@ export const AboutSection: React.FC = () => {
       id="about"
       className="py-24 md:py-36 px-6 md:px-12 border-t border-[#222428] bg-[var(--color-bg-obsidian)] relative"
     >
-      <div className="max-w-[1440px] w-full mx-auto grid grid-cols-1 md:grid-cols-12 gap-8 md:gap-12">
-        {/* Section Marker */}
-        <div className="md:col-span-3">
-          <div className="md:sticky md:top-28">
-            <span className="font-telemetry text-xs text-[#6C8CFF] uppercase tracking-[0.14em] block mb-2">
-              04 // ABOUT &amp; APPROACH
-            </span>
-            <div className="w-10 h-[1px] bg-[#6C8CFF] mt-2 mb-5" />
-            <span className="font-telemetry text-[11px] text-[#858999] uppercase tracking-widest block">
-              ENGINEERING RIGOR
-            </span>
+      <div className="max-w-[1440px] w-full mx-auto grid grid-cols-1 lg:grid-cols-12 gap-8 lg:gap-12">
+        {/* Section Marker + Relocated Portrait Aperture */}
+        <div className="lg:col-span-3">
+          <div className="md:flex md:items-start md:justify-between md:gap-8 lg:block lg:sticky lg:top-28">
+            <div>
+              <span className="font-telemetry text-xs text-[#6C8CFF] uppercase tracking-[0.14em] block mb-2">
+                04 // ABOUT &amp; APPROACH
+              </span>
+              <div className="w-10 h-[1px] bg-[#6C8CFF] mt-2 mb-5" />
+              <span className="font-telemetry text-[11px] text-[#858999] uppercase tracking-widest block">
+                ENGINEERING RIGOR
+              </span>
+            </div>
+
+            {/* Architectural Optical Portrait Aperture */}
+            <div className="about-reveal-item mt-8 md:mt-0 lg:mt-8 relative w-full max-w-[240px] md:w-[200px] md:shrink-0 lg:w-full lg:max-w-[260px] p-2.5">
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 left-0 w-4 h-4 border-t-2 border-l-2 border-[#6C8CFF]/80"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute top-0 right-0 w-4 h-4 border-t-2 border-r-2 border-[#6C8CFF]/80"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 left-0 w-4 h-4 border-b-2 border-l-2 border-[#6C8CFF]/80"
+              />
+              <span
+                aria-hidden="true"
+                className="pointer-events-none absolute bottom-0 right-0 w-4 h-4 border-b-2 border-r-2 border-[#6C8CFF]/80"
+              />
+
+              <div className="relative w-full aspect-[3/4] border border-[#222428] bg-[#0E1015] p-1.5">
+                <div className="relative w-full h-full overflow-hidden bg-[#07080B]">
+                  <img
+                    src="/portrait.jpg"
+                    alt="Portrait of Mayur Kaithwas"
+                    loading="lazy"
+                    decoding="async"
+                    width={360}
+                    height={480}
+                    className="w-full h-full object-cover object-center filter grayscale contrast-125 opacity-92"
+                  />
+                  <div
+                    aria-hidden="true"
+                    className="pointer-events-none absolute inset-0"
+                    style={{
+                      background:
+                        'linear-gradient(to top, rgba(7,8,11,0.58) 0%, transparent 26%, transparent 80%, rgba(7,8,11,0.32) 100%)',
+                    }}
+                  />
+                </div>
+              </div>
+            </div>
           </div>
         </div>
 
         {/* Content */}
-        <div className="md:col-span-9">
+        <div className="lg:col-span-9">
           <h2 className="about-reveal-item font-display text-3xl md:text-4xl lg:text-5xl font-bold text-[#F4F5F8] mb-7 tracking-[-0.03em] leading-[1.06]">
             Bridging Hardware Constraints &amp;{' '}
             <span className="text-[#6C8CFF]">Algorithmic Software</span>
