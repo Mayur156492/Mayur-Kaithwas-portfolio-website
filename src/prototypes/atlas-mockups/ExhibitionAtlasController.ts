@@ -5,7 +5,7 @@ import {
   DirectionalLight,
   FogExp2,
   HemisphereLight,
-  PCFSoftShadowMap,
+  PCFShadowMap,
   PerspectiveCamera,
   PointLight,
   Raycaster,
@@ -14,6 +14,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { AtlasNodeId, AtlasProjectNodeId } from '../atlas-spike/atlasTypes';
+import type { CityFlowDemoState } from './cityFlowDemo';
 import {
   buildExhibitionSceneGraph,
   EXHIBITION_CAMERAS,
@@ -59,6 +60,7 @@ export class ExhibitionAtlasController {
 
   private rig: RigState;
   private selectedNode: AtlasNodeId;
+  private cityFlowDemo?: CityFlowDemoState;
   private hoveredNode: AtlasProjectNodeId | null = null;
   private rafId: number | null = null;
   private lastTime = 0;
@@ -74,14 +76,16 @@ export class ExhibitionAtlasController {
   constructor(
     container: HTMLElement,
     initialNode: AtlasNodeId = 'cityflow',
-    callbacks: ExhibitionCallbacks = {}
+    callbacks: ExhibitionCallbacks = {},
+    cityFlowDemo?: CityFlowDemoState
   ) {
     this.container = container;
     this.selectedNode = initialNode;
     this.callbacks = callbacks;
+    this.cityFlowDemo = cityFlowDemo;
     this.isDocumentVisible = document.visibilityState === 'visible';
 
-    const preset = EXHIBITION_CAMERAS[initialNode];
+    const preset = this.cameraPreset(initialNode);
     this.rig = {
       posX: preset.position[0],
       posY: preset.position[1],
@@ -117,7 +121,7 @@ export class ExhibitionAtlasController {
     renderer.setPixelRatio(dpr);
     renderer.setSize(width, height, false);
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = PCFSoftShadowMap;
+    renderer.shadowMap.type = PCFShadowMap;
     renderer.toneMapping = ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.18;
     renderer.domElement.style.width = '100%';
@@ -161,14 +165,19 @@ export class ExhibitionAtlasController {
     scene.add(rimLight);
 
     // Focused accent light illuminating the currently selected exhibit
-    const preset = EXHIBITION_CAMERAS[this.selectedNode];
-    const accentLight = new PointLight(preset.accentHex, 2.2, 9.5, 1.8);
+    const preset = this.cameraPreset(this.selectedNode);
+    const accentLight = new PointLight(
+      preset.accentHex,
+      this.cityFlowDemo ? 4.5 : 2.2,
+      this.cityFlowDemo ? 6.5 : 9.5,
+      1.8
+    );
     accentLight.position.set(...preset.lightPos);
     scene.add(accentLight);
     this.accentLight = accentLight;
 
     this.materials = createExhibitionMaterials();
-    this.graph = buildExhibitionSceneGraph(scene, this.materials);
+    this.graph = buildExhibitionSceneGraph(scene, this.materials, this.cityFlowDemo !== undefined);
 
     this.resizeObserver = new ResizeObserver(this.handleResize);
     this.resizeObserver.observe(this.container);
@@ -247,14 +256,30 @@ export class ExhibitionAtlasController {
 
   private renderFrame(dt: number): void {
     if (!this.renderer || !this.scene || !this.camera || !this.graph || this.isContextLost) return;
-    this.graph.update(this.elapsed, dt, this.selectedNode, this.hoveredNode);
+    this.graph.update(this.elapsed, dt, this.selectedNode, this.hoveredNode, this.cityFlowDemo);
     this.applyRig();
     this.renderer.render(this.scene, this.camera);
   }
 
-  public focusNode(nodeId: AtlasNodeId): void {
+  private cameraPreset(nodeId: AtlasNodeId) {
     const preset = EXHIBITION_CAMERAS[nodeId];
-    if (!preset) return;
+    if (this.cityFlowDemo && nodeId === 'cityflow') {
+      return {
+        ...preset,
+        position: [-9.0, 9.2, 9.6] as const,
+        target: [-4.9, 0.36, 2.72] as const,
+      };
+    }
+    return preset;
+  }
+
+  public setCityFlowDemo(state?: CityFlowDemoState): void {
+    this.cityFlowDemo = state;
+  }
+
+  public focusNode(nodeId: AtlasNodeId): void {
+    if (this.selectedNode === nodeId) return;
+    const preset = this.cameraPreset(nodeId);
     this.selectedNode = nodeId;
     if (this.accentLight) {
       this.accentLight.color.set(preset.accentHex);

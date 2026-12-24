@@ -8,6 +8,7 @@ import {
   Line,
   LineSegments,
   Mesh,
+  MeshBasicMaterial,
   Object3D,
   PlaneGeometry,
   RingGeometry,
@@ -17,6 +18,12 @@ import {
 } from 'three';
 import type { AtlasNodeId, AtlasProjectNodeId } from '../atlas-spike/atlasTypes';
 import type { ExhibitionMaterialBundle } from './exhibitionMaterials';
+import {
+  CITY_FLOW_BYPASS,
+  CITY_FLOW_DEMO_FRAMES,
+  CITY_FLOW_MAIN_ROUTE,
+  type CityFlowDemoState,
+} from './cityFlowDemo';
 
 export interface ExhibitionCameraPreset {
   position: [number, number, number];
@@ -66,7 +73,8 @@ export interface ExhibitionSceneGraph {
     elapsed: number,
     dt: number,
     selectedNode: AtlasNodeId,
-    hoveredNode: AtlasProjectNodeId | null
+    hoveredNode: AtlasProjectNodeId | null,
+    demoState?: CityFlowDemoState
   ) => void;
   dispose: () => void;
 }
@@ -89,7 +97,8 @@ interface TracePulseSpec {
 
 export function buildExhibitionSceneGraph(
   scene: Scene,
-  materials: ExhibitionMaterialBundle
+  materials: ExhibitionMaterialBundle,
+  enableCityFlowDemo = false
 ): ExhibitionSceneGraph {
   const root = new Group();
   const geometries: BufferGeometry[] = [];
@@ -355,6 +364,47 @@ export function buildExhibitionSceneGraph(
   anomalyRing.rotation.x = -Math.PI / 2;
   anomalyRing.position.set(0, 0.364, 0);
   cityGroup.add(anomalyRing);
+
+  const routeMaterial = enableCityFlowDemo
+    ? new MeshBasicMaterial({ color: '#00E5FF', toneMapped: false })
+    : null;
+  const incidentMaterial = enableCityFlowDemo
+    ? new MeshBasicMaterial({ color: '#FFB450', toneMapped: false })
+    : null;
+
+  const createDemoRoute = (junctions: typeof CITY_FLOW_MAIN_ROUTE, material: MeshBasicMaterial) =>
+    junctions.slice(1).map((end, index) => {
+      const start = junctions[index];
+      const worldX = (x: number) => x < 380 ? (x - 380) * 1.42 / 260 : (x - 380) * 1.42 / 300;
+      const worldZ = (y: number) => (y - 240) * 1.42 / 120;
+      const x = worldX(start.x);
+      const z = worldZ(start.y);
+      const dx = worldX(end.x) - x;
+      const dz = worldZ(end.y) - z;
+      const length = Math.hypot(dx, dz);
+      const mesh = new Mesh(unitBox, material);
+      mesh.rotation.y = Math.atan2(dx, dz);
+      cityGroup.add(mesh);
+      return { mesh, x, z, dx, dz, length };
+    });
+
+  const mainRoute = routeMaterial ? createDemoRoute(CITY_FLOW_MAIN_ROUTE, routeMaterial) : [];
+  const bypassRoute = routeMaterial ? createDemoRoute(CITY_FLOW_BYPASS, routeMaterial) : [];
+  const bypassLength = bypassRoute.reduce((length, segment) => length + segment.length, 0);
+  let routeProgress = 0;
+
+  const blockage = incidentMaterial
+    ? new Mesh(track(new RingGeometry(0.23, 0.32, 32)), incidentMaterial)
+    : null;
+  if (blockage) {
+    blockage.rotation.x = -Math.PI / 2;
+    blockage.position.set(0, 0.41, 0);
+    cityGroup.add(blockage);
+    emergEastWest.visible = false;
+    emergNorthSouth.visible = false;
+    anomalyRing.visible = false;
+    anomalyCenterRing.visible = false;
+  }
 
   // ---------------------------------------------------------------------------
   // EXHIBIT 02: OPTITRIAGE — PHYSICAL SIGNAL LABORATORY (5.1, 0, 1.1)
@@ -660,11 +710,14 @@ export function buildExhibitionSceneGraph(
     elapsed: number,
     dt: number,
     selectedNode: AtlasNodeId,
-    hoveredNode: AtlasProjectNodeId | null
+    hoveredNode: AtlasProjectNodeId | null,
+    demoState?: CityFlowDemoState
   ) => {
     coreRing.rotation.z = elapsed * 0.22;
 
     // CityFlow moving vehicles + central anomaly pulse
+    const demoFrame = demoState ? CITY_FLOW_DEMO_FRAMES[demoState] : undefined;
+    const blocked = selectedNode === 'cityflow' && (demoFrame?.anomalyGlow ?? 0) > 0;
     for (let i = 0; i < trafficSpecs.length; i++) {
       const s = trafficSpecs[i];
       const pos = (((elapsed * s.speed + s.phase) % (s.span * 2)) - s.span) * s.dir;
@@ -675,6 +728,7 @@ export function buildExhibitionSceneGraph(
         dummy.position.set(s.laneOffset, 0.375, pos);
         dummy.scale.set(0.07, 0.055, 0.18);
       }
+      if (blocked && Math.abs(s.laneOffset) < 0.2) dummy.scale.setScalar(0);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       trafficMesh.setMatrixAt(i, dummy.matrix);
@@ -684,6 +738,26 @@ export function buildExhibitionSceneGraph(
     const ringCycle = (elapsed * 0.55) % 1;
     const ringScale = 0.85 + ringCycle * 1.65;
     anomalyRing.scale.set(ringScale, ringScale, 1);
+
+    if (blockage && demoFrame) {
+      blockage.visible = blocked;
+      for (const segment of mainRoute) {
+        segment.mesh.visible = !blocked;
+        segment.mesh.position.set(segment.x + segment.dx / 2, 0.36, segment.z + segment.dz / 2);
+        segment.mesh.scale.set(0.10, 0.020, segment.length + 0.10);
+      }
+
+      const target = blocked ? demoFrame.aStarDrawProgress : 0;
+      routeProgress = target === 0 ? 0 : Math.min(target, routeProgress + dt * 2.1);
+      let remaining = routeProgress * bypassLength;
+      for (const segment of bypassRoute) {
+        const fraction = Math.min(1, remaining / segment.length);
+        segment.mesh.visible = fraction > 0;
+        segment.mesh.position.set(segment.x + segment.dx * fraction / 2, 0.37, segment.z + segment.dz * fraction / 2);
+        segment.mesh.scale.set(0.13, 0.025, segment.length * fraction + 0.08);
+        remaining = Math.max(0, remaining - segment.length);
+      }
+    }
 
     // OptiTriage optical ring + live ECG/rPPG oscilloscope waveform
     optiCalRing.rotation.z = elapsed * 0.3;
@@ -735,6 +809,8 @@ export function buildExhibitionSceneGraph(
     dispose: () => {
       scene.remove(root);
       for (const g of geometries) g.dispose();
+      routeMaterial?.dispose();
+      incidentMaterial?.dispose();
     },
   };
 }

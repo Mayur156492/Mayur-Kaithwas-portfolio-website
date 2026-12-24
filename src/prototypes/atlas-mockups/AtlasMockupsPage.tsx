@@ -2,24 +2,32 @@ import React, { useMemo, useState } from 'react';
 import type { AtlasNodeId } from '../atlas-spike/atlasTypes';
 import { MockupAEditorialAtlas } from './MockupAEditorialAtlas';
 import { MockupBImmersiveAtlas } from './MockupBImmersiveAtlas';
+import { MockupCInteractiveAtlas } from './MockupCInteractiveAtlas';
+import styles from './interactiveAtlas.module.css';
 
 interface AtlasMockupsPageProps {
   onNavigate: (path: string, hash?: string) => void;
 }
 
-type MockupVariant = 'a' | 'b';
+type MockupVariant = 'a' | 'b' | 'c';
 
 const VALID_NODES: AtlasNodeId[] = ['overview', 'cityflow', 'optitriage', 'smart-classroom'];
+const VARIANTS: Record<MockupVariant, string> = {
+  a: 'A: Editorial + Atlas',
+  b: 'B: Immersive Atlas',
+  c: 'C: Interactive Atlas',
+};
 
 export const AtlasMockupsPage: React.FC<AtlasMockupsPageProps> = ({ onNavigate }) => {
   const initial = useMemo(() => {
     const params = new URLSearchParams(window.location.search);
-    const v = params.get('variant');
+    const requested = params.get('variant');
+    const variant = requested === 'b' || requested === 'c' ? requested : 'a';
     const n = params.get('node') as AtlasNodeId | null;
     const clean = params.get('clean') === '1';
     return {
-      variant: (v === 'b' ? 'b' : 'a') as MockupVariant,
-      node: (n && VALID_NODES.includes(n) ? n : 'cityflow') as AtlasNodeId,
+      variant,
+      node: (n && VALID_NODES.includes(n) ? n : variant === 'c' ? 'overview' : 'cityflow') as AtlasNodeId,
       clean,
     };
   }, []);
@@ -29,38 +37,28 @@ export const AtlasMockupsPage: React.FC<AtlasMockupsPageProps> = ({ onNavigate }
 
   return (
     <main id="main-content" className="w-full min-h-screen bg-[#07080B]">
-      {/* Floating Dev-Only Variant Switcher (hidden when ?clean=1 for screenshots) */}
+      {/* Dev-only comparison controls, hidden in clean captures. */}
       {!initial.clean && (
-        <div
+        <nav
           aria-label="Mockup variant switcher"
-          className="fixed bottom-4 right-4 z-50 flex items-center gap-1.5 border border-[#2A303D] bg-[#0B0D12]/95 px-2.5 py-2 shadow-2xl font-mono text-[10px] uppercase tracking-[0.12em]"
+          className={styles.comparison}
         >
-          <span className="text-[#8e909f] px-1">MOCKUP:</span>
-          <button
-            type="button"
-            aria-pressed={variant === 'a'}
-            onClick={() => setVariant('a')}
-            className={`px-2.5 py-1 border transition-colors ${
-              variant === 'a'
-                ? 'border-[#6C8CFF] bg-[#141824] text-[#F4F5F8]'
-                : 'border-[#222428] text-[#8e909f] hover:text-[#F4F5F8]'
-            }`}
-          >
-            A: Editorial + Atlas
-          </button>
-          <button
-            type="button"
-            aria-pressed={variant === 'b'}
-            onClick={() => setVariant('b')}
-            className={`px-2.5 py-1 border transition-colors ${
-              variant === 'b'
-                ? 'border-[#6C8CFF] bg-[#141824] text-[#F4F5F8]'
-                : 'border-[#222428] text-[#8e909f] hover:text-[#F4F5F8]'
-            }`}
-          >
-            B: Immersive Atlas
-          </button>
-        </div>
+          <span>Compare mockups</span>
+          {(Object.keys(VARIANTS) as MockupVariant[]).map((id) => (
+            <button
+              key={id}
+              type="button"
+              aria-pressed={variant === id}
+              onClick={() => {
+                if (variant !== id && id === 'c') setSelectedNode('overview');
+                setVariant(id);
+              }}
+              className={styles.comparisonButton}
+            >
+              {VARIANTS[id]}
+            </button>
+          ))}
+        </nav>
       )}
 
       {variant === 'a' ? (
@@ -70,8 +68,14 @@ export const AtlasMockupsPage: React.FC<AtlasMockupsPageProps> = ({ onNavigate }
           onNavigate={onNavigate}
           showAnnotation={!initial.clean}
         />
-      ) : (
+      ) : variant === 'b' ? (
         <MockupBImmersiveAtlas
+          selectedNode={selectedNode}
+          onSelectNode={setSelectedNode}
+          onNavigate={onNavigate}
+        />
+      ) : (
+        <MockupCInteractiveAtlas
           selectedNode={selectedNode}
           onSelectNode={setSelectedNode}
           onNavigate={onNavigate}
