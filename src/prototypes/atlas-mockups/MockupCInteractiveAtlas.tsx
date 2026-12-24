@@ -16,6 +16,13 @@ import {
   OPTI_TRIAGE_TRACE_SAMPLES,
   sampleOptiTriageTrace,
 } from './optiTriageDemo';
+import {
+  CLASSROOM_ALERT_COLOR,
+  CLASSROOM_MOTOR_COLOR,
+  SMART_CLASSROOM_DEMO_FRAMES,
+  SMART_CLASSROOM_NEXT_STATE,
+  type SmartClassroomDemoState,
+} from './smartClassroomDemo';
 import styles from './interactiveAtlas.module.css';
 
 interface MockupProps {
@@ -110,13 +117,53 @@ function OptiTriageTrace({ noisy }: { noisy: boolean }) {
   );
 }
 
+function SmartClassroomCircuit({ state }: { state: SmartClassroomDemoState }) {
+  const frame = SMART_CLASSROOM_DEMO_FRAMES[state];
+  const buzzerColor = frame.isFireAlert ? CLASSROOM_ALERT_COLOR : '#52627A';
+  const motorColor = frame.isMotorRunning ? CLASSROOM_MOTOR_COLOR : '#52627A';
+
+  return (
+    <svg
+      viewBox="0 0 400 180"
+      role="img"
+      aria-label="Simulated DHT11 sensor connected to ESP32, buzzer, and fan motor"
+      className={styles.map}
+    >
+      <g fill="none" strokeWidth="2">
+        <path d="M105 90H151" stroke="#A1B2FF" />
+        <path d="M249 90H267V50H290" stroke={buzzerColor} />
+        <path d="M249 90H267V130H290" stroke={motorColor} />
+      </g>
+      <g fill="#101621" strokeWidth="1.5">
+        <rect x="14" y="62" width="91" height="56" stroke="#A1B2FF" />
+        <rect x="151" y="62" width="98" height="56" stroke="#A1B2FF" />
+        <rect x="290" y="23" width="96" height="54" stroke={buzzerColor} />
+        <rect x="290" y="103" width="96" height="54" stroke={motorColor} />
+      </g>
+      <g fill="#DCE5F5" fontFamily="monospace" fontSize="13" textAnchor="middle">
+        <text x="59" y="86">DHT11</text>
+        <text x="59" y="106">{frame.currentTemp.toFixed(1)} °C</text>
+        <text x="200" y="86">ESP32</text>
+        <text x="200" y="106">Thresholds</text>
+        <text x="338" y="45">Buzzer</text>
+        <text x="338" y="64">{frame.isFireAlert ? 'On' : 'Off'}</text>
+        <text x="338" y="125">Motor</text>
+        <text x="338" y="144">{frame.isMotorRunning ? 'On' : 'Off'}</text>
+      </g>
+    </svg>
+  );
+}
+
 export function MockupCInteractiveAtlas({ selectedNode, onSelectNode, onNavigate }: MockupProps) {
   const [demo, setDemo] = useState<CityFlowDemoState>('ready');
   const [optiTriageNoisy, setOptiTriageNoisy] = useState(false);
+  const [classroomStage, setClassroomStage] = useState<SmartClassroomDemoState>('idle');
   const reduceMotion = useReducedMotion();
   const active = MOCKUP_NODES[selectedNode];
   const isCityFlow = selectedNode === 'cityflow';
   const isOptiTriage = selectedNode === 'optitriage';
+  const isClassroom = selectedNode === 'smart-classroom';
+  const classroom = SMART_CLASSROOM_DEMO_FRAMES[classroomStage];
 
   useEffect(() => {
     if (demo !== 'blocked') return;
@@ -132,6 +179,7 @@ export function MockupCInteractiveAtlas({ selectedNode, onSelectNode, onNavigate
     if (id !== selectedNode) {
       setDemo('ready');
       setOptiTriageNoisy(false);
+      setClassroomStage('idle');
     }
     onSelectNode(id);
   }, [onSelectNode, selectedNode]);
@@ -139,6 +187,7 @@ export function MockupCInteractiveAtlas({ selectedNode, onSelectNode, onNavigate
   let fallback: ReactNode;
   if (isCityFlow) fallback = <CityFlowMap state={demo} />;
   if (isOptiTriage) fallback = <OptiTriageTrace noisy={optiTriageNoisy} />;
+  if (isClassroom) fallback = <SmartClassroomCircuit state={classroomStage} />;
 
   return (
     <section
@@ -185,8 +234,7 @@ export function MockupCInteractiveAtlas({ selectedNode, onSelectNode, onNavigate
               selectedNode={selectedNode}
               onSelectNode={selectExhibit}
               allowMobile3D
-              cityFlowDemo={demo}
-              optiTriageNoisy={optiTriageNoisy}
+              demos={{ cityFlow: demo, optiTriageNoisy, smartClassroom: classroomStage }}
               fallback={fallback}
               className={styles.renderer}
             />
@@ -224,6 +272,18 @@ export function MockupCInteractiveAtlas({ selectedNode, onSelectNode, onNavigate
                   Simulated pulse {optiTriageNoisy ? '—' : OPTI_TRIAGE_SAMPLE_PULSE}
                 </span>
               </p>
+            ) : isClassroom ? (
+              <p role="status" className={styles.signalStatus}>
+                <strong className={styles.classroomTemperature}>
+                  Simulated temperature {classroom.currentTemp.toFixed(1)} °C
+                </strong>
+                <span style={classroom.isFireAlert ? { color: CLASSROOM_ALERT_COLOR } : undefined}>
+                  Buzzer {classroom.isFireAlert ? 'on' : 'off'}
+                </span>
+                <span style={classroom.isMotorRunning ? { color: CLASSROOM_MOTOR_COLOR } : undefined}>
+                  Motor {classroom.isMotorRunning ? 'on' : 'off'}
+                </span>
+              </p>
             ) : (
               <p role={isCityFlow ? 'status' : undefined} className={styles.captionText}>
                 {isCityFlow ? demoStatus[demo] : active.summary}
@@ -247,6 +307,15 @@ export function MockupCInteractiveAtlas({ selectedNode, onSelectNode, onNavigate
                     className={`${styles.button} ${styles.signalButton}`}
                   >
                     {optiTriageNoisy ? 'Reset signal' : 'Add signal noise'}
+                  </button>
+                )}
+                {isClassroom && (
+                  <button
+                    type="button"
+                    onClick={() => setClassroomStage((stage) => SMART_CLASSROOM_NEXT_STATE[stage])}
+                    className={`${styles.button} ${styles.classroomButton}`}
+                  >
+                    {classroomStage === 'ventilation' ? 'Reset simulation' : 'Raise temperature'}
                   </button>
                 )}
                 <button

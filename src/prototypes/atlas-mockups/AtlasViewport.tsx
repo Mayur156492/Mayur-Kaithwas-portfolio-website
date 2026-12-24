@@ -5,7 +5,7 @@ import {
 } from '../../components/Hero/atlas/atlasCapabilities';
 import { getPrefersReducedMotion } from '../../hooks/useReducedMotion';
 import type { AtlasNodeId } from '../atlas-spike/atlasTypes';
-import type { CityFlowDemoState } from './cityFlowDemo';
+import type { ExhibitDemos } from './exhibitDemos';
 import type { ExhibitionAtlasController } from './ExhibitionAtlasController';
 import { StaticAtlasPreview } from './StaticAtlasPreview';
 
@@ -14,8 +14,7 @@ interface AtlasViewportProps {
   onSelectNode: (id: AtlasNodeId) => void;
   className?: string;
   allowMobile3D?: boolean;
-  cityFlowDemo?: CityFlowDemoState;
-  optiTriageNoisy?: boolean;
+  demos?: ExhibitDemos;
   fallback?: React.ReactNode;
 }
 
@@ -30,22 +29,20 @@ export const AtlasViewport: React.FC<AtlasViewportProps> = ({
   onSelectNode,
   className = 'w-full h-full',
   allowMobile3D = false,
-  cityFlowDemo,
-  optiTriageNoisy = false,
+  demos,
   fallback,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<ExhibitionAtlasController | null>(null);
   const [eligible, setEligible] = useState(() => canRenderAtlas(allowMobile3D));
   const [contextLost, setContextLost] = useState(false);
-  const selection = useRef({ selectedNode, onSelectNode, cityFlowDemo, optiTriageNoisy });
+  const selection = useRef({ selectedNode, onSelectNode, demos });
 
   useEffect(() => {
-    selection.current = { selectedNode, onSelectNode, cityFlowDemo, optiTriageNoisy };
+    selection.current = { selectedNode, onSelectNode, demos };
     controllerRef.current?.focusNode(selectedNode);
-    controllerRef.current?.setCityFlowDemo(cityFlowDemo);
-    controllerRef.current?.setOptiTriageNoise(optiTriageNoisy);
-  }, [selectedNode, onSelectNode, cityFlowDemo, optiTriageNoisy]);
+    controllerRef.current?.setDemos(demos);
+  }, [selectedNode, onSelectNode, demos]);
 
   useEffect(() => {
     const sync = () => {
@@ -88,9 +85,8 @@ export const AtlasViewport: React.FC<AtlasViewportProps> = ({
               if (!cancelled) setContextLost(lost);
             },
           },
-          selection.current.cityFlowDemo
+          selection.current.demos
         );
-        controllerRef.current.setOptiTriageNoise(selection.current.optiTriageNoisy);
       } catch {
         if (!cancelled) setContextLost(true);
       }

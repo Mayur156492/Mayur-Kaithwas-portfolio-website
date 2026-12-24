@@ -14,7 +14,7 @@ import {
   WebGLRenderer,
 } from 'three';
 import type { AtlasNodeId, AtlasProjectNodeId } from '../atlas-spike/atlasTypes';
-import type { CityFlowDemoState } from './cityFlowDemo';
+import type { ExhibitDemos } from './exhibitDemos';
 import {
   buildExhibitionSceneGraph,
   EXHIBITION_CAMERAS,
@@ -60,8 +60,7 @@ export class ExhibitionAtlasController {
 
   private rig: RigState;
   private selectedNode: AtlasNodeId;
-  private cityFlowDemo?: CityFlowDemoState;
-  private optiTriageNoisy = false;
+  private demos?: ExhibitDemos;
   private hoveredNode: AtlasProjectNodeId | null = null;
   private rafId: number | null = null;
   private lastTime = 0;
@@ -78,12 +77,12 @@ export class ExhibitionAtlasController {
     container: HTMLElement,
     initialNode: AtlasNodeId = 'cityflow',
     callbacks: ExhibitionCallbacks = {},
-    cityFlowDemo?: CityFlowDemoState
+    demos?: ExhibitDemos
   ) {
     this.container = container;
     this.selectedNode = initialNode;
     this.callbacks = callbacks;
-    this.cityFlowDemo = cityFlowDemo;
+    this.demos = demos;
     this.isDocumentVisible = document.visibilityState === 'visible';
 
     const preset = this.cameraPreset(initialNode);
@@ -166,8 +165,8 @@ export class ExhibitionAtlasController {
     const preset = this.cameraPreset(this.selectedNode);
     const accentLight = new PointLight(
       preset.accentHex,
-      this.cityFlowDemo ? 4.5 : 2.2,
-      this.cityFlowDemo ? 6.5 : 9.5,
+      this.demos ? 4.5 : 2.2,
+      this.demos ? 6.5 : 9.5,
       1.8
     );
     accentLight.position.set(...preset.lightPos);
@@ -175,7 +174,7 @@ export class ExhibitionAtlasController {
     this.accentLight = accentLight;
 
     this.materials = createExhibitionMaterials();
-    this.graph = buildExhibitionSceneGraph(scene, this.materials, this.cityFlowDemo !== undefined);
+    this.graph = buildExhibitionSceneGraph(scene, this.materials, this.demos !== undefined);
 
     this.resizeObserver = new ResizeObserver(this.handleResize);
     this.resizeObserver.observe(this.container);
@@ -254,45 +253,46 @@ export class ExhibitionAtlasController {
 
   private renderFrame(dt: number): void {
     if (!this.renderer || !this.scene || !this.camera || !this.graph || this.isContextLost) return;
-    this.graph.update(
-      this.elapsed, dt, this.selectedNode, this.hoveredNode, this.cityFlowDemo, this.optiTriageNoisy
-    );
+    this.graph.update(this.elapsed, dt, this.selectedNode, this.hoveredNode, this.demos);
     this.applyRig();
     this.renderer.render(this.scene, this.camera);
   }
 
   private cameraPreset(nodeId: AtlasNodeId) {
     const preset = EXHIBITION_CAMERAS[nodeId];
-    if (this.cityFlowDemo && nodeId === 'overview') {
+    if (this.demos && nodeId === 'overview') {
       return {
         ...preset,
         position: [-0.85, 15.7, 10.45] as const,
         target: [-0.45, 0.15, 0.05] as const,
       };
     }
-    if (this.cityFlowDemo && nodeId === 'cityflow') {
+    if (this.demos && nodeId === 'cityflow') {
       return {
         ...preset,
         position: [-9.0, 9.2, 9.6] as const,
         target: [-4.9, 0.36, 2.72] as const,
       };
     }
-    if (this.cityFlowDemo && nodeId === 'optitriage') {
+    if (this.demos && nodeId === 'optitriage') {
       return {
         ...preset,
         position: [7.85, 4.7, 7.5] as const,
         target: [5.1, 0.86, 1.04] as const,
       };
     }
+    if (this.demos && nodeId === 'smart-classroom') {
+      return {
+        ...preset,
+        position: [0.25, 4.75, -0.15] as const,
+        target: [-0.2, 0.52, -5.46] as const,
+      };
+    }
     return preset;
   }
 
-  public setCityFlowDemo(state?: CityFlowDemoState): void {
-    this.cityFlowDemo = state;
-  }
-
-  public setOptiTriageNoise(noisy: boolean): void {
-    this.optiTriageNoisy = noisy;
+  public setDemos(demos?: ExhibitDemos): void {
+    this.demos = demos;
   }
 
   public focusNode(nodeId: AtlasNodeId): void {
@@ -334,9 +334,9 @@ export class ExhibitionAtlasController {
   };
 
   private sizeRenderer(renderer: WebGLRenderer, camera: PerspectiveCamera, width: number, height: number): void {
-    const touch = this.cityFlowDemo !== undefined && window.matchMedia('(pointer: coarse)').matches;
+    const touch = this.demos !== undefined && window.matchMedia('(pointer: coarse)').matches;
     camera.aspect = width / height;
-    camera.zoom = this.cityFlowDemo ? Math.min(1, camera.aspect / (touch ? 1.67 : 1.55)) : 1;
+    camera.zoom = this.demos ? Math.min(1, camera.aspect / (touch ? 1.67 : 1.55)) : 1;
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touch ? 1.25 : 1.75));
     renderer.setSize(width, height, false);

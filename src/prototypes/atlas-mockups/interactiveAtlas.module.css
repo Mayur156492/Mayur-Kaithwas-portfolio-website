@@ -104,6 +104,8 @@
 .simulateButton:hover { background: #75efff; }
 .signalButton { background: #34d399; color: #07080b; }
 .signalButton:hover { background: #65e6b5; }
+.classroomButton { background: #fbbf63; color: #07080b; }
+.classroomButton:hover { background: #ffd68f; }
 .caseButton { border: 1px solid #39475e; color: #dce5f5; }
 .caseButton:hover { background: #182234; }
 
@@ -173,6 +175,7 @@
 }
 .usable { color: #34d399; }
 .withheld { color: #ffb450; }
+.classroomTemperature { color: #f4f5f8; }
 
 .button:focus-visible,
 .comparisonButton:focus-visible,

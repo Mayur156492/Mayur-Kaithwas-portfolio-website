@@ -65,3 +65,15 @@ Open `/__atlas-mockups?variant=c&node=optitriage&clean=1` on the dev server. **A
 - [Reduced-motion signal diagram](optitriage-mobile-reduce-noisy.png)
 
 Chrome checked keyboard activation and reset, touch at 390 × 844 and 360 × 800, 1440 × 900 and 1024 × 768 desktop layouts, exhibit switching and the case-study route. It also verified the SVG and controls with mobile reduced motion and with WebGL2 forced unavailable. CityFlow still completed the reroute after leaving OptiTriage. Lint and the production build passed, and emitted production assets match the previous checkpoint byte for byte.
+
+## Smart Classroom temperature simulation
+
+Open `/__atlas-mockups?variant=c&node=smart-classroom&clean=1` on the dev server. **Raise temperature** starts a simulated DHT11-to-ESP32 sequence at 24.0 °C. The first step reaches 32.0 °C and activates the buzzer. The second reaches 35.4 °C and starts the fan motor while the buzzer stays active. The 3D board lights the active outputs and spins the fan. The static schematic highlights the same sensor and actuator paths. **Reset simulation** returns both outputs to idle.
+
+- [Desktop idle](smart-classroom-desktop-idle.png)
+- [Desktop buzzer active](smart-classroom-desktop-warning.png)
+- [Desktop buzzer and motor active](smart-classroom-desktop-motor.png)
+- [Mobile 3D with both outputs active](smart-classroom-mobile-motor.png)
+- [Reduced-motion schematic with both outputs active](smart-classroom-mobile-reduce-motor.png)
+
+Chrome exercised the temperature sequence and reset at desktop layouts of 1440 × 900 and 1024 × 768 and touch layouts of 390 × 844 and 360 × 800. The desktop run verified exhibit switching, the case-study link, and the CityFlow and OptiTriage controls. Reduced motion and forced WebGL2 unavailability both kept the schematic controls working at 390 × 844. TypeScript and the production build passed, and the emitted production assets match the previous checkpoint byte for byte.

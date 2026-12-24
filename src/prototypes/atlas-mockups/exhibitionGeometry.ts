@@ -29,10 +29,11 @@ import {
   CITY_FLOW_BYPASS,
   CITY_FLOW_DEMO_FRAMES,
   CITY_FLOW_MAIN_ROUTE,
-  type CityFlowDemoState,
 } from './cityFlowDemo';
+import type { ExhibitDemos } from './exhibitDemos';
 import { MOCKUP_NODES, MOCKUP_PROJECT_ORDER } from './mockupData';
 import { OPTI_TRIAGE_NOISE_COLOR, OPTI_TRIAGE_TRACE_SAMPLES, sampleOptiTriageTrace } from './optiTriageDemo';
+import { CLASSROOM_ALERT_COLOR, CLASSROOM_MOTOR_COLOR, SMART_CLASSROOM_DEMO_FRAMES } from './smartClassroomDemo';
 
 export interface ExhibitionCameraPreset {
   position: [number, number, number];
@@ -83,8 +84,7 @@ export interface ExhibitionSceneGraph {
     dt: number,
     selectedNode: AtlasNodeId,
     hoveredNode: AtlasProjectNodeId | null,
-    demoState?: CityFlowDemoState,
-    optiTriageNoisy?: boolean
+    demos?: ExhibitDemos
   ) => void;
   dispose: () => void;
 }
@@ -103,6 +103,7 @@ interface TracePulseSpec {
   to: Vector3;
   speed: number;
   phase: number;
+  circuit: 'sensor' | 'buzzer' | 'motor';
 }
 
 export function buildExhibitionSceneGraph(
@@ -144,6 +145,7 @@ export function buildExhibitionSceneGraph(
     rail.position.set(mx, y + 0.028, mz);
     rail.rotation.y = angle;
     parent.add(rail);
+    return rail;
   };
 
   // ---------------------------------------------------------------------------
@@ -743,7 +745,10 @@ export function buildExhibitionSceneGraph(
   motorHousing.castShadow = true;
   roomGroup.add(motorHousing);
 
-  const motorRing = new Mesh(track(new TorusGeometry(0.49, 0.024, 8, 32)), materials.accentSmartClassroom);
+  const motorRing = new Mesh<BufferGeometry, MeshStandardMaterial | MeshBasicMaterial>(
+    track(new TorusGeometry(0.49, 0.024, 8, 32)),
+    materials.accentSmartClassroom
+  );
   motorRing.rotation.x = Math.PI / 2;
   motorRing.position.set(1.16, 0.9, -0.45);
   roomGroup.add(motorRing);
@@ -759,18 +764,43 @@ export function buildExhibitionSceneGraph(
   fanRotor.add(blade2);
   roomGroup.add(fanRotor);
 
+  const buzzerLight = interactiveExhibits
+    ? new MeshBasicMaterial({ color: CLASSROOM_ALERT_COLOR, toneMapped: false })
+    : null;
+  const motorLight = interactiveExhibits
+    ? new MeshBasicMaterial({ color: CLASSROOM_MOTOR_COLOR, toneMapped: false })
+    : null;
+  const buzzerRing = buzzerLight
+    ? new Mesh<BufferGeometry, MeshStandardMaterial | MeshBasicMaterial>(
+        track(new TorusGeometry(0.22, 0.028, 8, 28)),
+        materials.buildingMid
+      )
+    : null;
+  if (buzzerRing) {
+    const buzzer = new Mesh(track(new CylinderGeometry(0.23, 0.25, 0.16, 24)), materials.buildingDark);
+    buzzer.position.set(-1.36, 0.43, 0.76);
+    buzzer.castShadow = true;
+    buzzerRing.position.set(-1.36, 0.53, 0.76);
+    buzzerRing.rotation.x = Math.PI / 2;
+    roomGroup.add(buzzer, buzzerRing);
+  }
+
   // Physical 3D Extruded Bus Channels (replaces fragile 1px lines!)
-  const busPaths: Array<[Vector3, Vector3]> = [
-    [new Vector3(-1.28, 0, -0.65), new Vector3(-0.82, 0, -0.28)],
-    [new Vector3(-0.22, 0, -0.63), new Vector3(-0.22, 0, -0.28)],
-    [new Vector3(0.48, 0, 0.52), new Vector3(0.72, 0, 0.72)],
-    [new Vector3(1.16, 0, 0.52), new Vector3(1.16, 0, -0.05)],
+  const busPaths: Array<[Vector3, Vector3, TracePulseSpec['circuit']]> = [
+    [new Vector3(-1.28, 0, -0.65), new Vector3(-0.82, 0, -0.28), 'sensor'],
+    [new Vector3(-0.22, 0, -0.63), new Vector3(-0.22, 0, -0.28), 'sensor'],
+    [new Vector3(0.48, 0, 0.52), new Vector3(0.72, 0, 0.72), 'motor'],
+    [new Vector3(1.16, 0, 0.52), new Vector3(1.16, 0, -0.05), 'motor'],
   ];
+  if (interactiveExhibits) busPaths.push([
+    new Vector3(-0.85, 0, 0.68), new Vector3(-1.36, 0, 0.76), 'buzzer',
+  ]);
   const tracePulses: TracePulseSpec[] = [];
-  busPaths.forEach(([a, b], idx) => {
-    addBusChannel(roomGroup, a, b, 0.33, 0.1, materials.accentSmartClassroom);
-    tracePulses.push({ from: a, to: b, speed: 0.52 + idx * 0.08, phase: idx * 0.25 });
-    tracePulses.push({ from: a, to: b, speed: 0.52 + idx * 0.08, phase: idx * 0.25 + 0.5 });
+  const classroomRails = busPaths.map(([a, b, circuit], idx) => {
+    const rail = addBusChannel(roomGroup, a, b, 0.33, 0.1, materials.accentSmartClassroom);
+    tracePulses.push({ from: a, to: b, circuit, speed: 0.52 + idx * 0.08, phase: idx * 0.25 });
+    tracePulses.push({ from: a, to: b, circuit, speed: 0.52 + idx * 0.08, phase: idx * 0.25 + 0.5 });
+    return { rail, circuit };
   });
 
   const pulseMesh = new InstancedMesh(unitBox, materials.accentSmartClassroom, tracePulses.length);
@@ -786,14 +816,13 @@ export function buildExhibitionSceneGraph(
     dt: number,
     selectedNode: AtlasNodeId,
     hoveredNode: AtlasProjectNodeId | null,
-    demoState?: CityFlowDemoState,
-    optiTriageNoisy = false
+    demos?: ExhibitDemos
   ) => {
     overviewStage.visible = selectedNode === 'overview';
     coreRing.rotation.z = elapsed * 0.22;
 
     // CityFlow moving vehicles + central anomaly pulse
-    const demoFrame = demoState ? CITY_FLOW_DEMO_FRAMES[demoState] : undefined;
+    const demoFrame = demos ? CITY_FLOW_DEMO_FRAMES[demos.cityFlow] : undefined;
     const blocked = selectedNode === 'cityflow' && (demoFrame?.anomalyGlow ?? 0) > 0;
     for (let i = 0; i < trafficSpecs.length; i++) {
       const s = trafficSpecs[i];
@@ -837,7 +866,7 @@ export function buildExhibitionSceneGraph(
     }
 
     // The quality gate highlights interference while the optical input remains active.
-    const noisy = selectedNode === 'optitriage' && optiTriageNoisy;
+    const noisy = selectedNode === 'optitriage' && demos?.optiTriageNoisy === true;
     optiCalRing.rotation.z = elapsed * 0.3;
     waveLine.material = noisy && warningTrace ? warningTrace : materials.wireOptiTriage;
     if (qualityLight && incidentMaterial) {
@@ -852,15 +881,31 @@ export function buildExhibitionSceneGraph(
     }
     waveAttr.needsUpdate = true;
 
-    // Smart Classroom rotating DC fan actuator + amber bus telemetry pulses
-    fanRotor.rotation.y += dt * 3.2;
+    // The classroom actuators only run once their respective thresholds are met.
+    const classroom = demos ? SMART_CLASSROOM_DEMO_FRAMES[demos.smartClassroom] : undefined;
+    if (classroom && buzzerRing && buzzerLight && motorLight) {
+      buzzerRing.material = classroom.isFireAlert ? buzzerLight : materials.buildingMid;
+      motorRing.material = classroom.isMotorRunning ? motorLight : materials.brushedMetal;
+      l293dStripe.material = classroom.isMotorRunning ? materials.accentSmartClassroom : materials.buildingMid;
+      if (classroom.isMotorRunning) fanRotor.rotation.y += dt * 7.2;
+      else fanRotor.rotation.y = 0;
+      for (const { rail, circuit } of classroomRails) {
+        rail.visible = circuit === 'sensor'
+          || (circuit === 'buzzer' ? classroom.isFireAlert : classroom.isMotorRunning);
+      }
+    } else {
+      fanRotor.rotation.y += dt * 3.2;
+    }
     for (let i = 0; i < tracePulses.length; i++) {
       const p = tracePulses[i];
       const t = (elapsed * p.speed + p.phase) % 1;
       tempVec.lerpVectors(p.from, p.to, t);
       dummy.position.set(tempVec.x, 0.38, tempVec.z);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(0.085, 0.045, 0.085);
+      const active = !classroom || (p.circuit === 'sensor'
+        || (p.circuit === 'buzzer' ? classroom.isFireAlert : classroom.isMotorRunning));
+      if (active) dummy.scale.set(0.085, 0.045, 0.085);
+      else dummy.scale.setScalar(0);
       dummy.updateMatrix();
       pulseMesh.setMatrixAt(i, dummy.matrix);
     }
@@ -890,6 +935,8 @@ export function buildExhibitionSceneGraph(
       routeMaterial?.dispose();
       incidentMaterial?.dispose();
       warningTrace?.dispose();
+      buzzerLight?.dispose();
+      motorLight?.dispose();
     },
   };
 }
