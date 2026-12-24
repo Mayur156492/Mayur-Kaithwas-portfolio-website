@@ -7,9 +7,23 @@
   overflow-x: clip;
 }
 
+.cursorGlow {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: radial-gradient(
+    640px circle at var(--hero-glow-x, 22%) var(--hero-glow-y, 32%),
+    rgba(108, 140, 255, 0.135),
+    transparent 68%
+  );
+}
+
 .layout {
+  position: relative;
+  z-index: 1;
   display: grid;
-  align-items: start;
+  align-items: center;
   gap: 40px;
   max-width: 1440px;
   margin-inline: auto;
@@ -263,16 +277,12 @@
 
 @media (min-width: 1024px) {
   .hero {
-    padding: 112px 48px 48px;
+    padding: 112px 48px 56px;
   }
 
   .layout {
-    grid-template-columns: minmax(0, 4fr) minmax(0, 7fr);
-    gap: 48px;
-  }
-
-  .intro {
-    margin-top: 32px;
+    grid-template-columns: minmax(0, 5fr) minmax(0, 7fr);
+    gap: 44px;
   }
 
   .stage {

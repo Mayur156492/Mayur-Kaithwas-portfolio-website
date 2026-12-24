@@ -1,6 +1,15 @@
-import React, { useCallback, useEffect, useState, type ReactNode } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from 'react';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
+import gsap from 'gsap';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
+import { TextDecode } from '../ui/TextDecode';
 import {
   ATLAS_NODES,
   ATLAS_NODE_ORDER,
@@ -29,6 +38,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   onExploreWork,
   onSelectProject,
 }) => {
+  const sectionRef = useRef<HTMLElement>(null);
   const [selectedNode, setSelectedNode] = useState<AtlasNodeId>('overview');
   const [cityFlowDemo, setCityFlowDemo] = useState<CityFlowDemoState>('ready');
   const [optiTriageNoisy, setOptiTriageNoisy] = useState(false);
@@ -40,6 +50,85 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const isOptiTriage = selectedNode === 'optitriage';
   const isClassroom = selectedNode === 'smart-classroom';
   const classroom = SMART_CLASSROOM_DEMO_FRAMES[classroomStage];
+
+  // Lightweight CSS cursor-following #6C8CFF ambient light (zero extra WebGL context or React re-renders)
+  useEffect(() => {
+    const section = sectionRef.current;
+    if (!section || reduceMotion) return;
+
+    const handlePointerMove = (event: PointerEvent) => {
+      if (event.pointerType !== 'mouse') return;
+      const rect = section.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const x = event.clientX - rect.left;
+      const y = event.clientY - rect.top;
+      section.style.setProperty('--hero-glow-x', `${x.toFixed(1)}px`);
+      section.style.setProperty('--hero-glow-y', `${y.toFixed(1)}px`);
+    };
+
+    section.addEventListener('pointermove', handlePointerMove, { passive: true });
+    return () => {
+      section.removeEventListener('pointermove', handlePointerMove);
+    };
+  }, [reduceMotion]);
+
+  // Restored GSAP Hero Entrance Choreography (left editorial column only; never tweens the 3D Atlas)
+  useLayoutEffect(() => {
+    const section = sectionRef.current;
+    if (!section || reduceMotion) return;
+
+    const ctx = gsap.context(() => {
+      const tl = gsap.timeline({
+        defaults: { ease: 'power3.out' },
+      });
+
+      tl.from(
+        '.hero-identity',
+        {
+          y: 14,
+          opacity: 0,
+          duration: 0.65,
+          clearProps: 'transform,opacity',
+        },
+        0.05
+      )
+        .from(
+          '.hero-line',
+          {
+            yPercent: 108,
+            duration: 0.92,
+            stagger: 0.1,
+            ease: 'power4.out',
+            clearProps: 'transform',
+          },
+          0.12
+        )
+        .from(
+          '.hero-copy',
+          {
+            y: 18,
+            opacity: 0,
+            duration: 0.72,
+            clearProps: 'transform,opacity',
+          },
+          0.42
+        )
+        .from(
+          '.hero-cta',
+          {
+            y: 14,
+            opacity: 0,
+            duration: 0.65,
+            clearProps: 'transform,opacity',
+          },
+          0.54
+        );
+    }, section);
+
+    return () => {
+      ctx.revert();
+    };
+  }, [reduceMotion]);
 
   useEffect(() => {
     if (cityFlowDemo !== 'blocked') return;
@@ -70,38 +159,74 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
   return (
     <section
+      ref={sectionRef}
       id="hero-section"
       aria-label="Engineering Atlas hero"
       className={styles.hero}
     >
+      {/* Cursor-following #6C8CFF ambient spotlight (CSS-driven, zero extra WebGL context) */}
+      <div aria-hidden="true" className={styles.cursorGlow} />
+
       <div className={styles.layout}>
-        <div className={styles.intro}>
-          <p className={styles.identity}>MAYUR KAITHWAS</p>
-          <h1 className={styles.headline}>I build intelligent systems.</h1>
-          <p className={styles.description}>
-            I’m a developer working across AI, embedded hardware, and software architecture.
+        {/* Left Column: Restored Original Editorial Identity, Blue Display Headline & CTAs */}
+        <div className="flex flex-col justify-center lg:pt-6">
+          <div className="hero-identity flex flex-wrap items-center gap-x-3 gap-y-2 font-telemetry text-[11px] text-[#A1A8B8] uppercase tracking-[0.14em] mb-6">
+            <span className="inline-flex items-center gap-2 px-2.5 py-1 bg-[#0E1015]/90 border border-[#222428] text-[#F4F5F8]">
+              <span className="w-1.5 h-1.5 bg-[#6C8CFF]" aria-hidden="true" />
+              <TextDecode text="00 // MAYUR KAITHWAS" className="font-medium" />
+            </span>
+            <span className="text-[#444653]" aria-hidden="true">/</span>
+            <span>SYSTEMS ARCHITECT &amp; AI ENGINEER</span>
+          </div>
+
+          <h1 className="font-display font-bold text-[#F4F5F8] text-[clamp(2.65rem,5.2vw,4.9rem)] tracking-[-0.045em] mb-6 leading-[0.9]">
+            <span className="block overflow-hidden pb-1">
+              <span className="hero-line block">I BUILD</span>
+            </span>
+            <span className="block overflow-hidden pb-1">
+              <span className="hero-line block text-[#6C8CFF]">INTELLIGENT</span>
+            </span>
+            <span className="block overflow-hidden pb-1">
+              <span className="hero-line block text-[#F4F5F8]">
+                SYSTEMS<span className="text-[#6C8CFF]">.</span>
+              </span>
+            </span>
+          </h1>
+
+          <p className="hero-copy font-sans text-sm sm:text-base md:text-[17px] text-[#A1A8B8] max-w-lg leading-[1.65] mb-7 font-normal">
+            Developer with a systems-oriented mindset, exploring the intersection of artificial
+            intelligence, embedded hardware, and rigorous engineering to solve complex, real-world
+            problems.
           </p>
-          <div className={styles.introActions}>
+
+          <div className="hero-cta flex flex-wrap items-center gap-3.5">
             <button
               id="hero-explore-work-btn"
               type="button"
               onClick={onExploreWork}
-              className={`${styles.button} ${styles.workButton}`}
+              className="button-solid font-mono text-xs px-6 py-3.5 uppercase tracking-[0.14em] inline-flex items-center gap-2.5 group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6C8CFF]"
             >
-              Explore work <ArrowDown size={16} aria-hidden="true" />
+              <span>EXPLORE WORK</span>
+              <ArrowDown
+                className="w-3.5 h-3.5 text-[#07080B] group-hover:translate-y-0.5 transition-transform"
+                aria-hidden="true"
+              />
             </button>
+
             <a
               id="hero-github-link"
               href="https://github.com/Mayur156492"
               target="_blank"
               rel="noopener noreferrer"
-              className={`${styles.button} ${styles.linkButton}`}
+              className="button-outline font-mono text-xs px-5 py-3.5 uppercase tracking-[0.14em] inline-flex items-center gap-2 text-[#e2e2e5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6C8CFF]"
             >
-              GitHub <ArrowUpRight size={16} aria-hidden="true" />
+              <span>GITHUB</span>
+              <ArrowUpRight className="w-3.5 h-3.5 text-[#6C8CFF]" aria-hidden="true" />
             </a>
           </div>
         </div>
 
+        {/* Right Column: Complete Variant C Interactive Engineering Atlas */}
         <div className={styles.exhibition}>
           <div className={styles.stageHeader}>
             <h2>Engineering Atlas</h2>
