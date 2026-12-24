@@ -54,6 +54,12 @@ export const ATLAS_NODES: Record<AtlasNodeId, AtlasNodeMeta> = {
   },
 };
 
+export const ATLAS_PROJECT_ORDER: AtlasProjectNodeId[] = [
+  'cityflow',
+  'optitriage',
+  'smart-classroom',
+];
+
 export const ATLAS_NODE_ORDER: AtlasNodeId[] = [
   'overview',
   'cityflow',

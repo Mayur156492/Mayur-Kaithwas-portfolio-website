@@ -26,6 +26,7 @@ import type {
   AtlasRendererStatus,
   AtlasRuntimeMetrics,
 } from './atlasTypes';
+import type { ExhibitDemos } from './exhibitDemos';
 
 export interface EngineeringAtlasCallbacks {
   onSelectNode?: (id: AtlasNodeId) => void;
@@ -45,7 +46,8 @@ interface CameraRigState {
 }
 
 /**
- * Production imperative vanilla Three.js controller for the Engineering Atlas.
+ * Production imperative vanilla Three.js controller for the Variant C Engineering Atlas.
+ * - Supports desktop and touch mobile browsers with responsive camera framing and 1.25x touch DPR cap.
  * - Zero per-frame React state updates (metrics read on demand via getMetrics()).
  * - Automatic RAF suspension when offscreen (IntersectionObserver) or tab hidden.
  * - Graceful static fallback on renderer init failure or WebGL context loss.
@@ -69,12 +71,12 @@ export class EngineeringAtlasController {
 
   private rig: CameraRigState;
   private selectedNode: AtlasNodeId;
+  private demos?: ExhibitDemos;
   private hoveredNode: AtlasProjectNodeId | null = null;
   private rafId: number | null = null;
   private lastTimestamp = 0;
   private elapsed = 0;
 
-  // Lightweight runtime telemetry (never triggers React state updates)
   private frameTimeMs = 0;
   private fps = 0;
   private fpsFrames = 0;
@@ -91,12 +93,14 @@ export class EngineeringAtlasController {
 
   constructor(
     container: HTMLElement,
-    initialNode: AtlasNodeId = 'cityflow',
-    callbacks: EngineeringAtlasCallbacks = {}
+    initialNode: AtlasNodeId = 'overview',
+    callbacks: EngineeringAtlasCallbacks = {},
+    demos?: ExhibitDemos
   ) {
     this.container = container;
     this.selectedNode = initialNode;
     this.callbacks = callbacks;
+    this.demos = demos;
     this.isDocumentVisible = document.visibilityState === 'visible';
 
     const preset = ATLAS_CAMERAS[initialNode];
@@ -118,7 +122,6 @@ export class EngineeringAtlasController {
   private init(): void {
     const width = Math.max(this.container.clientWidth, 1);
     const height = Math.max(this.container.clientHeight, 1);
-    const dpr = Math.min(window.devicePixelRatio || 1, 1.75);
 
     let renderer: WebGLRenderer;
     try {
@@ -143,8 +146,6 @@ export class EngineeringAtlasController {
       return;
     }
 
-    renderer.setPixelRatio(dpr);
-    renderer.setSize(width, height, false);
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = PCFShadowMap;
     renderer.toneMapping = ACESFilmicToneMapping;
@@ -163,8 +164,8 @@ export class EngineeringAtlasController {
 
     const camera = new PerspectiveCamera(35, width / height, 0.1, 70);
     this.camera = camera;
+    this.sizeRenderer(renderer, camera, width, height);
 
-    // 4-point Illuminated Architectural Exhibition Lighting Rig
     const hemi = new HemisphereLight('#D6E4FF', '#192234', 1.2);
     scene.add(hemi);
 
@@ -190,7 +191,7 @@ export class EngineeringAtlasController {
     scene.add(rimLight);
 
     const preset = ATLAS_CAMERAS[this.selectedNode];
-    const accentLight = new PointLight(preset.accentHex, 2.2, 9.5, 1.8);
+    const accentLight = new PointLight(preset.accentHex, 4.5, 6.5, 1.8);
     accentLight.position.set(...preset.lightPos);
     scene.add(accentLight);
     this.accentLight = accentLight;
@@ -223,6 +224,22 @@ export class EngineeringAtlasController {
     this.callbacks.onFallbackChange?.(false);
     this.renderFrame(0);
     this.syncLoop();
+  }
+
+  private sizeRenderer(
+    renderer: WebGLRenderer,
+    camera: PerspectiveCamera,
+    width: number,
+    height: number
+  ): void {
+    const touch =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: coarse)').matches;
+    camera.aspect = width / height;
+    camera.zoom = Math.min(1, camera.aspect / (touch ? 1.67 : 1.55));
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, touch ? 1.25 : 1.75));
+    renderer.setSize(width, height, false);
   }
 
   private applyRig(): void {
@@ -310,7 +327,8 @@ export class EngineeringAtlasController {
     this.renderFrame(dt);
 
     if (rawDtMs > 0 && rawDtMs < 250) {
-      this.frameTimeMs = this.frameTimeMs === 0 ? rawDtMs : this.frameTimeMs * 0.85 + rawDtMs * 0.15;
+      this.frameTimeMs =
+        this.frameTimeMs === 0 ? rawDtMs : this.frameTimeMs * 0.85 + rawDtMs * 0.15;
     }
     this.fpsFrames += 1;
     const windowMs = now - this.fpsWindowStart;
@@ -334,12 +352,20 @@ export class EngineeringAtlasController {
     ) {
       return;
     }
-    this.graph.update(this.elapsed, dt, this.selectedNode, this.hoveredNode);
+    this.graph.update(this.elapsed, dt, this.selectedNode, this.hoveredNode, this.demos);
     this.applyRig();
     this.renderer.render(this.scene, this.camera);
   }
 
+  public setDemos(demos?: ExhibitDemos): void {
+    this.demos = demos;
+    if (this.rafId === null) {
+      this.renderFrame(0);
+    }
+  }
+
   public focusNode(nodeId: AtlasNodeId): void {
+    if (this.selectedNode === nodeId) return;
     const preset = ATLAS_CAMERAS[nodeId];
     if (!preset) return;
     this.selectedNode = nodeId;
@@ -389,10 +415,7 @@ export class EngineeringAtlasController {
     if (!this.renderer || !this.camera || this.isDisposed) return;
     const w = Math.max(this.container.clientWidth, 1);
     const h = Math.max(this.container.clientHeight, 1);
-    this.camera.aspect = w / h;
-    this.camera.updateProjectionMatrix();
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-    this.renderer.setSize(w, h, false);
+    this.sizeRenderer(this.renderer, this.camera, w, h);
     if (this.rafId === null) this.renderFrame(0);
   };
 
@@ -424,11 +447,11 @@ export class EngineeringAtlasController {
     const nx = ((e.clientX - r.left) / r.width) * 2 - 1;
     const ny = -(((e.clientY - r.top) / r.height) * 2 - 1);
     this.pointerNdc.set(nx, ny);
-    this.parallaxTarget.set(nx, ny);
+    if (e.pointerType === 'mouse') this.parallaxTarget.set(nx, ny);
   }
 
   private handlePointerMove = (e: PointerEvent): void => {
-    if (!this.renderer || !this.canRun()) return;
+    if (!this.renderer || !this.canRun() || e.pointerType === 'touch') return;
     this.updatePointer(e);
     const picked = this.pickNode();
     if (picked !== this.hoveredNode) {

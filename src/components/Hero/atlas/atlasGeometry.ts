@@ -2,21 +2,46 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   CylinderGeometry,
+  EdgesGeometry,
   Group,
   InstancedMesh,
   Line,
+  LineBasicMaterial,
   LineSegments,
   Mesh,
+  MeshBasicMaterial,
+  type MeshStandardMaterial,
   Object3D,
   PlaneGeometry,
   RingGeometry,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
   TorusGeometry,
   Vector3,
   type Scene,
 } from 'three';
+import { ATLAS_NODES, ATLAS_PROJECT_ORDER } from './atlasData';
 import type { AtlasMaterialBundle } from './atlasMaterials';
 import type { AtlasNodeId, AtlasProjectNodeId } from './atlasTypes';
+import {
+  CITY_FLOW_BYPASS,
+  CITY_FLOW_DEMO_FRAMES,
+  CITY_FLOW_MAIN_ROUTE,
+} from './cityFlowDemo';
+import type { ExhibitDemos } from './exhibitDemos';
+import {
+  OPTI_TRIAGE_NOISE_COLOR,
+  OPTI_TRIAGE_TRACE_SAMPLES,
+  sampleOptiTriageTrace,
+} from './optiTriageDemo';
+import {
+  CLASSROOM_ALERT_COLOR,
+  CLASSROOM_MOTOR_COLOR,
+  SMART_CLASSROOM_DEMO_FRAMES,
+} from './smartClassroomDemo';
 
 export interface AtlasCameraPreset {
   position: [number, number, number];
@@ -33,26 +58,26 @@ export const ATLAS_WORLD_POSITIONS: Record<AtlasProjectNodeId, [number, number, 
 
 export const ATLAS_CAMERAS: Record<AtlasNodeId, AtlasCameraPreset> = {
   overview: {
-    position: [0.25, 9.8, 16.4],
-    target: [0.1, 0.2, -0.55],
+    position: [-0.85, 15.7, 10.45],
+    target: [-0.45, 0.15, 0.05],
     lightPos: [0, 4.2, 0],
     accentHex: '#6C8CFF',
   },
   cityflow: {
-    position: [-9.8, 6.0, 8.2],
-    target: [-4.65, 0.45, 2.4],
+    position: [-9.0, 9.2, 9.6],
+    target: [-4.9, 0.36, 2.72],
     lightPos: [-4.7, 3.4, 2.5],
     accentHex: '#00E5FF',
   },
   optitriage: {
-    position: [9.5, 4.6, 6.2],
-    target: [5.05, 0.72, 1.0],
+    position: [7.85, 4.7, 7.5],
+    target: [5.1, 0.86, 1.04],
     lightPos: [5.1, 3.2, 1.1],
     accentHex: '#34D399',
   },
   'smart-classroom': {
-    position: [-0.45, 3.85, -1.05],
-    target: [-0.2, 0.45, -5.45],
+    position: [0.25, 4.75, -0.15],
+    target: [-0.2, 0.52, -5.46],
     lightPos: [-0.2, 2.8, -5.5],
     accentHex: '#F59E0B',
   },
@@ -65,7 +90,8 @@ export interface AtlasSceneGraph {
     elapsed: number,
     dt: number,
     selectedNode: AtlasNodeId,
-    hoveredNode: AtlasProjectNodeId | null
+    hoveredNode: AtlasProjectNodeId | null,
+    demos?: ExhibitDemos
   ) => void;
   dispose: () => void;
 }
@@ -84,6 +110,7 @@ interface TracePulseSpec {
   to: Vector3;
   speed: number;
   phase: number;
+  circuit: 'sensor' | 'buzzer' | 'motor';
 }
 
 export function buildAtlasSceneGraph(
@@ -110,7 +137,7 @@ export function buildAtlasSceneGraph(
     b: Vector3,
     y: number,
     width: number,
-    railMat: typeof materials.accentSmartClassroom
+    railMat: MeshStandardMaterial
   ) => {
     const dx = b.x - a.x;
     const dz = b.z - a.z;
@@ -130,10 +157,11 @@ export function buildAtlasSceneGraph(
     rail.position.set(mx, y + 0.028, mz);
     rail.rotation.y = angle;
     parent.add(rail);
+    return rail;
   };
 
   // ---------------------------------------------------------------------------
-  // 0. MATTE EXHIBITION FLOOR + RESTRAINED TECHNICAL GRID
+  // 0. MATTE EXHIBITION FLOOR + RESTRAINED GRID + UNIFIED OVERVIEW PLATFORM
   // ---------------------------------------------------------------------------
   const floor = new Mesh(track(new PlaneGeometry(42, 42)), materials.floorMatte);
   floor.rotation.x = -Math.PI / 2;
@@ -152,13 +180,65 @@ export function buildAtlasSceneGraph(
   root.add(new LineSegments(gridGeo, materials.gridLine));
 
   const conduitPts: number[] = [];
-  for (const pid of ['cityflow', 'optitriage', 'smart-classroom'] as const) {
+  for (const pid of ATLAS_PROJECT_ORDER) {
     const [tx, , tz] = ATLAS_WORLD_POSITIONS[pid];
     conduitPts.push(0, 0.03, 0, tx, 0.03, tz);
   }
   const conduitGeo = track(new BufferGeometry());
   conduitGeo.setAttribute('position', new BufferAttribute(new Float32Array(conduitPts), 3));
   root.add(new LineSegments(conduitGeo, materials.conduitLine));
+
+  // Unified exhibition table, colored connecting traces, and exhibit nameplates (Overview only)
+  const overviewStage = new Group();
+  const nameplates: SpriteMaterial[] = [];
+
+  const tableGeometry = track(new BoxGeometry(15.65, 0.18, 12.8));
+  const table = new Mesh(tableGeometry, materials.plinthBase);
+  table.position.set(-0.18, -0.085, -0.94);
+  table.receiveShadow = true;
+  const tableEdges = new LineSegments(track(new EdgesGeometry(tableGeometry)), materials.conduitLine);
+  tableEdges.position.copy(table.position);
+  overviewStage.add(table, tableEdges);
+
+  const wireMaterials = {
+    cityflow: materials.accentCityFlowEmergency,
+    optitriage: materials.accentOptiTriage,
+    'smart-classroom': materials.accentSmartClassroom,
+  };
+  const labelHeights = { cityflow: 2.5, optitriage: 2.12, 'smart-classroom': 1.72 };
+  const labelDepthOffsets = { cityflow: -2.25, optitriage: -1.95, 'smart-classroom': 0 };
+
+  for (const id of ATLAS_PROJECT_ORDER) {
+    const [x, , z] = ATLAS_WORLD_POSITIONS[id];
+    addBusChannel(overviewStage, new Vector3(), new Vector3(x, 0, z), 0.027, 0.19, wireMaterials[id]);
+
+    const node = ATLAS_NODES[id];
+    const canvas = document.createElement('canvas');
+    canvas.width = 432;
+    canvas.height = 76;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) continue;
+    ctx.fillStyle = '#101722';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.fillStyle = node.accentHex;
+    ctx.fillRect(0, 0, 8, canvas.height);
+    ctx.font = '600 50px monospace';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'center';
+    ctx.fillStyle = '#F4F5F8';
+    ctx.fillText(node.shortLabel, 220, 38, 398);
+
+    const map = new CanvasTexture(canvas);
+    map.colorSpace = SRGBColorSpace;
+    const material = new SpriteMaterial({ map, toneMapped: false, depthTest: false, depthWrite: false });
+    const label = new Sprite(material);
+    label.position.set(x, labelHeights[id], z + labelDepthOffsets[id]);
+    label.scale.set(3.65, 0.64, 1);
+    label.renderOrder = 1;
+    overviewStage.add(label);
+    nameplates.push(material);
+  }
+  root.add(overviewStage);
 
   // ---------------------------------------------------------------------------
   // CENTRAL ARCHITECTURAL HUB (0, 0, 0)
@@ -193,7 +273,7 @@ export function buildAtlasSceneGraph(
   coreGroup.add(coreRing);
 
   // ---------------------------------------------------------------------------
-  // EXHIBIT 01: CITYFLOW COMMAND — LIVING SMART CITY
+  // EXHIBIT 01: CITYFLOW COMMAND — BLOCKAGE & REROUTING SIMULATION
   // ---------------------------------------------------------------------------
   const cityGroup = new Group();
   cityGroup.position.set(...ATLAS_WORLD_POSITIONS.cityflow);
@@ -216,14 +296,6 @@ export function buildAtlasSceneGraph(
   roadDeck.position.y = 0.325;
   roadDeck.receiveShadow = true;
   cityGroup.add(roadDeck);
-
-  const emergEastWest = new Mesh(track(new BoxGeometry(4.52, 0.016, 0.16)), materials.accentCityFlowEmergency);
-  emergEastWest.position.set(0, 0.345, 0.0);
-  cityGroup.add(emergEastWest);
-
-  const emergNorthSouth = new Mesh(track(new BoxGeometry(0.16, 0.016, 2.3)), materials.accentCityFlowEmergency);
-  emergNorthSouth.position.set(0.0, 0.345, 1.15);
-  cityGroup.add(emergNorthSouth);
 
   const lanePts: number[] = [];
   for (const offset of [-1.42, 1.42]) {
@@ -336,18 +408,37 @@ export function buildAtlasSceneGraph(
   const trafficMesh = new InstancedMesh(unitBox, materials.accentCityFlow, trafficSpecs.length);
   cityGroup.add(trafficMesh);
 
-  const anomalyCenterRing = new Mesh(track(new RingGeometry(0.16, 0.22, 32)), materials.accentCityFlow);
-  anomalyCenterRing.rotation.x = -Math.PI / 2;
-  anomalyCenterRing.position.set(0, 0.362, 0);
-  cityGroup.add(anomalyCenterRing);
+  const routeMaterial = new MeshBasicMaterial({ color: '#00E5FF', toneMapped: false });
+  const incidentMaterial = new MeshBasicMaterial({ color: '#FFB450', toneMapped: false });
 
-  const anomalyRing = new Mesh(track(new RingGeometry(0.28, 0.34, 32)), materials.accentCityFlowEmergency);
-  anomalyRing.rotation.x = -Math.PI / 2;
-  anomalyRing.position.set(0, 0.364, 0);
-  cityGroup.add(anomalyRing);
+  const createDemoRoute = (junctions: typeof CITY_FLOW_MAIN_ROUTE, material: MeshBasicMaterial) =>
+    junctions.slice(1).map((end, index) => {
+      const start = junctions[index];
+      const worldX = (x: number) => (x < 380 ? ((x - 380) * 1.42) / 260 : ((x - 380) * 1.42) / 300);
+      const worldZ = (y: number) => ((y - 240) * 1.42) / 120;
+      const x = worldX(start.x);
+      const z = worldZ(start.y);
+      const dx = worldX(end.x) - x;
+      const dz = worldZ(end.y) - z;
+      const length = Math.hypot(dx, dz);
+      const mesh = new Mesh(unitBox, material);
+      mesh.rotation.y = Math.atan2(dx, dz);
+      cityGroup.add(mesh);
+      return { mesh, x, z, dx, dz, length };
+    });
+
+  const mainRoute = createDemoRoute(CITY_FLOW_MAIN_ROUTE, routeMaterial);
+  const bypassRoute = createDemoRoute(CITY_FLOW_BYPASS, routeMaterial);
+  const bypassLength = bypassRoute.reduce((length, segment) => length + segment.length, 0);
+  let routeProgress = 0;
+
+  const blockage = new Mesh(track(new RingGeometry(0.23, 0.32, 32)), incidentMaterial);
+  blockage.rotation.x = -Math.PI / 2;
+  blockage.position.set(0, 0.41, 0);
+  cityGroup.add(blockage);
 
   // ---------------------------------------------------------------------------
-  // EXHIBIT 02: OPTITRIAGE — PHYSICAL SIGNAL LABORATORY
+  // EXHIBIT 02: OPTITRIAGE — SIGNAL-NOISE & WITHHELD-READING SIMULATION
   // ---------------------------------------------------------------------------
   const optiGroup = new Group();
   optiGroup.position.set(...ATLAS_WORLD_POSITIONS.optitriage);
@@ -466,7 +557,7 @@ export function buildAtlasSceneGraph(
   scopeScreen.position.set(0, 1.48, -0.89);
   optiGroup.add(scopeScreen);
 
-  const waveSamples = 56;
+  const waveSamples = OPTI_TRIAGE_TRACE_SAMPLES;
   const wavePositions = new Float32Array(waveSamples * 3);
   const waveGeo = track(new BufferGeometry());
   const waveAttr = new BufferAttribute(wavePositions, 3);
@@ -475,13 +566,22 @@ export function buildAtlasSceneGraph(
   waveLine.position.set(0, 1.48, -0.85);
   optiGroup.add(waveLine);
 
+  const warningTrace = new LineBasicMaterial({ color: OPTI_TRIAGE_NOISE_COLOR, toneMapped: false });
+  const qualityLight = new Mesh<BufferGeometry, MeshStandardMaterial | MeshBasicMaterial>(
+    unitBox,
+    materials.accentOptiTriage
+  );
+  qualityLight.position.set(0.98, 1.05, -0.88);
+  qualityLight.scale.set(0.31, 0.045, 0.035);
+  optiGroup.add(qualityLight);
+
   const optiCalRing = new Mesh(track(new TorusGeometry(0.84, 0.018, 8, 48)), materials.accentOptiTriage);
   optiCalRing.rotation.x = Math.PI / 2;
   optiCalRing.position.set(0, 0.72, 0.22);
   optiGroup.add(optiCalRing);
 
   // ---------------------------------------------------------------------------
-  // EXHIBIT 03: SMART CLASSROOM — ENGINEERED EMBEDDED TESTBENCH
+  // EXHIBIT 03: SMART CLASSROOM — TEMPERATURE, BUZZER & MOTOR SIMULATION
   // ---------------------------------------------------------------------------
   const roomGroup = new Group();
   roomGroup.position.set(...ATLAS_WORLD_POSITIONS['smart-classroom']);
@@ -588,7 +688,10 @@ export function buildAtlasSceneGraph(
   motorHousing.castShadow = true;
   roomGroup.add(motorHousing);
 
-  const motorRing = new Mesh(track(new TorusGeometry(0.49, 0.024, 8, 32)), materials.accentSmartClassroom);
+  const motorRing = new Mesh<BufferGeometry, MeshStandardMaterial | MeshBasicMaterial>(
+    track(new TorusGeometry(0.49, 0.024, 8, 32)),
+    materials.accentSmartClassroom
+  );
   motorRing.rotation.x = Math.PI / 2;
   motorRing.position.set(1.16, 0.9, -0.45);
   roomGroup.add(motorRing);
@@ -604,17 +707,32 @@ export function buildAtlasSceneGraph(
   fanRotor.add(blade2);
   roomGroup.add(fanRotor);
 
-  const busPaths: Array<[Vector3, Vector3]> = [
-    [new Vector3(-1.28, 0, -0.65), new Vector3(-0.82, 0, -0.28)],
-    [new Vector3(-0.22, 0, -0.63), new Vector3(-0.22, 0, -0.28)],
-    [new Vector3(0.48, 0, 0.52), new Vector3(0.72, 0, 0.72)],
-    [new Vector3(1.16, 0, 0.52), new Vector3(1.16, 0, -0.05)],
+  const buzzerLight = new MeshBasicMaterial({ color: CLASSROOM_ALERT_COLOR, toneMapped: false });
+  const motorLight = new MeshBasicMaterial({ color: CLASSROOM_MOTOR_COLOR, toneMapped: false });
+  const buzzer = new Mesh(track(new CylinderGeometry(0.23, 0.25, 0.16, 24)), materials.buildingDark);
+  buzzer.position.set(-1.36, 0.43, 0.76);
+  buzzer.castShadow = true;
+  const buzzerRing = new Mesh<BufferGeometry, MeshStandardMaterial | MeshBasicMaterial>(
+    track(new TorusGeometry(0.22, 0.028, 8, 28)),
+    materials.buildingMid
+  );
+  buzzerRing.position.set(-1.36, 0.53, 0.76);
+  buzzerRing.rotation.x = Math.PI / 2;
+  roomGroup.add(buzzer, buzzerRing);
+
+  const busPaths: Array<[Vector3, Vector3, TracePulseSpec['circuit']]> = [
+    [new Vector3(-1.28, 0, -0.65), new Vector3(-0.82, 0, -0.28), 'sensor'],
+    [new Vector3(-0.22, 0, -0.63), new Vector3(-0.22, 0, -0.28), 'sensor'],
+    [new Vector3(0.48, 0, 0.52), new Vector3(0.72, 0, 0.72), 'motor'],
+    [new Vector3(1.16, 0, 0.52), new Vector3(1.16, 0, -0.05), 'motor'],
+    [new Vector3(-0.85, 0, 0.68), new Vector3(-1.36, 0, 0.76), 'buzzer'],
   ];
   const tracePulses: TracePulseSpec[] = [];
-  busPaths.forEach(([a, b], idx) => {
-    addBusChannel(roomGroup, a, b, 0.33, 0.1, materials.accentSmartClassroom);
-    tracePulses.push({ from: a, to: b, speed: 0.52 + idx * 0.08, phase: idx * 0.25 });
-    tracePulses.push({ from: a, to: b, speed: 0.52 + idx * 0.08, phase: idx * 0.25 + 0.5 });
+  const classroomRails = busPaths.map(([a, b, circuit], idx) => {
+    const rail = addBusChannel(roomGroup, a, b, 0.33, 0.1, materials.accentSmartClassroom);
+    tracePulses.push({ from: a, to: b, circuit, speed: 0.52 + idx * 0.08, phase: idx * 0.25 });
+    tracePulses.push({ from: a, to: b, circuit, speed: 0.52 + idx * 0.08, phase: idx * 0.25 + 0.5 });
+    return { rail, circuit };
   });
 
   const pulseMesh = new InstancedMesh(unitBox, materials.accentSmartClassroom, tracePulses.length);
@@ -629,10 +747,15 @@ export function buildAtlasSceneGraph(
     elapsed: number,
     dt: number,
     selectedNode: AtlasNodeId,
-    hoveredNode: AtlasProjectNodeId | null
+    hoveredNode: AtlasProjectNodeId | null,
+    demos?: ExhibitDemos
   ) => {
+    overviewStage.visible = selectedNode === 'overview';
     coreRing.rotation.z = elapsed * 0.22;
 
+    // 1. CityFlow blockage & bypass rerouting
+    const demoFrame = demos ? CITY_FLOW_DEMO_FRAMES[demos.cityFlow] : CITY_FLOW_DEMO_FRAMES.ready;
+    const blocked = selectedNode === 'cityflow' && demoFrame.anomalyGlow > 0;
     for (let i = 0; i < trafficSpecs.length; i++) {
       const s = trafficSpecs[i];
       const pos = (((elapsed * s.speed + s.phase) % (s.span * 2)) - s.span) * s.dir;
@@ -643,42 +766,77 @@ export function buildAtlasSceneGraph(
         dummy.position.set(s.laneOffset, 0.375, pos);
         dummy.scale.set(0.07, 0.055, 0.18);
       }
+      if (blocked && Math.abs(s.laneOffset) < 0.2) dummy.scale.setScalar(0);
       dummy.rotation.set(0, 0, 0);
       dummy.updateMatrix();
       trafficMesh.setMatrixAt(i, dummy.matrix);
     }
     trafficMesh.instanceMatrix.needsUpdate = true;
 
-    const ringCycle = (elapsed * 0.55) % 1;
-    const ringScale = 0.85 + ringCycle * 1.65;
-    anomalyRing.scale.set(ringScale, ringScale, 1);
+    blockage.visible = blocked;
+    for (const segment of mainRoute) {
+      segment.mesh.visible = !blocked;
+      segment.mesh.position.set(segment.x + segment.dx / 2, 0.36, segment.z + segment.dz / 2);
+      segment.mesh.scale.set(0.1, 0.02, segment.length + 0.1);
+    }
 
+    const target = blocked ? demoFrame.aStarDrawProgress : 0;
+    routeProgress = target === 0 ? 0 : Math.min(target, routeProgress + dt * 2.1);
+    let remaining = routeProgress * bypassLength;
+    for (const segment of bypassRoute) {
+      const fraction = Math.min(1, remaining / segment.length);
+      segment.mesh.visible = fraction > 0;
+      segment.mesh.position.set(
+        segment.x + (segment.dx * fraction) / 2,
+        0.37,
+        segment.z + (segment.dz * fraction) / 2
+      );
+      segment.mesh.scale.set(0.13, 0.025, segment.length * fraction + 0.08);
+      remaining = Math.max(0, remaining - segment.length);
+    }
+
+    // 2. OptiTriage signal-noise & quality gate
+    const noisy = selectedNode === 'optitriage' && demos?.optiTriageNoisy === true;
     optiCalRing.rotation.z = elapsed * 0.3;
+    waveLine.material = noisy ? warningTrace : materials.wireOptiTriage;
+    qualityLight.material = noisy ? incidentMaterial : materials.accentOptiTriage;
     for (let s = 0; s < waveSamples; s++) {
       const u = s / (waveSamples - 1);
-      const x = (u - 0.5) * 2.18;
-      const phase = (u * 2.1 - elapsed * 0.6) % 1;
-      const w = phase < 0 ? phase + 1 : phase;
-      let y = 0;
-      if (w > 0.42 && w < 0.46) y = -0.09;
-      else if (w >= 0.46 && w < 0.51) y = 0.31 * Math.sin(((w - 0.46) / 0.05) * Math.PI);
-      else if (w >= 0.51 && w < 0.55) y = -0.13;
-      else y = Math.sin(u * Math.PI * 8 + elapsed * 2.0) * 0.025;
       const idx = s * 3;
-      wavePositions[idx] = x;
-      wavePositions[idx + 1] = y;
+      wavePositions[idx] = (u - 0.5) * 2.18;
+      wavePositions[idx + 1] = sampleOptiTriageTrace(u, elapsed, noisy);
       wavePositions[idx + 2] = 0;
     }
     waveAttr.needsUpdate = true;
 
-    fanRotor.rotation.y += dt * 3.2;
+    // 3. Smart Classroom threshold-gated buzzer & fan motor
+    const classroom = demos
+      ? SMART_CLASSROOM_DEMO_FRAMES[demos.smartClassroom]
+      : SMART_CLASSROOM_DEMO_FRAMES.idle;
+    buzzerRing.material = classroom.isFireAlert ? buzzerLight : materials.buildingMid;
+    motorRing.material = classroom.isMotorRunning ? motorLight : materials.brushedMetal;
+    l293dStripe.material = classroom.isMotorRunning
+      ? materials.accentSmartClassroom
+      : materials.buildingMid;
+    if (classroom.isMotorRunning) fanRotor.rotation.y += dt * 7.2;
+    else fanRotor.rotation.y = 0;
+    for (const { rail, circuit } of classroomRails) {
+      rail.visible =
+        circuit === 'sensor' ||
+        (circuit === 'buzzer' ? classroom.isFireAlert : classroom.isMotorRunning);
+    }
+
     for (let i = 0; i < tracePulses.length; i++) {
       const p = tracePulses[i];
       const t = (elapsed * p.speed + p.phase) % 1;
       tempVec.lerpVectors(p.from, p.to, t);
       dummy.position.set(tempVec.x, 0.38, tempVec.z);
       dummy.rotation.set(0, 0, 0);
-      dummy.scale.set(0.085, 0.045, 0.085);
+      const active =
+        p.circuit === 'sensor' ||
+        (p.circuit === 'buzzer' ? classroom.isFireAlert : classroom.isMotorRunning);
+      if (active) dummy.scale.set(0.085, 0.045, 0.085);
+      else dummy.scale.setScalar(0);
       dummy.updateMatrix();
       pulseMesh.setMatrixAt(i, dummy.matrix);
     }
@@ -701,6 +859,15 @@ export function buildAtlasSceneGraph(
     dispose: () => {
       scene.remove(root);
       for (const g of geometries) g.dispose();
+      for (const material of nameplates) {
+        material.map?.dispose();
+        material.dispose();
+      }
+      routeMaterial.dispose();
+      incidentMaterial.dispose();
+      warningTrace.dispose();
+      buzzerLight.dispose();
+      motorLight.dispose();
     },
   };
 }
