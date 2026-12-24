@@ -35,51 +35,51 @@ export interface AtlasMaterialBundle {
  */
 export function createAtlasMaterials(): AtlasMaterialBundle {
   const floorMatte = new MeshStandardMaterial({
-    color: '#0A0E16',
+    color: '#07090F',
     roughness: 0.94,
     metalness: 0.06,
   });
 
   const plinthBase = new MeshStandardMaterial({
-    color: '#171D2A',
-    roughness: 0.58,
-    metalness: 0.36,
+    color: '#111621',
+    roughness: 0.46,
+    metalness: 0.48,
   });
 
   const plinthTrim = new MeshStandardMaterial({
-    color: '#3B4861',
-    roughness: 0.4,
-    metalness: 0.64,
+    color: '#344054',
+    roughness: 0.3,
+    metalness: 0.76,
   });
 
   const roadAsphalt = new MeshStandardMaterial({
-    color: '#101622',
-    roughness: 0.84,
-    metalness: 0.14,
+    color: '#0D121C',
+    roughness: 0.82,
+    metalness: 0.18,
   });
 
   const buildingLight = new MeshStandardMaterial({
-    color: '#5B6B84',
-    roughness: 0.46,
-    metalness: 0.44,
+    color: '#4B586E',
+    roughness: 0.38,
+    metalness: 0.56,
   });
 
   const buildingMid = new MeshStandardMaterial({
-    color: '#3D4B63',
-    roughness: 0.52,
-    metalness: 0.44,
+    color: '#2C3648',
+    roughness: 0.44,
+    metalness: 0.54,
   });
 
   const buildingDark = new MeshStandardMaterial({
-    color: '#20293A',
-    roughness: 0.48,
-    metalness: 0.5,
+    color: '#161C28',
+    roughness: 0.4,
+    metalness: 0.62,
   });
 
   const brushedMetal = new MeshStandardMaterial({
-    color: '#95A5BC',
-    roughness: 0.28,
-    metalness: 0.85,
+    color: '#B2C2D8',
+    roughness: 0.22,
+    metalness: 0.9,
   });
 
   const pcbSubstrate = new MeshStandardMaterial({

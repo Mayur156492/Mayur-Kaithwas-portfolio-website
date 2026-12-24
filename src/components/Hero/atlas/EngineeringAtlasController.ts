@@ -170,15 +170,15 @@ export class EngineeringAtlasController {
     this.renderer = renderer;
 
     const scene = new Scene();
-    scene.background = new Color('#0A0E16');
-    scene.fog = new FogExp2('#0A0E16', 0.024);
+    scene.background = new Color('#07090F');
+    scene.fog = new FogExp2('#07090F', 0.022);
 
     // Procedural studio softbox IBL for crisp brushed-metal & anodized-bevel reflections
     const pmrem = new PMREMGenerator(renderer);
     const roomEnv = new RoomEnvironment();
     this.envRenderTarget = pmrem.fromScene(roomEnv, 0.04);
     scene.environment = this.envRenderTarget.texture;
-    scene.environmentIntensity = 0.52;
+    scene.environmentIntensity = 0.85;
     roomEnv.dispose();
     pmrem.dispose();
 
@@ -188,11 +188,11 @@ export class EngineeringAtlasController {
     this.camera = camera;
     this.sizeRenderer(renderer, camera, width, height);
 
-    const hemi = new HemisphereLight('#DCE8FF', '#141B2B', 0.95);
+    const hemi = new HemisphereLight('#DCE8FF', '#0E1422', 0.72);
     scene.add(hemi);
 
-    const keyLight = new DirectionalLight('#F8FAFC', 2.05);
-    keyLight.position.set(10, 16, 11);
+    const keyLight = new DirectionalLight('#FFFFFF', 2.35);
+    keyLight.position.set(11, 15, 10);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
     keyLight.shadow.camera.near = 2;
@@ -204,12 +204,12 @@ export class EngineeringAtlasController {
     keyLight.shadow.bias = -0.0008;
     scene.add(keyLight);
 
-    const fillLight = new DirectionalLight('#93C5FD', 0.78);
-    fillLight.position.set(-12, 8, 6);
+    const fillLight = new DirectionalLight('#A5C4FF', 0.62);
+    fillLight.position.set(-12, 7, 6);
     scene.add(fillLight);
 
-    const rimLight = new DirectionalLight('#6C8CFF', 0.75);
-    rimLight.position.set(0, 9, -14);
+    const rimLight = new DirectionalLight('#7B9BFF', 0.9);
+    rimLight.position.set(2, 8, -14);
     scene.add(rimLight);
 
     const preset = ATLAS_CAMERAS[this.selectedNode];

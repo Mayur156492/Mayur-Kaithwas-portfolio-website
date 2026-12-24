@@ -1,4 +1,5 @@
 import {
+  AdditiveBlending,
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
@@ -57,8 +58,8 @@ export const ATLAS_WORLD_POSITIONS: Record<AtlasProjectNodeId, [number, number, 
 
 export const ATLAS_CAMERAS: Record<AtlasNodeId, AtlasCameraPreset> = {
   overview: {
-    position: [-0.85, 16.4, 10.65],
-    target: [-0.35, 0.15, -0.35],
+    position: [-0.75, 17.0, 11.4],
+    target: [-0.25, 0.15, -0.7],
     lightPos: [0, 4.2, 0],
     accentHex: '#6C8CFF',
   },
@@ -176,7 +177,8 @@ export function buildAtlasSceneGraph(
   }
   const gridGeo = track(new BufferGeometry());
   gridGeo.setAttribute('position', new BufferAttribute(new Float32Array(gridPts), 3));
-  root.add(new LineSegments(gridGeo, materials.gridLine));
+  const floorGrid = new LineSegments(gridGeo, materials.gridLine);
+  root.add(floorGrid);
 
   const conduitPts: number[] = [];
   for (const pid of ATLAS_PROJECT_ORDER) {
@@ -185,7 +187,8 @@ export function buildAtlasSceneGraph(
   }
   const conduitGeo = track(new BufferGeometry());
   conduitGeo.setAttribute('position', new BufferAttribute(new Float32Array(conduitPts), 3));
-  root.add(new LineSegments(conduitGeo, materials.conduitLine));
+  const floorConduits = new LineSegments(conduitGeo, materials.conduitLine);
+  root.add(floorConduits);
 
   // Unified exhibition stage: vignetted brushed-graphite surface with etched calibration
   // rings, sector markers (01-03), baked contact shadows, conduits, and minimal callout pins.
@@ -213,17 +216,33 @@ export function buildAtlasSceneGraph(
     const hubX = toPxX(0);
     const hubY = toPxY(0);
 
-    // 1. Subtle brushed-graphite diagonal studio sheen
-    const baseGrad = ctx.createLinearGradient(0, 0, size, size);
-    baseGrad.addColorStop(0, '#141B29');
-    baseGrad.addColorStop(0.42, '#1D2536');
-    baseGrad.addColorStop(0.72, '#232D42');
-    baseGrad.addColorStop(1, '#121824');
+    // 1. Rich brushed-graphite diagonal studio sheen (strong specular highlight near bottom-right)
+    const baseGrad = ctx.createLinearGradient(size * 0.1, size * 0.05, size * 0.92, size * 0.95);
+    baseGrad.addColorStop(0, '#0E131D');
+    baseGrad.addColorStop(0.38, '#171E2C');
+    baseGrad.addColorStop(0.68, '#283244');
+    baseGrad.addColorStop(0.84, '#3F4B60');
+    baseGrad.addColorStop(1, '#111622');
     ctx.fillStyle = baseGrad;
     ctx.fillRect(0, 0, size, size);
 
-    // Subtle directional brushed grain lines
-    ctx.strokeStyle = 'rgba(220, 232, 255, 0.018)';
+    // Soft studio specular pool near bottom-right brushed surface
+    const sheenPool = ctx.createRadialGradient(
+      size * 0.76,
+      size * 0.78,
+      size * 0.02,
+      size * 0.72,
+      size * 0.74,
+      size * 0.34
+    );
+    sheenPool.addColorStop(0, 'rgba(220, 232, 250, 0.24)');
+    sheenPool.addColorStop(0.5, 'rgba(180, 198, 224, 0.08)');
+    sheenPool.addColorStop(1, 'rgba(180, 198, 224, 0)');
+    ctx.fillStyle = sheenPool;
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle directional brushed aluminum micro-grain
+    ctx.strokeStyle = 'rgba(235, 244, 255, 0.028)';
     ctx.lineWidth = 1;
     for (let y = 0; y < size; y += 3) {
       ctx.beginPath();
@@ -321,19 +340,19 @@ export function buildAtlasSceneGraph(
       0.76
     );
 
-    // 6. Soft outer vignette so the stage melts seamlessly into the #0A0E16 studio backdrop
+    // 6. Soft outer vignette so the stage melts seamlessly into the #07090F obsidian backdrop
     ctx.globalCompositeOperation = 'destination-in';
     const maskGrad = ctx.createRadialGradient(
       size * 0.5,
       size * 0.52,
-      size * 0.22,
+      size * 0.2,
       size * 0.5,
       size * 0.52,
-      size * 0.52
+      size * 0.49
     );
     maskGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
-    maskGrad.addColorStop(0.68, 'rgba(255, 255, 255, 0.96)');
-    maskGrad.addColorStop(0.86, 'rgba(255, 255, 255, 0.45)');
+    maskGrad.addColorStop(0.62, 'rgba(255, 255, 255, 0.94)');
+    maskGrad.addColorStop(0.82, 'rgba(255, 255, 255, 0.36)');
     maskGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
     ctx.fillStyle = maskGrad;
     ctx.fillRect(0, 0, size, size);
@@ -369,19 +388,60 @@ export function buildAtlasSceneGraph(
     'smart-classroom': materials.accentSmartClassroom,
   };
   const labelPositions: Record<AtlasProjectNodeId, [number, number, number]> = {
-    cityflow: [-4.7, 2.55, 0.05],
-    optitriage: [5.1, 2.35, -0.95],
-    'smart-classroom': [-0.2, 1.82, -5.5],
+    cityflow: [-4.7, 2.75, 0.05],
+    optitriage: [5.1, 2.55, -0.95],
+    'smart-classroom': [-0.2, 2.58, -6.05],
   };
   const pinTargets: Record<AtlasProjectNodeId, [number, number, number]> = {
     cityflow: [-4.7, 0.45, 0.05],
     optitriage: [5.1, 0.55, -0.95],
-    'smart-classroom': [-0.2, 0.4, -5.5],
+    'smart-classroom': [-0.2, 0.46, -5.5],
+  };
+
+  // Soft additive glow textures (zero post-processing cost, instant optical bloom)
+  const createStripGlowTex = (hex: string): CanvasTexture | null => {
+    const c = document.createElement('canvas');
+    c.width = 64;
+    c.height = 128;
+    const gctx = c.getContext('2d');
+    if (!gctx) return null;
+    const g = gctx.createLinearGradient(0, 0, 64, 0);
+    g.addColorStop(0, 'rgba(0,0,0,0)');
+    g.addColorStop(0.32, `${hex}55`);
+    g.addColorStop(0.5, `${hex}CC`);
+    g.addColorStop(0.68, `${hex}55`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    gctx.fillStyle = g;
+    gctx.fillRect(0, 0, 64, 128);
+    const tex = new CanvasTexture(c);
+    tex.colorSpace = SRGBColorSpace;
+    overviewTextures.push(tex);
+    return tex;
+  };
+
+  const createRadialGlowTex = (hex: string): CanvasTexture | null => {
+    const c = document.createElement('canvas');
+    c.width = 128;
+    c.height = 128;
+    const gctx = c.getContext('2d');
+    if (!gctx) return null;
+    const g = gctx.createRadialGradient(64, 64, 12, 64, 64, 62);
+    g.addColorStop(0, `${hex}00`);
+    g.addColorStop(0.45, `${hex}66`);
+    g.addColorStop(0.62, `${hex}AA`);
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    gctx.fillStyle = g;
+    gctx.fillRect(0, 0, 128, 128);
+    const tex = new CanvasTexture(c);
+    tex.colorSpace = SRGBColorSpace;
+    overviewTextures.push(tex);
+    return tex;
   };
 
   const overviewTraces: Array<{
     sleeve: Mesh;
     rail: Mesh;
+    glow: Mesh | null;
     pulse: Mesh;
     endX: number;
     endZ: number;
@@ -403,6 +463,26 @@ export function buildAtlasSceneGraph(
       wireMaterials[id]
     );
 
+    let glow: Mesh | null = null;
+    const glowTex = createStripGlowTex(ATLAS_NODES[id].accentHex);
+    if (glowTex) {
+      const len = Math.hypot(x, z);
+      const glowMat = new MeshBasicMaterial({
+        map: glowTex,
+        transparent: true,
+        opacity: 0.72,
+        blending: AdditiveBlending,
+        depthWrite: false,
+      });
+      overviewMaterials.push(glowMat);
+      glow = new Mesh(track(new PlaneGeometry(0.72, len)), glowMat);
+      glow.rotation.order = 'YXZ';
+      glow.rotation.y = Math.atan2(x, z);
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.set(x / 2, ch.y + 0.032, z / 2);
+      overviewStage.add(glow);
+    }
+
     const pulse = new Mesh(pulseGeo, wireMaterials[id]);
     pulse.rotation.y = Math.atan2(x, z);
     pulse.position.set(0, ch.y + 0.04, 0);
@@ -411,6 +491,7 @@ export function buildAtlasSceneGraph(
     overviewTraces.push({
       sleeve: ch.sleeve,
       rail: ch.rail,
+      glow,
       pulse,
       endX: x,
       endZ: z,
@@ -492,7 +573,7 @@ export function buildAtlasSceneGraph(
     const label = new Sprite(material);
     const [lx, ly, lz] = labelPositions[id];
     label.position.set(lx, ly, lz);
-    label.scale.set(3.45, 0.65, 1);
+    label.scale.set(3.95, 0.76, 1);
     label.renderOrder = 2;
     overviewStage.add(label);
     nameplates.push(material);
@@ -502,7 +583,7 @@ export function buildAtlasSceneGraph(
     const pinGeo = track(new BufferGeometry());
     pinGeo.setAttribute(
       'position',
-      new BufferAttribute(new Float32Array([lx, ly - 0.34, lz, tx, ty, tz]), 3)
+      new BufferAttribute(new Float32Array([lx, ly - 0.38, lz, tx, ty, tz]), 3)
     );
     const pinMat = new LineBasicMaterial({
       color: '#7E91B5',
@@ -574,6 +655,22 @@ export function buildAtlasSceneGraph(
   coreOuterRing.rotation.x = Math.PI / 2;
   coreOuterRing.position.y = 0.3;
   coreGroup.add(coreOuterRing);
+
+  const coreGlowTex = createRadialGlowTex('#6C8CFF');
+  if (coreGlowTex) {
+    const coreGlowMat = new MeshBasicMaterial({
+      map: coreGlowTex,
+      transparent: true,
+      opacity: 0.58,
+      blending: AdditiveBlending,
+      depthWrite: false,
+    });
+    overviewMaterials.push(coreGlowMat);
+    const coreGlow = new Mesh(track(new PlaneGeometry(3.2, 3.2)), coreGlowMat);
+    coreGlow.rotation.x = -Math.PI / 2;
+    coreGlow.position.y = 0.37;
+    coreGroup.add(coreGlow);
+  }
 
   // ---------------------------------------------------------------------------
   // EXHIBIT 01: CITYFLOW COMMAND — BLOCKAGE & REROUTING SIMULATION
@@ -1054,7 +1151,10 @@ export function buildAtlasSceneGraph(
     demos?: ExhibitDemos,
     introProgress = 1
   ) => {
-    overviewStage.visible = selectedNode === 'overview';
+    const isOverview = selectedNode === 'overview';
+    overviewStage.visible = isOverview;
+    floorGrid.visible = !isOverview;
+    floorConduits.visible = !isOverview;
     coreRing.rotation.z = elapsed * 0.22;
 
     // Staged Exhibition Boot Sequence (Hub -> Colored Connecting Traces -> Exhibits & Nameplates)
@@ -1071,6 +1171,11 @@ export function buildAtlasSceneGraph(
       tr.rail.position.set((tr.endX * s) / 2, tr.y + 0.028, (tr.endZ * s) / 2);
       tr.sleeve.visible = traceT > 0.01;
       tr.rail.visible = traceT > 0.01;
+      if (tr.glow) {
+        tr.glow.scale.y = s;
+        tr.glow.position.set((tr.endX * s) / 2, tr.y + 0.032, (tr.endZ * s) / 2);
+        tr.glow.visible = traceT > 0.05;
+      }
 
       const pulseActive = selectedNode === 'overview' && traceT > 0.92;
       tr.pulse.visible = pulseActive;
