@@ -91,7 +91,8 @@ export interface AtlasSceneGraph {
     dt: number,
     selectedNode: AtlasNodeId,
     hoveredNode: AtlasProjectNodeId | null,
-    demos?: ExhibitDemos
+    demos?: ExhibitDemos,
+    introProgress?: number
   ) => void;
   dispose: () => void;
 }
@@ -157,7 +158,7 @@ export function buildAtlasSceneGraph(
     rail.position.set(mx, y + 0.028, mz);
     rail.rotation.y = angle;
     parent.add(rail);
-    return rail;
+    return { sleeve, rail, a, b, y };
   };
 
   // ---------------------------------------------------------------------------
@@ -208,9 +209,25 @@ export function buildAtlasSceneGraph(
   const labelHeights = { cityflow: 2.5, optitriage: 2.12, 'smart-classroom': 1.72 };
   const labelDepthOffsets = { cityflow: -2.25, optitriage: -1.95, 'smart-classroom': 0 };
 
+  const overviewTraces: Array<{
+    sleeve: Mesh;
+    rail: Mesh;
+    endX: number;
+    endZ: number;
+    y: number;
+  }> = [];
+
   for (const id of ATLAS_PROJECT_ORDER) {
     const [x, , z] = ATLAS_WORLD_POSITIONS[id];
-    addBusChannel(overviewStage, new Vector3(), new Vector3(x, 0, z), 0.027, 0.19, wireMaterials[id]);
+    const ch = addBusChannel(
+      overviewStage,
+      new Vector3(),
+      new Vector3(x, 0, z),
+      0.027,
+      0.19,
+      wireMaterials[id]
+    );
+    overviewTraces.push({ sleeve: ch.sleeve, rail: ch.rail, endX: x, endZ: z, y: ch.y });
 
     const node = ATLAS_NODES[id];
     const canvas = document.createElement('canvas');
@@ -230,7 +247,13 @@ export function buildAtlasSceneGraph(
 
     const map = new CanvasTexture(canvas);
     map.colorSpace = SRGBColorSpace;
-    const material = new SpriteMaterial({ map, toneMapped: false, depthTest: false, depthWrite: false });
+    const material = new SpriteMaterial({
+      map,
+      toneMapped: false,
+      depthTest: false,
+      depthWrite: false,
+      transparent: true,
+    });
     const label = new Sprite(material);
     label.position.set(x, labelHeights[id], z + labelDepthOffsets[id]);
     label.scale.set(3.65, 0.64, 1);
@@ -729,7 +752,7 @@ export function buildAtlasSceneGraph(
   ];
   const tracePulses: TracePulseSpec[] = [];
   const classroomRails = busPaths.map(([a, b, circuit], idx) => {
-    const rail = addBusChannel(roomGroup, a, b, 0.33, 0.1, materials.accentSmartClassroom);
+    const { rail } = addBusChannel(roomGroup, a, b, 0.33, 0.1, materials.accentSmartClassroom);
     tracePulses.push({ from: a, to: b, circuit, speed: 0.52 + idx * 0.08, phase: idx * 0.25 });
     tracePulses.push({ from: a, to: b, circuit, speed: 0.52 + idx * 0.08, phase: idx * 0.25 + 0.5 });
     return { rail, circuit };
@@ -743,15 +766,43 @@ export function buildAtlasSceneGraph(
   // ---------------------------------------------------------------------------
   // ANIMATION UPDATE (Zero per-frame allocations)
   // ---------------------------------------------------------------------------
+  const easeOutCubic = (t: number) => 1 - Math.pow(1 - Math.min(Math.max(t, 0), 1), 3);
+  const exhibitGroups: Group[] = [cityGroup, optiGroup, roomGroup];
+
   const update = (
     elapsed: number,
     dt: number,
     selectedNode: AtlasNodeId,
     hoveredNode: AtlasProjectNodeId | null,
-    demos?: ExhibitDemos
+    demos?: ExhibitDemos,
+    introProgress = 1
   ) => {
     overviewStage.visible = selectedNode === 'overview';
     coreRing.rotation.z = elapsed * 0.22;
+
+    // Staged Exhibition Boot Sequence (Hub -> Colored Connecting Traces -> Exhibits & Nameplates)
+    const hubT = easeOutCubic(introProgress / 0.38);
+    coreGroup.position.y = (1 - hubT) * -0.36;
+
+    for (let i = 0; i < overviewTraces.length; i++) {
+      const tr = overviewTraces[i];
+      const traceT = easeOutCubic((introProgress - (0.16 + i * 0.06)) / 0.48);
+      const s = Math.max(0.001, traceT);
+      tr.sleeve.scale.z = s;
+      tr.rail.scale.z = s;
+      tr.sleeve.position.set((tr.endX * s) / 2, tr.y, (tr.endZ * s) / 2);
+      tr.rail.position.set((tr.endX * s) / 2, tr.y + 0.028, (tr.endZ * s) / 2);
+      tr.sleeve.visible = traceT > 0.01;
+      tr.rail.visible = traceT > 0.01;
+    }
+
+    for (let i = 0; i < exhibitGroups.length; i++) {
+      const exT = easeOutCubic((introProgress - (0.36 + i * 0.08)) / 0.48);
+      exhibitGroups[i].position.y = (1 - exT) * -0.34;
+      if (nameplates[i]) {
+        nameplates[i].opacity = easeOutCubic((introProgress - (0.56 + i * 0.07)) / 0.34);
+      }
+    }
 
     // 1. CityFlow blockage & bypass rerouting
     const demoFrame = demos ? CITY_FLOW_DEMO_FRAMES[demos.cityFlow] : CITY_FLOW_DEMO_FRAMES.ready;

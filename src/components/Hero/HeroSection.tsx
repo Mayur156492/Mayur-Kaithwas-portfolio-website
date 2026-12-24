@@ -122,6 +122,17 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
             clearProps: 'transform,opacity',
           },
           0.54
+        )
+        .from(
+          '.hero-atlas-shell',
+          {
+            y: 18,
+            opacity: 0,
+            duration: 0.8,
+            ease: 'power3.out',
+            clearProps: 'transform,opacity',
+          },
+          0.18
         );
     }, section);
 
@@ -227,7 +238,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
         </div>
 
         {/* Right Column: Complete Variant C Interactive Engineering Atlas */}
-        <div className={styles.exhibition}>
+        <div className={`hero-atlas-shell ${styles.exhibition}`}>
           <div className={styles.stageHeader}>
             <h2>Engineering Atlas</h2>
             <span style={{ color: active.accentHex }}>

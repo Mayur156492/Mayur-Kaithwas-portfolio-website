@@ -70,6 +70,7 @@ export class EngineeringAtlasController {
   private pointerDownPos = { x: 0, y: 0 };
 
   private rig: CameraRigState;
+  private introState = { progress: 1 };
   private selectedNode: AtlasNodeId;
   private demos?: ExhibitDemos;
   private hoveredNode: AtlasProjectNodeId | null = null;
@@ -104,10 +105,12 @@ export class EngineeringAtlasController {
     this.isDocumentVisible = document.visibilityState === 'visible';
 
     const preset = ATLAS_CAMERAS[initialNode];
+    const shouldAnimateIntro = initialNode === 'overview';
+    this.introState.progress = shouldAnimateIntro ? 0 : 1;
     this.rig = {
       posX: preset.position[0],
-      posY: preset.position[1],
-      posZ: preset.position[2],
+      posY: preset.position[1] + (shouldAnimateIntro ? 3.2 : 0),
+      posZ: preset.position[2] + (shouldAnimateIntro ? 2.4 : 0),
       targetX: preset.target[0],
       targetY: preset.target[1],
       targetZ: preset.target[2],
@@ -117,6 +120,34 @@ export class EngineeringAtlasController {
     };
 
     this.init();
+
+    if (shouldAnimateIntro && !this.isDisposed && this.renderer) {
+      gsap.to(this.rig, {
+        posY: preset.position[1],
+        posZ: preset.position[2],
+        duration: 1.15,
+        ease: 'power3.out',
+        overwrite: true,
+        onUpdate: () => {
+          if (this.rafId === null) this.renderFrame(0);
+        },
+        onComplete: () => {
+          this.renderFrame(0);
+        },
+      });
+      gsap.to(this.introState, {
+        progress: 1,
+        duration: 1.25,
+        ease: 'power2.out',
+        overwrite: true,
+        onUpdate: () => {
+          if (this.rafId === null) this.renderFrame(0);
+        },
+        onComplete: () => {
+          this.renderFrame(0);
+        },
+      });
+    }
   }
 
   private init(): void {
@@ -352,7 +383,14 @@ export class EngineeringAtlasController {
     ) {
       return;
     }
-    this.graph.update(this.elapsed, dt, this.selectedNode, this.hoveredNode, this.demos);
+    this.graph.update(
+      this.elapsed,
+      dt,
+      this.selectedNode,
+      this.hoveredNode,
+      this.demos,
+      this.introState.progress
+    );
     this.applyRig();
     this.renderer.render(this.scene, this.camera);
   }
@@ -369,6 +407,10 @@ export class EngineeringAtlasController {
     const preset = ATLAS_CAMERAS[nodeId];
     if (!preset) return;
     this.selectedNode = nodeId;
+    if (this.introState.progress < 1) {
+      gsap.killTweensOf(this.introState);
+      this.introState.progress = 1;
+    }
     if (this.accentLight) {
       this.accentLight.color.set(preset.accentHex);
     }
@@ -502,6 +544,7 @@ export class EngineeringAtlasController {
     this.isDisposed = true;
     this.stopLoop();
     gsap.killTweensOf(this.rig);
+    gsap.killTweensOf(this.introState);
 
     this.resizeObserver?.disconnect();
     this.resizeObserver = null;
