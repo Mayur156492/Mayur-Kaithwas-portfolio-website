@@ -8,9 +8,11 @@ import {
   Group,
   InstancedMesh,
   Line,
+  LineBasicMaterial,
   LineSegments,
   Mesh,
   MeshBasicMaterial,
+  type MeshStandardMaterial,
   Object3D,
   PlaneGeometry,
   RingGeometry,
@@ -30,6 +32,7 @@ import {
   type CityFlowDemoState,
 } from './cityFlowDemo';
 import { MOCKUP_NODES, MOCKUP_PROJECT_ORDER } from './mockupData';
+import { OPTI_TRIAGE_NOISE_COLOR, OPTI_TRIAGE_TRACE_SAMPLES, sampleOptiTriageTrace } from './optiTriageDemo';
 
 export interface ExhibitionCameraPreset {
   position: [number, number, number];
@@ -80,7 +83,8 @@ export interface ExhibitionSceneGraph {
     dt: number,
     selectedNode: AtlasNodeId,
     hoveredNode: AtlasProjectNodeId | null,
-    demoState?: CityFlowDemoState
+    demoState?: CityFlowDemoState,
+    optiTriageNoisy?: boolean
   ) => void;
   dispose: () => void;
 }
@@ -104,7 +108,7 @@ interface TracePulseSpec {
 export function buildExhibitionSceneGraph(
   scene: Scene,
   materials: ExhibitionMaterialBundle,
-  enableCityFlowDemo = false
+  interactiveExhibits = false
 ): ExhibitionSceneGraph {
   const root = new Group();
   const geometries: BufferGeometry[] = [];
@@ -175,7 +179,7 @@ export function buildExhibitionSceneGraph(
   // The overview reads as one exhibition table, with each trace identifying an exhibit.
   const overviewStage = new Group();
   const nameplates: SpriteMaterial[] = [];
-  if (enableCityFlowDemo) {
+  if (interactiveExhibits) {
     const tableGeometry = track(new BoxGeometry(15.65, 0.18, 12.8));
     const table = new Mesh(tableGeometry, materials.plinthBase);
     table.position.set(-0.18, -0.085, -0.94);
@@ -424,10 +428,10 @@ export function buildExhibitionSceneGraph(
   anomalyRing.position.set(0, 0.364, 0);
   cityGroup.add(anomalyRing);
 
-  const routeMaterial = enableCityFlowDemo
+  const routeMaterial = interactiveExhibits
     ? new MeshBasicMaterial({ color: '#00E5FF', toneMapped: false })
     : null;
-  const incidentMaterial = enableCityFlowDemo
+  const incidentMaterial = interactiveExhibits
     ? new MeshBasicMaterial({ color: '#FFB450', toneMapped: false })
     : null;
 
@@ -594,8 +598,8 @@ export function buildExhibitionSceneGraph(
   scopeScreen.position.set(0, 1.48, -0.89);
   optiGroup.add(scopeScreen);
 
-  // Live 3D Emerald ECG / rPPG Waveform across the Oscilloscope Screen
-  const waveSamples = 56;
+  // OptiTriage's synthetic optical pulse trace across the monitor.
+  const waveSamples = OPTI_TRIAGE_TRACE_SAMPLES;
   const wavePositions = new Float32Array(waveSamples * 3);
   const waveGeo = track(new BufferGeometry());
   const waveAttr = new BufferAttribute(wavePositions, 3);
@@ -603,6 +607,18 @@ export function buildExhibitionSceneGraph(
   const waveLine = new Line(waveGeo, materials.wireOptiTriage);
   waveLine.position.set(0, 1.48, -0.85);
   optiGroup.add(waveLine);
+
+  const warningTrace = interactiveExhibits
+    ? new LineBasicMaterial({ color: OPTI_TRIAGE_NOISE_COLOR, toneMapped: false })
+    : null;
+  const qualityLight = warningTrace && incidentMaterial
+    ? new Mesh<BufferGeometry, MeshStandardMaterial | MeshBasicMaterial>(unitBox, materials.accentOptiTriage)
+    : null;
+  if (qualityLight) {
+    qualityLight.position.set(0.98, 1.05, -0.88);
+    qualityLight.scale.set(0.31, 0.045, 0.035);
+    optiGroup.add(qualityLight);
+  }
 
   // Restrained precision calibration ring hugging the turret base
   const optiCalRing = new Mesh(track(new TorusGeometry(0.84, 0.018, 8, 48)), materials.accentOptiTriage);
@@ -770,7 +786,8 @@ export function buildExhibitionSceneGraph(
     dt: number,
     selectedNode: AtlasNodeId,
     hoveredNode: AtlasProjectNodeId | null,
-    demoState?: CityFlowDemoState
+    demoState?: CityFlowDemoState,
+    optiTriageNoisy = false
   ) => {
     overviewStage.visible = selectedNode === 'overview';
     coreRing.rotation.z = elapsed * 0.22;
@@ -819,21 +836,18 @@ export function buildExhibitionSceneGraph(
       }
     }
 
-    // OptiTriage optical ring + live ECG/rPPG oscilloscope waveform
+    // The quality gate highlights interference while the optical input remains active.
+    const noisy = selectedNode === 'optitriage' && optiTriageNoisy;
     optiCalRing.rotation.z = elapsed * 0.3;
+    waveLine.material = noisy && warningTrace ? warningTrace : materials.wireOptiTriage;
+    if (qualityLight && incidentMaterial) {
+      qualityLight.material = noisy ? incidentMaterial : materials.accentOptiTriage;
+    }
     for (let s = 0; s < waveSamples; s++) {
       const u = s / (waveSamples - 1);
-      const x = (u - 0.5) * 2.18;
-      const phase = (u * 2.1 - elapsed * 0.6) % 1;
-      const w = phase < 0 ? phase + 1 : phase;
-      let y = 0;
-      if (w > 0.42 && w < 0.46) y = -0.09;
-      else if (w >= 0.46 && w < 0.51) y = 0.31 * Math.sin(((w - 0.46) / 0.05) * Math.PI);
-      else if (w >= 0.51 && w < 0.55) y = -0.13;
-      else y = Math.sin(u * Math.PI * 8 + elapsed * 2.0) * 0.025;
       const idx = s * 3;
-      wavePositions[idx] = x;
-      wavePositions[idx + 1] = y;
+      wavePositions[idx] = (u - 0.5) * 2.18;
+      wavePositions[idx + 1] = sampleOptiTriageTrace(u, elapsed, noisy);
       wavePositions[idx + 2] = 0;
     }
     waveAttr.needsUpdate = true;
@@ -875,6 +889,7 @@ export function buildExhibitionSceneGraph(
       }
       routeMaterial?.dispose();
       incidentMaterial?.dispose();
+      warningTrace?.dispose();
     },
   };
 }

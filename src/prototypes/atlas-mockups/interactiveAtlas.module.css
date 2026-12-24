@@ -102,6 +102,8 @@
 .linkButton:hover { background: #151821; }
 .simulateButton { background: #00e5ff; color: #07080b; }
 .simulateButton:hover { background: #75efff; }
+.signalButton { background: #34d399; color: #07080b; }
+.signalButton:hover { background: #65e6b5; }
 .caseButton { border: 1px solid #39475e; color: #dce5f5; }
 .caseButton:hover { background: #182234; }
 
@@ -160,6 +162,17 @@
 .caption { padding: 16px; }
 .captionTitle { font-size: 18px; font-weight: 600; }
 .captionText { margin-top: 4px; color: #b9c2d2; font-size: 14px; line-height: 1.6; }
+.signalStatus {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  margin-top: 4px;
+  color: #b9c2d2;
+  font-size: 14px;
+  line-height: 1.6;
+}
+.usable { color: #34d399; }
+.withheld { color: #ffb450; }
 
 .button:focus-visible,
 .comparisonButton:focus-visible,

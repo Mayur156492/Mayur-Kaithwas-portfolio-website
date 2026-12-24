@@ -15,6 +15,7 @@ interface AtlasViewportProps {
   className?: string;
   allowMobile3D?: boolean;
   cityFlowDemo?: CityFlowDemoState;
+  optiTriageNoisy?: boolean;
   fallback?: React.ReactNode;
 }
 
@@ -30,19 +31,21 @@ export const AtlasViewport: React.FC<AtlasViewportProps> = ({
   className = 'w-full h-full',
   allowMobile3D = false,
   cityFlowDemo,
+  optiTriageNoisy = false,
   fallback,
 }) => {
   const containerRef = useRef<HTMLDivElement>(null);
   const controllerRef = useRef<ExhibitionAtlasController | null>(null);
   const [eligible, setEligible] = useState(() => canRenderAtlas(allowMobile3D));
   const [contextLost, setContextLost] = useState(false);
-  const selection = useRef({ selectedNode, onSelectNode, cityFlowDemo });
+  const selection = useRef({ selectedNode, onSelectNode, cityFlowDemo, optiTriageNoisy });
 
   useEffect(() => {
-    selection.current = { selectedNode, onSelectNode, cityFlowDemo };
+    selection.current = { selectedNode, onSelectNode, cityFlowDemo, optiTriageNoisy };
     controllerRef.current?.focusNode(selectedNode);
     controllerRef.current?.setCityFlowDemo(cityFlowDemo);
-  }, [selectedNode, onSelectNode, cityFlowDemo]);
+    controllerRef.current?.setOptiTriageNoise(optiTriageNoisy);
+  }, [selectedNode, onSelectNode, cityFlowDemo, optiTriageNoisy]);
 
   useEffect(() => {
     const sync = () => {
@@ -87,6 +90,7 @@ export const AtlasViewport: React.FC<AtlasViewportProps> = ({
           },
           selection.current.cityFlowDemo
         );
+        controllerRef.current.setOptiTriageNoise(selection.current.optiTriageNoisy);
       } catch {
         if (!cancelled) setContextLost(true);
       }

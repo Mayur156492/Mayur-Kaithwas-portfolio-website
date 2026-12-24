@@ -61,6 +61,7 @@ export class ExhibitionAtlasController {
   private rig: RigState;
   private selectedNode: AtlasNodeId;
   private cityFlowDemo?: CityFlowDemoState;
+  private optiTriageNoisy = false;
   private hoveredNode: AtlasProjectNodeId | null = null;
   private rafId: number | null = null;
   private lastTime = 0;
@@ -253,7 +254,9 @@ export class ExhibitionAtlasController {
 
   private renderFrame(dt: number): void {
     if (!this.renderer || !this.scene || !this.camera || !this.graph || this.isContextLost) return;
-    this.graph.update(this.elapsed, dt, this.selectedNode, this.hoveredNode, this.cityFlowDemo);
+    this.graph.update(
+      this.elapsed, dt, this.selectedNode, this.hoveredNode, this.cityFlowDemo, this.optiTriageNoisy
+    );
     this.applyRig();
     this.renderer.render(this.scene, this.camera);
   }
@@ -274,11 +277,22 @@ export class ExhibitionAtlasController {
         target: [-4.9, 0.36, 2.72] as const,
       };
     }
+    if (this.cityFlowDemo && nodeId === 'optitriage') {
+      return {
+        ...preset,
+        position: [7.85, 4.7, 7.5] as const,
+        target: [5.1, 0.86, 1.04] as const,
+      };
+    }
     return preset;
   }
 
   public setCityFlowDemo(state?: CityFlowDemoState): void {
     this.cityFlowDemo = state;
+  }
+
+  public setOptiTriageNoise(noisy: boolean): void {
+    this.optiTriageNoisy = noisy;
   }
 
   public focusNode(nodeId: AtlasNodeId): void {

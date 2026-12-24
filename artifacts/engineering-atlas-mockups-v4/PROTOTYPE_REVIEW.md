@@ -54,3 +54,14 @@ The Overview camera now looks down onto a single exhibition platform. Colored tr
 - [Revised mobile Overview, 390 × 844](overview-platform-mobile.png)
 
 Chrome checks at 1440 × 900, 1024 × 768, 390 × 844 and 360 × 800 selected all three exhibits and returned to Overview with one canvas and no horizontal overflow. Lint and the production build passed. Built production assets match the previous checkpoint byte for byte.
+
+## OptiTriage signal-quality simulation
+
+Open `/__atlas-mockups?variant=c&node=optitriage&clean=1` on the dev server. **Add signal noise** turns the monitor trace and gate indicator amber, marks the reading withheld and clears the example pulse value. **Reset signal** restores the clean trace and sample. The SVG fallback uses the same synthetic waveform and before-and-after state. The example value is illustrative, and the demo uses zero camera requests.
+
+- [Desktop clean signal](optitriage-desktop-clean.png)
+- [Desktop reading withheld](optitriage-desktop-noisy.png)
+- [Mobile 3D reading withheld](optitriage-mobile-noisy.png)
+- [Reduced-motion signal diagram](optitriage-mobile-reduce-noisy.png)
+
+Chrome checked keyboard activation and reset, touch at 390 × 844 and 360 × 800, 1440 × 900 and 1024 × 768 desktop layouts, exhibit switching and the case-study route. It also verified the SVG and controls with mobile reduced motion and with WebGL2 forced unavailable. CityFlow still completed the reroute after leaving OptiTriage. Lint and the production build passed, and emitted production assets match the previous checkpoint byte for byte.

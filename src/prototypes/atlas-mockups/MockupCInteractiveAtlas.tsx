@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState, type ReactNode } from 'react';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import type { AtlasNodeId } from '../atlas-spike/atlasTypes';
@@ -10,6 +10,12 @@ import {
   type CityFlowDemoState,
 } from './cityFlowDemo';
 import { MOCKUP_ALL_ORDER, MOCKUP_NODES } from './mockupData';
+import {
+  OPTI_TRIAGE_NOISE_COLOR,
+  OPTI_TRIAGE_SAMPLE_PULSE,
+  OPTI_TRIAGE_TRACE_SAMPLES,
+  sampleOptiTriageTrace,
+} from './optiTriageDemo';
 import styles from './interactiveAtlas.module.css';
 
 interface MockupProps {
@@ -73,11 +79,44 @@ function CityFlowMap({ state }: { state: CityFlowDemoState }) {
   );
 }
 
+function OptiTriageTrace({ noisy }: { noisy: boolean }) {
+  const points = Array.from({ length: OPTI_TRIAGE_TRACE_SAMPLES }, (_, index) => {
+    const progress = index / (OPTI_TRIAGE_TRACE_SAMPLES - 1);
+    return `${24 + progress * 352},${87 - sampleOptiTriageTrace(progress, 0, noisy) * 146}`;
+  }).join(' ');
+
+  return (
+    <svg
+      viewBox="0 0 400 165"
+      role="img"
+      aria-label={noisy ? 'Noisy simulated optical pulse trace' : 'Clean simulated optical pulse trace'}
+      className={styles.map}
+    >
+      <g stroke="#39475E" strokeWidth="1">
+        <path d="M24 44H376 M24 87H376 M24 130H376 M24 44V130 M112 44V130 M200 44V130 M288 44V130 M376 44V130" />
+      </g>
+      <polyline
+        points={points}
+        fill="none"
+        stroke={noisy ? OPTI_TRIAGE_NOISE_COLOR : MOCKUP_NODES.optitriage.accentHex}
+        strokeWidth="2.5"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <text x="24" y="26" fill="#DCE5F5" fontFamily="monospace" fontSize="14">
+        {noisy ? 'Interference added' : 'Clean input'}
+      </text>
+    </svg>
+  );
+}
+
 export function MockupCInteractiveAtlas({ selectedNode, onSelectNode, onNavigate }: MockupProps) {
   const [demo, setDemo] = useState<CityFlowDemoState>('ready');
+  const [optiTriageNoisy, setOptiTriageNoisy] = useState(false);
   const reduceMotion = useReducedMotion();
   const active = MOCKUP_NODES[selectedNode];
   const isCityFlow = selectedNode === 'cityflow';
+  const isOptiTriage = selectedNode === 'optitriage';
 
   useEffect(() => {
     if (demo !== 'blocked') return;
@@ -90,9 +129,16 @@ export function MockupCInteractiveAtlas({ selectedNode, onSelectNode, onNavigate
   }, [demo, reduceMotion]);
 
   const selectExhibit = useCallback((id: AtlasNodeId) => {
-    if (id !== selectedNode) setDemo('ready');
+    if (id !== selectedNode) {
+      setDemo('ready');
+      setOptiTriageNoisy(false);
+    }
     onSelectNode(id);
   }, [onSelectNode, selectedNode]);
+
+  let fallback: ReactNode;
+  if (isCityFlow) fallback = <CityFlowMap state={demo} />;
+  if (isOptiTriage) fallback = <OptiTriageTrace noisy={optiTriageNoisy} />;
 
   return (
     <section
@@ -140,7 +186,8 @@ export function MockupCInteractiveAtlas({ selectedNode, onSelectNode, onNavigate
               onSelectNode={selectExhibit}
               allowMobile3D
               cityFlowDemo={demo}
-              fallback={isCityFlow ? <CityFlowMap state={demo} /> : undefined}
+              optiTriageNoisy={optiTriageNoisy}
+              fallback={fallback}
               className={styles.renderer}
             />
           </div>
@@ -168,12 +215,20 @@ export function MockupCInteractiveAtlas({ selectedNode, onSelectNode, onNavigate
             <h3 className={styles.captionTitle}>
               {selectedNode === 'overview' ? 'Choose an exhibit' : active.shortLabel}
             </h3>
-            <p
-              role={isCityFlow ? 'status' : undefined}
-              className={styles.captionText}
-            >
-              {isCityFlow ? demoStatus[demo] : active.summary}
-            </p>
+            {isOptiTriage ? (
+              <p role="status" className={styles.signalStatus}>
+                <strong className={optiTriageNoisy ? styles.withheld : styles.usable}>
+                  {optiTriageNoisy ? 'Reading withheld' : 'Signal usable'}
+                </strong>
+                <span>
+                  Simulated pulse {optiTriageNoisy ? '—' : OPTI_TRIAGE_SAMPLE_PULSE}
+                </span>
+              </p>
+            ) : (
+              <p role={isCityFlow ? 'status' : undefined} className={styles.captionText}>
+                {isCityFlow ? demoStatus[demo] : active.summary}
+              </p>
+            )}
             {active.slug && (
               <div className={styles.exhibitActions}>
                 {isCityFlow && (
@@ -183,6 +238,15 @@ export function MockupCInteractiveAtlas({ selectedNode, onSelectNode, onNavigate
                     className={`${styles.button} ${styles.simulateButton}`}
                   >
                     {demo === 'ready' ? 'Simulate a blockage' : 'Reset simulation'}
+                  </button>
+                )}
+                {isOptiTriage && (
+                  <button
+                    type="button"
+                    onClick={() => setOptiTriageNoisy((noisy) => !noisy)}
+                    className={`${styles.button} ${styles.signalButton}`}
+                  >
+                    {optiTriageNoisy ? 'Reset signal' : 'Add signal noise'}
                   </button>
                 )}
                 <button
