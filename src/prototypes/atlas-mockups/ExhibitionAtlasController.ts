@@ -260,6 +260,13 @@ export class ExhibitionAtlasController {
 
   private cameraPreset(nodeId: AtlasNodeId) {
     const preset = EXHIBITION_CAMERAS[nodeId];
+    if (this.cityFlowDemo && nodeId === 'overview') {
+      return {
+        ...preset,
+        position: [-0.85, 15.7, 10.45] as const,
+        target: [-0.45, 0.15, 0.05] as const,
+      };
+    }
     if (this.cityFlowDemo && nodeId === 'cityflow') {
       return {
         ...preset,

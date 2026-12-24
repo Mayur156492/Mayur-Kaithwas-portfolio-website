@@ -2,7 +2,9 @@ import {
   BoxGeometry,
   BufferAttribute,
   BufferGeometry,
+  CanvasTexture,
   CylinderGeometry,
+  EdgesGeometry,
   Group,
   InstancedMesh,
   Line,
@@ -12,6 +14,9 @@ import {
   Object3D,
   PlaneGeometry,
   RingGeometry,
+  Sprite,
+  SpriteMaterial,
+  SRGBColorSpace,
   TorusGeometry,
   Vector3,
   type Scene,
@@ -24,6 +29,7 @@ import {
   CITY_FLOW_MAIN_ROUTE,
   type CityFlowDemoState,
 } from './cityFlowDemo';
+import { MOCKUP_NODES, MOCKUP_PROJECT_ORDER } from './mockupData';
 
 export interface ExhibitionCameraPreset {
   position: [number, number, number];
@@ -165,6 +171,59 @@ export function buildExhibitionSceneGraph(
   const conduitGeo = track(new BufferGeometry());
   conduitGeo.setAttribute('position', new BufferAttribute(new Float32Array(conduitPts), 3));
   root.add(new LineSegments(conduitGeo, materials.conduitLine));
+
+  // The overview reads as one exhibition table, with each trace identifying an exhibit.
+  const overviewStage = new Group();
+  const nameplates: SpriteMaterial[] = [];
+  if (enableCityFlowDemo) {
+    const tableGeometry = track(new BoxGeometry(15.65, 0.18, 12.8));
+    const table = new Mesh(tableGeometry, materials.plinthBase);
+    table.position.set(-0.18, -0.085, -0.94);
+    table.receiveShadow = true;
+    const tableEdges = new LineSegments(track(new EdgesGeometry(tableGeometry)), materials.conduitLine);
+    tableEdges.position.copy(table.position);
+    overviewStage.add(table, tableEdges);
+
+    const wireMaterials = {
+      cityflow: materials.accentCityFlowEmergency,
+      optitriage: materials.accentOptiTriage,
+      'smart-classroom': materials.accentSmartClassroom,
+    };
+    const labelHeights = { cityflow: 2.5, optitriage: 2.12, 'smart-classroom': 1.72 };
+    const labelDepthOffsets = { cityflow: -2.25, optitriage: -1.95, 'smart-classroom': 0 };
+
+    for (const id of MOCKUP_PROJECT_ORDER) {
+      const [x, , z] = EXHIBITION_WORLD_POSITIONS[id];
+      addBusChannel(overviewStage, new Vector3(), new Vector3(x, 0, z), 0.027, 0.19, wireMaterials[id]);
+
+      const node = MOCKUP_NODES[id];
+      const canvas = document.createElement('canvas');
+      canvas.width = 432;
+      canvas.height = 76;
+      const ctx = canvas.getContext('2d');
+      if (!ctx) continue;
+      ctx.fillStyle = '#101722';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = node.accentHex;
+      ctx.fillRect(0, 0, 8, canvas.height);
+      ctx.font = '600 50px monospace';
+      ctx.textBaseline = 'middle';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#F4F5F8';
+      ctx.fillText(node.shortLabel, 220, 38, 398);
+
+      const map = new CanvasTexture(canvas);
+      map.colorSpace = SRGBColorSpace;
+      const material = new SpriteMaterial({ map, toneMapped: false, depthTest: false, depthWrite: false });
+      const label = new Sprite(material);
+      label.position.set(x, labelHeights[id], z + labelDepthOffsets[id]);
+      label.scale.set(3.65, 0.64, 1);
+      label.renderOrder = 1;
+      overviewStage.add(label);
+      nameplates.push(material);
+    }
+    root.add(overviewStage);
+  }
 
   // ---------------------------------------------------------------------------
   // CENTRAL ARCHITECTURAL HUB (Compact Sculpted Core at 0,0,0 — never cropped)
@@ -713,6 +772,7 @@ export function buildExhibitionSceneGraph(
     hoveredNode: AtlasProjectNodeId | null,
     demoState?: CityFlowDemoState
   ) => {
+    overviewStage.visible = selectedNode === 'overview';
     coreRing.rotation.z = elapsed * 0.22;
 
     // CityFlow moving vehicles + central anomaly pulse
@@ -809,6 +869,10 @@ export function buildExhibitionSceneGraph(
     dispose: () => {
       scene.remove(root);
       for (const g of geometries) g.dispose();
+      for (const material of nameplates) {
+        material.map?.dispose();
+        material.dispose();
+      }
       routeMaterial?.dispose();
       incidentMaterial?.dispose();
     },

@@ -44,3 +44,13 @@ Variant C now uses the same scene geometry, lights, exhibit controls and CityFlo
 Chrome device emulation at 390 × 844 and 360 × 800 used touch input to select CityFlow, trigger the blockage, see the bypass and reset. Both sizes used one canvas and fit the viewport without horizontal overflow. Enabling reduced motion on touch switched to the SVG, and clearing it restored one canvas. Fresh reduced-motion loads created zero WebGL contexts. With WebGL2 forced unavailable, the SVG and route controls worked without fetching the renderer. This was tested in Chrome emulation. Physical-phone frame rate remains unmeasured.
 
 A vertical swipe starting on the canvas scrolled the page at both phone sizes. Lint and build passed, and the production assets matched the preceding checkpoint byte for byte.
+
+## Overview composition revision
+
+The Overview camera now looks down onto a single exhibition platform. Colored traces join the three project models to the central hub, and nameplates identify each exhibit before visitors select it. The platform and nameplates appear in Overview and disappear in each focused exhibit view so they leave room for the CityFlow route and other project details.
+
+- [Revised desktop Overview, 1440 × 900](overview-platform-desktop.png)
+- [Original desktop Overview, 1440 × 900](c-desktop-overview.png)
+- [Revised mobile Overview, 390 × 844](overview-platform-mobile.png)
+
+Chrome checks at 1440 × 900, 1024 × 768, 390 × 844 and 360 × 800 selected all three exhibits and returned to Overview with one canvas and no horizontal overflow. Lint and the production build passed. Built production assets match the previous checkpoint byte for byte.
