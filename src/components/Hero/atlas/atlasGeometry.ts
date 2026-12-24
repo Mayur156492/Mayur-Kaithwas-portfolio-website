@@ -4,7 +4,6 @@ import {
   BufferGeometry,
   CanvasTexture,
   CylinderGeometry,
-  EdgesGeometry,
   Group,
   InstancedMesh,
   Line,
@@ -12,7 +11,7 @@ import {
   LineSegments,
   Mesh,
   MeshBasicMaterial,
-  type MeshStandardMaterial,
+  MeshStandardMaterial,
   Object3D,
   PlaneGeometry,
   RingGeometry,
@@ -58,8 +57,8 @@ export const ATLAS_WORLD_POSITIONS: Record<AtlasProjectNodeId, [number, number, 
 
 export const ATLAS_CAMERAS: Record<AtlasNodeId, AtlasCameraPreset> = {
   overview: {
-    position: [-0.85, 15.7, 10.45],
-    target: [-0.45, 0.15, 0.05],
+    position: [-0.85, 16.4, 10.65],
+    target: [-0.35, 0.15, -0.35],
     lightPos: [0, 4.2, 0],
     accentHex: '#6C8CFF',
   },
@@ -188,61 +187,298 @@ export function buildAtlasSceneGraph(
   conduitGeo.setAttribute('position', new BufferAttribute(new Float32Array(conduitPts), 3));
   root.add(new LineSegments(conduitGeo, materials.conduitLine));
 
-  // Unified exhibition table, colored connecting traces, and exhibit nameplates (Overview only)
+  // Unified exhibition stage: vignetted brushed-graphite surface with etched calibration
+  // rings, sector markers (01-03), baked contact shadows, conduits, and minimal callout pins.
   const overviewStage = new Group();
   const nameplates: SpriteMaterial[] = [];
+  const pinLineMaterials: LineBasicMaterial[] = [];
+  const overviewTextures: CanvasTexture[] = [];
+  const overviewMaterials: Array<MeshStandardMaterial | MeshBasicMaterial | LineBasicMaterial> = [];
 
-  const tableGeometry = track(new BoxGeometry(15.65, 0.18, 12.8));
-  const table = new Mesh(tableGeometry, materials.plinthBase);
-  table.position.set(-0.18, -0.085, -0.94);
-  table.receiveShadow = true;
-  const tableEdges = new LineSegments(track(new EdgesGeometry(tableGeometry)), materials.conduitLine);
-  tableEdges.position.copy(table.position);
-  overviewStage.add(table, tableEdges);
+  const stageW = 18.4;
+  const stageD = 15.6;
+  const stageCenterX = -0.18;
+  const stageCenterZ = -0.94;
+
+  const createStageSurfaceTexture = (): CanvasTexture | null => {
+    const size = 1024;
+    const canvas = document.createElement('canvas');
+    canvas.width = size;
+    canvas.height = size;
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return null;
+
+    const toPxX = (wx: number) => ((wx - stageCenterX) / stageW + 0.5) * size;
+    const toPxY = (wz: number) => ((wz - stageCenterZ) / stageD + 0.5) * size;
+    const hubX = toPxX(0);
+    const hubY = toPxY(0);
+
+    // 1. Subtle brushed-graphite diagonal studio sheen
+    const baseGrad = ctx.createLinearGradient(0, 0, size, size);
+    baseGrad.addColorStop(0, '#141B29');
+    baseGrad.addColorStop(0.42, '#1D2536');
+    baseGrad.addColorStop(0.72, '#232D42');
+    baseGrad.addColorStop(1, '#121824');
+    ctx.fillStyle = baseGrad;
+    ctx.fillRect(0, 0, size, size);
+
+    // Subtle directional brushed grain lines
+    ctx.strokeStyle = 'rgba(220, 232, 255, 0.018)';
+    ctx.lineWidth = 1;
+    for (let y = 0; y < size; y += 3) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(size, y);
+      ctx.stroke();
+    }
+
+    // 2. Subtle architectural blueprint grid
+    ctx.strokeStyle = 'rgba(130, 154, 196, 0.09)';
+    ctx.lineWidth = 1;
+    const gridStep = size / 16;
+    for (let i = 1; i < 16; i++) {
+      const p = i * gridStep;
+      ctx.beginPath();
+      ctx.moveTo(p, 0);
+      ctx.lineTo(p, size);
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(0, p);
+      ctx.lineTo(size, p);
+      ctx.stroke();
+    }
+
+    // 3. Etched concentric calibration rings centered on the hub
+    const ringRadii = [115, 225, 345];
+    for (let i = 0; i < ringRadii.length; i++) {
+      ctx.beginPath();
+      ctx.arc(hubX, hubY, ringRadii[i], 0, Math.PI * 2);
+      ctx.strokeStyle = i === 1 ? 'rgba(148, 174, 220, 0.2)' : 'rgba(148, 174, 220, 0.12)';
+      ctx.lineWidth = i === 1 ? 1.5 : 1;
+      ctx.stroke();
+    }
+
+    // Subtle radial tick marks on middle calibration ring
+    ctx.strokeStyle = 'rgba(160, 184, 228, 0.24)';
+    ctx.lineWidth = 1;
+    for (let deg = 0; deg < 360; deg += 15) {
+      const rad = (deg * Math.PI) / 180;
+      const r0 = deg % 45 === 0 ? 216 : 221;
+      const r1 = 229;
+      ctx.beginPath();
+      ctx.moveTo(hubX + Math.cos(rad) * r0, hubY + Math.sin(rad) * r0);
+      ctx.lineTo(hubX + Math.cos(rad) * r1, hubY + Math.sin(rad) * r1);
+      ctx.stroke();
+    }
+
+    // 4. Sector markers (01, 02, 03) etched subtly near calibration ring
+    ctx.font = '500 18px monospace';
+    ctx.fillStyle = 'rgba(165, 186, 220, 0.42)';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('01', hubX - 188, hubY - 120);
+    ctx.fillText('02', hubX + 162, hubY - 142);
+    ctx.fillText('03', hubX + 218, hubY + 195);
+
+    // 5. Soft baked radial contact shadows under each exhibit and central hub
+    const drawContactShadow = (wx: number, wz: number, rx: number, ry: number, alpha: number) => {
+      const px = toPxX(wx);
+      const py = toPxY(wz);
+      ctx.save();
+      ctx.translate(px, py);
+      ctx.scale(1, ry / rx);
+      const grad = ctx.createRadialGradient(0, 0, rx * 0.2, 0, 0, rx);
+      grad.addColorStop(0, `rgba(4, 6, 11, ${alpha})`);
+      grad.addColorStop(0.7, `rgba(4, 6, 11, ${alpha * 0.48})`);
+      grad.addColorStop(1, 'rgba(4, 6, 11, 0)');
+      ctx.fillStyle = grad;
+      ctx.beginPath();
+      ctx.arc(0, 0, rx, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    };
+
+    drawContactShadow(0, 0, 96, 96, 0.72);
+    drawContactShadow(
+      ATLAS_WORLD_POSITIONS.cityflow[0],
+      ATLAS_WORLD_POSITIONS.cityflow[2],
+      195,
+      195,
+      0.78
+    );
+    drawContactShadow(
+      ATLAS_WORLD_POSITIONS.optitriage[0],
+      ATLAS_WORLD_POSITIONS.optitriage[2],
+      165,
+      165,
+      0.76
+    );
+    drawContactShadow(
+      ATLAS_WORLD_POSITIONS['smart-classroom'][0],
+      ATLAS_WORLD_POSITIONS['smart-classroom'][2],
+      148,
+      118,
+      0.76
+    );
+
+    // 6. Soft outer vignette so the stage melts seamlessly into the #0A0E16 studio backdrop
+    ctx.globalCompositeOperation = 'destination-in';
+    const maskGrad = ctx.createRadialGradient(
+      size * 0.5,
+      size * 0.52,
+      size * 0.22,
+      size * 0.5,
+      size * 0.52,
+      size * 0.52
+    );
+    maskGrad.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    maskGrad.addColorStop(0.68, 'rgba(255, 255, 255, 0.96)');
+    maskGrad.addColorStop(0.86, 'rgba(255, 255, 255, 0.45)');
+    maskGrad.addColorStop(1, 'rgba(255, 255, 255, 0)');
+    ctx.fillStyle = maskGrad;
+    ctx.fillRect(0, 0, size, size);
+    ctx.globalCompositeOperation = 'source-over';
+
+    const tex = new CanvasTexture(canvas);
+    tex.colorSpace = SRGBColorSpace;
+    tex.anisotropy = 4;
+    return tex;
+  };
+
+  const stageSurfaceTex = createStageSurfaceTexture();
+  if (stageSurfaceTex) {
+    overviewTextures.push(stageSurfaceTex);
+    const stageMat = new MeshStandardMaterial({
+      map: stageSurfaceTex,
+      roughness: 0.42,
+      metalness: 0.48,
+      transparent: true,
+      depthWrite: false,
+    });
+    overviewMaterials.push(stageMat);
+    const stagePlane = new Mesh(track(new PlaneGeometry(stageW, stageD)), stageMat);
+    stagePlane.rotation.x = -Math.PI / 2;
+    stagePlane.position.set(stageCenterX, 0.002, stageCenterZ);
+    stagePlane.receiveShadow = true;
+    overviewStage.add(stagePlane);
+  }
 
   const wireMaterials = {
     cityflow: materials.accentCityFlowEmergency,
     optitriage: materials.accentOptiTriage,
     'smart-classroom': materials.accentSmartClassroom,
   };
-  const labelHeights = { cityflow: 2.5, optitriage: 2.12, 'smart-classroom': 1.72 };
-  const labelDepthOffsets = { cityflow: -2.25, optitriage: -1.95, 'smart-classroom': 0 };
+  const labelPositions: Record<AtlasProjectNodeId, [number, number, number]> = {
+    cityflow: [-4.7, 2.55, 0.05],
+    optitriage: [5.1, 2.35, -0.95],
+    'smart-classroom': [-0.2, 1.82, -5.5],
+  };
+  const pinTargets: Record<AtlasProjectNodeId, [number, number, number]> = {
+    cityflow: [-4.7, 0.45, 0.05],
+    optitriage: [5.1, 0.55, -0.95],
+    'smart-classroom': [-0.2, 0.4, -5.5],
+  };
 
   const overviewTraces: Array<{
     sleeve: Mesh;
     rail: Mesh;
+    pulse: Mesh;
     endX: number;
     endZ: number;
     y: number;
+    phase: number;
   }> = [];
 
-  for (const id of ATLAS_PROJECT_ORDER) {
+  const pulseGeo = track(new BoxGeometry(0.14, 0.036, 0.42));
+
+  for (let idx = 0; idx < ATLAS_PROJECT_ORDER.length; idx++) {
+    const id = ATLAS_PROJECT_ORDER[idx];
     const [x, , z] = ATLAS_WORLD_POSITIONS[id];
     const ch = addBusChannel(
       overviewStage,
       new Vector3(),
       new Vector3(x, 0, z),
-      0.027,
-      0.19,
+      0.025,
+      0.24,
       wireMaterials[id]
     );
-    overviewTraces.push({ sleeve: ch.sleeve, rail: ch.rail, endX: x, endZ: z, y: ch.y });
+
+    const pulse = new Mesh(pulseGeo, wireMaterials[id]);
+    pulse.rotation.y = Math.atan2(x, z);
+    pulse.position.set(0, ch.y + 0.04, 0);
+    overviewStage.add(pulse);
+
+    overviewTraces.push({
+      sleeve: ch.sleeve,
+      rail: ch.rail,
+      pulse,
+      endX: x,
+      endZ: z,
+      y: ch.y,
+      phase: idx * 0.33,
+    });
 
     const node = ATLAS_NODES[id];
     const canvas = document.createElement('canvas');
-    canvas.width = 432;
-    canvas.height = 76;
+    canvas.width = 512;
+    canvas.height = 96;
     const ctx = canvas.getContext('2d');
     if (!ctx) continue;
-    ctx.fillStyle = '#101722';
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+    // Measure label so every pill hugs its exact text width cleanly (centered in sprite)
+    ctx.font = '600 36px system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+    const textWidth = Math.min(ctx.measureText(node.shortLabel).width, 370);
+    const ph = 78;
+    const pw = Math.min(canvas.width - 16, Math.ceil(96 + textWidth + 30));
+    const px = Math.round((canvas.width - pw) / 2);
+    const py = Math.round((canvas.height - ph) / 2);
+    const r = 16;
+
+    const roundRectPath = (x0: number, y0: number, w0: number, h0: number, rad: number) => {
+      ctx.beginPath();
+      ctx.moveTo(x0 + rad, y0);
+      ctx.lineTo(x0 + w0 - rad, y0);
+      ctx.quadraticCurveTo(x0 + w0, y0, x0 + w0, y0 + rad);
+      ctx.lineTo(x0 + w0, y0 + h0 - rad);
+      ctx.quadraticCurveTo(x0 + w0, y0 + h0, x0 + w0 - rad, y0 + h0);
+      ctx.lineTo(x0 + rad, y0 + h0);
+      ctx.quadraticCurveTo(x0, y0 + h0, x0, y0 + h0 - rad);
+      ctx.lineTo(x0, y0 + rad);
+      ctx.quadraticCurveTo(x0, y0, x0 + rad, y0);
+      ctx.closePath();
+    };
+
+    roundRectPath(px, py, pw, ph, r);
+    const pillGrad = ctx.createLinearGradient(0, py, 0, py + ph);
+    pillGrad.addColorStop(0, 'rgba(24, 31, 46, 0.94)');
+    pillGrad.addColorStop(1, 'rgba(13, 17, 27, 0.94)');
+    ctx.fillStyle = pillGrad;
+    ctx.fill();
+
+    ctx.strokeStyle = 'rgba(164, 184, 218, 0.34)';
+    ctx.lineWidth = 2;
+    ctx.stroke();
+
+    // Subtle colored status dot with soft outer halo
+    const dotX = px + 36;
+    const dotY = canvas.height / 2;
+    const halo = ctx.createRadialGradient(dotX, dotY, 2, dotX, dotY, 18);
+    halo.addColorStop(0, node.accentHex);
+    halo.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    ctx.fillStyle = halo;
+    ctx.beginPath();
+    ctx.arc(dotX, dotY, 18, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.fillStyle = node.accentHex;
-    ctx.fillRect(0, 0, 8, canvas.height);
-    ctx.font = '600 50px monospace';
+    ctx.beginPath();
+    ctx.arc(dotX, dotY, 8, 0, Math.PI * 2);
+    ctx.fill();
+
     ctx.textBaseline = 'middle';
-    ctx.textAlign = 'center';
+    ctx.textAlign = 'left';
     ctx.fillStyle = '#F4F5F8';
-    ctx.fillText(node.shortLabel, 220, 38, 398);
+    ctx.fillText(node.shortLabel, px + 62, dotY + 1, 376);
 
     const map = new CanvasTexture(canvas);
     map.colorSpace = SRGBColorSpace;
@@ -254,43 +490,90 @@ export function buildAtlasSceneGraph(
       transparent: true,
     });
     const label = new Sprite(material);
-    label.position.set(x, labelHeights[id], z + labelDepthOffsets[id]);
-    label.scale.set(3.65, 0.64, 1);
-    label.renderOrder = 1;
+    const [lx, ly, lz] = labelPositions[id];
+    label.position.set(lx, ly, lz);
+    label.scale.set(3.45, 0.65, 1);
+    label.renderOrder = 2;
     overviewStage.add(label);
     nameplates.push(material);
+
+    // Thin hairline vertical leader pin descending from the pill toward the exhibit bay
+    const [tx, ty, tz] = pinTargets[id];
+    const pinGeo = track(new BufferGeometry());
+    pinGeo.setAttribute(
+      'position',
+      new BufferAttribute(new Float32Array([lx, ly - 0.34, lz, tx, ty, tz]), 3)
+    );
+    const pinMat = new LineBasicMaterial({
+      color: '#7E91B5',
+      transparent: true,
+      opacity: 0.45,
+    });
+    overviewMaterials.push(pinMat);
+    pinLineMaterials.push(pinMat);
+    overviewStage.add(new LineSegments(pinGeo, pinMat));
   }
   root.add(overviewStage);
 
   // ---------------------------------------------------------------------------
-  // CENTRAL ARCHITECTURAL HUB (0, 0, 0)
+  // CENTRAL ARCHITECTURAL HUB (0, 0, 0) — MACHINED STEPPED TELEMETRY CORE
   // ---------------------------------------------------------------------------
   const coreGroup = new Group();
   root.add(coreGroup);
 
-  const corePedestal = new Mesh(track(new CylinderGeometry(1.15, 1.35, 0.22, 8)), materials.plinthBase);
-  corePedestal.position.y = 0.11;
+  const corePedestal = new Mesh(
+    track(new CylinderGeometry(1.38, 1.54, 0.16, 48)),
+    materials.plinthBase
+  );
+  corePedestal.position.y = 0.08;
   corePedestal.receiveShadow = true;
   coreGroup.add(corePedestal);
 
-  const coreCollar = new Mesh(track(new CylinderGeometry(0.76, 0.86, 0.14, 8)), materials.brushedMetal);
-  coreCollar.position.y = 0.29;
+  const coreOuterRim = new Mesh(
+    track(new TorusGeometry(1.34, 0.045, 12, 48)),
+    materials.brushedMetal
+  );
+  coreOuterRim.rotation.x = Math.PI / 2;
+  coreOuterRim.position.y = 0.17;
+  coreGroup.add(coreOuterRim);
+
+  const coreCollar = new Mesh(
+    track(new CylinderGeometry(1.06, 1.18, 0.14, 48)),
+    materials.plinthTrim
+  );
+  coreCollar.position.y = 0.22;
+  coreCollar.receiveShadow = true;
   coreGroup.add(coreCollar);
 
-  const coreTower = new Mesh(track(new BoxGeometry(0.64, 1.15, 0.64)), materials.buildingDark);
-  coreTower.position.y = 0.92;
+  const coreInnerDeck = new Mesh(
+    track(new CylinderGeometry(0.92, 0.96, 0.06, 48)),
+    materials.roadAsphalt
+  );
+  coreInnerDeck.position.y = 0.31;
+  coreGroup.add(coreInnerDeck);
+
+  const coreTower = new Mesh(track(new BoxGeometry(0.58, 0.62, 0.58)), materials.buildingDark);
+  coreTower.position.y = 0.64;
   coreTower.castShadow = true;
   coreTower.receiveShadow = true;
   coreGroup.add(coreTower);
 
-  const coreCap = new Mesh(track(new BoxGeometry(0.46, 0.08, 0.46)), materials.brushedMetal);
-  coreCap.position.y = 1.53;
+  const coreCap = new Mesh(track(new BoxGeometry(0.46, 0.06, 0.46)), materials.brushedMetal);
+  coreCap.position.y = 0.98;
   coreGroup.add(coreCap);
 
-  const coreRing = new Mesh(track(new TorusGeometry(1.08, 0.022, 8, 48)), materials.accentCore);
+  const coreRing = new Mesh(track(new TorusGeometry(0.84, 0.024, 10, 48)), materials.accentCore);
   coreRing.rotation.x = Math.PI / 2;
-  coreRing.position.y = 0.82;
+  coreRing.position.y = 0.36;
   coreGroup.add(coreRing);
+
+  const coreOuterRing = new Mesh(
+    track(new TorusGeometry(1.12, 0.016, 8, 48)),
+    materials.accentCore
+  );
+  coreOuterRing.rotation.x = Math.PI / 2;
+  coreOuterRing.position.y = 0.3;
+  coreGroup.add(coreOuterRing);
 
   // ---------------------------------------------------------------------------
   // EXHIBIT 01: CITYFLOW COMMAND — BLOCKAGE & REROUTING SIMULATION
@@ -788,13 +1071,25 @@ export function buildAtlasSceneGraph(
       tr.rail.position.set((tr.endX * s) / 2, tr.y + 0.028, (tr.endZ * s) / 2);
       tr.sleeve.visible = traceT > 0.01;
       tr.rail.visible = traceT > 0.01;
+
+      const pulseActive = selectedNode === 'overview' && traceT > 0.92;
+      tr.pulse.visible = pulseActive;
+      if (pulseActive) {
+        const pt = (elapsed * 0.42 + tr.phase) % 1;
+        const tTravel = 0.18 + pt * 0.62;
+        tr.pulse.position.set(tr.endX * tTravel, tr.y + 0.04, tr.endZ * tTravel);
+      }
     }
 
     for (let i = 0; i < exhibitGroups.length; i++) {
       const exT = easeOutCubic((introProgress - (0.36 + i * 0.08)) / 0.48);
       exhibitGroups[i].position.y = (1 - exT) * -0.34;
+      const labelOp = easeOutCubic((introProgress - (0.56 + i * 0.07)) / 0.34);
       if (nameplates[i]) {
-        nameplates[i].opacity = easeOutCubic((introProgress - (0.56 + i * 0.07)) / 0.34);
+        nameplates[i].opacity = labelOp;
+      }
+      if (pinLineMaterials[i]) {
+        pinLineMaterials[i].opacity = labelOp * 0.45;
       }
     }
 
@@ -908,6 +1203,8 @@ export function buildAtlasSceneGraph(
         material.map?.dispose();
         material.dispose();
       }
+      for (const tex of overviewTextures) tex.dispose();
+      for (const mat of overviewMaterials) mat.dispose();
       routeMaterial.dispose();
       incidentMaterial.dispose();
       warningTrace.dispose();

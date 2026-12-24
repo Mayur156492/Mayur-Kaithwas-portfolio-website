@@ -7,12 +7,15 @@ import {
   HemisphereLight,
   PCFShadowMap,
   PerspectiveCamera,
+  PMREMGenerator,
   PointLight,
   Raycaster,
   Scene,
   Vector2,
   WebGLRenderer,
+  type WebGLRenderTarget,
 } from 'three';
+import { RoomEnvironment } from 'three/examples/jsm/environments/RoomEnvironment.js';
 import {
   ATLAS_CAMERAS,
   buildAtlasSceneGraph,
@@ -57,6 +60,7 @@ export class EngineeringAtlasController {
   private container: HTMLElement;
   private callbacks: EngineeringAtlasCallbacks;
   private renderer: WebGLRenderer | null = null;
+  private envRenderTarget: WebGLRenderTarget | null = null;
   private scene: Scene | null = null;
   private camera: PerspectiveCamera | null = null;
   private accentLight: PointLight | null = null;
@@ -166,18 +170,28 @@ export class EngineeringAtlasController {
     this.renderer = renderer;
 
     const scene = new Scene();
-    scene.background = new Color('#0B0F18');
-    scene.fog = new FogExp2('#0B0F18', 0.022);
+    scene.background = new Color('#0A0E16');
+    scene.fog = new FogExp2('#0A0E16', 0.024);
+
+    // Procedural studio softbox IBL for crisp brushed-metal & anodized-bevel reflections
+    const pmrem = new PMREMGenerator(renderer);
+    const roomEnv = new RoomEnvironment();
+    this.envRenderTarget = pmrem.fromScene(roomEnv, 0.04);
+    scene.environment = this.envRenderTarget.texture;
+    scene.environmentIntensity = 0.52;
+    roomEnv.dispose();
+    pmrem.dispose();
+
     this.scene = scene;
 
     const camera = new PerspectiveCamera(35, width / height, 0.1, 70);
     this.camera = camera;
     this.sizeRenderer(renderer, camera, width, height);
 
-    const hemi = new HemisphereLight('#D6E4FF', '#192234', 1.2);
+    const hemi = new HemisphereLight('#DCE8FF', '#141B2B', 0.95);
     scene.add(hemi);
 
-    const keyLight = new DirectionalLight('#F8FAFC', 2.15);
+    const keyLight = new DirectionalLight('#F8FAFC', 2.05);
     keyLight.position.set(10, 16, 11);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
@@ -190,11 +204,11 @@ export class EngineeringAtlasController {
     keyLight.shadow.bias = -0.0008;
     scene.add(keyLight);
 
-    const fillLight = new DirectionalLight('#93C5FD', 0.9);
+    const fillLight = new DirectionalLight('#93C5FD', 0.78);
     fillLight.position.set(-12, 8, 6);
     scene.add(fillLight);
 
-    const rimLight = new DirectionalLight('#6C8CFF', 0.65);
+    const rimLight = new DirectionalLight('#6C8CFF', 0.75);
     rimLight.position.set(0, 9, -14);
     scene.add(rimLight);
 
@@ -586,6 +600,8 @@ export class EngineeringAtlasController {
       this.graph = null;
       this.materials?.dispose();
       this.materials = null;
+      this.envRenderTarget?.dispose();
+      this.envRenderTarget = null;
 
       this.renderer.renderLists?.dispose();
       this.renderer.dispose();

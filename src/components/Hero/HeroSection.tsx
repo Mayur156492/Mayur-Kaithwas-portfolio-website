@@ -253,14 +253,14 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
         {/* Right Column: Complete Variant C Interactive Engineering Atlas */}
         <div className={`hero-atlas-shell ${styles.exhibition}`}>
-          <div className={styles.stageHeader}>
-            <h2>Engineering Atlas</h2>
-            <span style={{ color: active.accentHex }}>
-              {selectedNode === 'overview' ? 'All exhibits' : active.shortLabel}
-            </span>
-          </div>
-
           <div className={styles.stage}>
+            <div className={styles.stageHeader}>
+              <h2>ENGINEERING ATLAS</h2>
+              <span style={{ color: active.accentHex }}>
+                {selectedNode === 'overview' ? 'ALL EXHIBITS' : active.shortLabel.toUpperCase()}
+              </span>
+            </div>
+
             <EngineeringAtlasViewport
               selectedNode={selectedNode}
               onSelectNode={selectExhibit}
@@ -288,7 +288,7 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   aria-pressed={selected}
                   onClick={() => selectExhibit(id)}
                   className={styles.exhibitButton}
-                  style={selected ? { boxShadow: `inset 0 -2px ${node.accentHex}` } : undefined}
+                  style={selected ? { boxShadow: `inset 0 2px ${node.accentHex}` } : undefined}
                 >
                   {node.shortLabel}
                 </button>

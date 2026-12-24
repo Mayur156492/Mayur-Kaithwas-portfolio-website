@@ -35,121 +35,121 @@ export interface AtlasMaterialBundle {
  */
 export function createAtlasMaterials(): AtlasMaterialBundle {
   const floorMatte = new MeshStandardMaterial({
-    color: '#0D111A',
-    roughness: 0.92,
+    color: '#0A0E16',
+    roughness: 0.94,
     metalness: 0.06,
   });
 
   const plinthBase = new MeshStandardMaterial({
-    color: '#1C2333',
-    roughness: 0.78,
-    metalness: 0.2,
+    color: '#171D2A',
+    roughness: 0.58,
+    metalness: 0.36,
   });
 
   const plinthTrim = new MeshStandardMaterial({
-    color: '#2F3B52',
-    roughness: 0.56,
-    metalness: 0.38,
+    color: '#3B4861',
+    roughness: 0.4,
+    metalness: 0.64,
   });
 
   const roadAsphalt = new MeshStandardMaterial({
-    color: '#121824',
-    roughness: 0.9,
-    metalness: 0.08,
+    color: '#101622',
+    roughness: 0.84,
+    metalness: 0.14,
   });
 
   const buildingLight = new MeshStandardMaterial({
-    color: '#52627A',
-    roughness: 0.6,
-    metalness: 0.26,
+    color: '#5B6B84',
+    roughness: 0.46,
+    metalness: 0.44,
   });
 
   const buildingMid = new MeshStandardMaterial({
-    color: '#39475E',
-    roughness: 0.65,
-    metalness: 0.28,
+    color: '#3D4B63',
+    roughness: 0.52,
+    metalness: 0.44,
   });
 
   const buildingDark = new MeshStandardMaterial({
-    color: '#263144',
-    roughness: 0.62,
-    metalness: 0.34,
+    color: '#20293A',
+    roughness: 0.48,
+    metalness: 0.5,
   });
 
   const brushedMetal = new MeshStandardMaterial({
-    color: '#7B8CA3',
-    roughness: 0.36,
-    metalness: 0.72,
+    color: '#95A5BC',
+    roughness: 0.28,
+    metalness: 0.85,
   });
 
   const pcbSubstrate = new MeshStandardMaterial({
-    color: '#1B2D2A',
-    roughness: 0.72,
-    metalness: 0.16,
+    color: '#172724',
+    roughness: 0.66,
+    metalness: 0.22,
   });
 
   const copperPin = new MeshStandardMaterial({
-    color: '#C78D46',
-    roughness: 0.38,
-    metalness: 0.74,
+    color: '#D49A52',
+    roughness: 0.32,
+    metalness: 0.82,
   });
 
   const lensGlass = new MeshStandardMaterial({
-    color: '#0C1720',
-    roughness: 0.18,
-    metalness: 0.45,
+    color: '#0A1520',
+    roughness: 0.1,
+    metalness: 0.72,
   });
 
   const accentCityFlow = new MeshStandardMaterial({
     color: '#00E5FF',
     emissive: '#00E5FF',
-    emissiveIntensity: 0.85,
-    roughness: 0.35,
-    metalness: 0.2,
+    emissiveIntensity: 0.95,
+    roughness: 0.3,
+    metalness: 0.25,
   });
 
   const accentCityFlowEmergency = new MeshStandardMaterial({
-    color: '#00A8C6',
+    color: '#00B8D9',
     emissive: '#00E5FF',
-    emissiveIntensity: 0.92,
-    roughness: 0.32,
-    metalness: 0.18,
+    emissiveIntensity: 1.0,
+    roughness: 0.28,
+    metalness: 0.22,
   });
 
   const accentOptiTriage = new MeshStandardMaterial({
     color: '#34D399',
     emissive: '#34D399',
-    emissiveIntensity: 0.9,
-    roughness: 0.35,
-    metalness: 0.2,
+    emissiveIntensity: 0.95,
+    roughness: 0.3,
+    metalness: 0.24,
   });
 
   const accentSmartClassroom = new MeshStandardMaterial({
     color: '#F59E0B',
     emissive: '#F59E0B',
-    emissiveIntensity: 0.95,
-    roughness: 0.35,
-    metalness: 0.22,
+    emissiveIntensity: 1.0,
+    roughness: 0.3,
+    metalness: 0.25,
   });
 
   const accentCore = new MeshStandardMaterial({
-    color: '#6C8CFF',
+    color: '#8EA8FF',
     emissive: '#6C8CFF',
-    emissiveIntensity: 0.65,
-    roughness: 0.4,
-    metalness: 0.3,
+    emissiveIntensity: 0.95,
+    roughness: 0.28,
+    metalness: 0.35,
   });
 
   const gridLine = new LineBasicMaterial({
-    color: '#232C3D',
+    color: '#222B3C',
     transparent: true,
-    opacity: 0.48,
+    opacity: 0.32,
   });
 
   const conduitLine = new LineBasicMaterial({
     color: '#4F638A',
     transparent: true,
-    opacity: 0.55,
+    opacity: 0.45,
   });
 
   const wireCityFlow = new LineBasicMaterial({
