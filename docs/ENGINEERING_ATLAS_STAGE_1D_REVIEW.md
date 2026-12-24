@@ -23,3 +23,20 @@ The timing run applies to the CityFlow exhibit on this device. The preferences t
 ## Proposed implementation scope
 
 Make the capability-gate correction first, then rerun typecheck, build, the fallback context-count regression and the foreground motion toggle. Review any route or prototype retirement as a separate decision after that result. Checkpoint Stage 1D implementation on the same Engineering Atlas branch.
+
+## Stage 1D closeout
+
+The production capability gate now checks width, pointer type and reduced motion before probing for WebGL2. Both dev routes remain available for visual comparison, including the next Hero prototype.
+
+| Fresh production visit | WebGL context calls before → after | Result after |
+|---|---:|---|
+| Mobile, 390 × 844 | 1 → 0 | SVG, zero Hero canvases, no controller request |
+| Tablet, 768 × 1024 | 1 → 0 | SVG, zero Hero canvases, no controller request |
+| Coarse-pointer desktop, 1280 × 800 | 1 → 0 | SVG, zero Hero canvases, no controller request |
+| Reduced-motion desktop, 1440 × 900 | 1 → 0 | SVG, zero Hero canvases, no controller request |
+
+The fresh-load comparison used isolated headless Chrome 159.0.8154.113 on Windows with software WebGL. A pre-page hook counted WebGL context calls, including calls on detached probe canvases. At 1440 × 900 with a fine pointer and motion enabled, Chrome created the capability probe and renderer, with one mounted Hero canvas. Switching to reduced motion removed the canvas without another WebGL call. Restoring motion mounted one canvas without repeating the capability probe, and the CityFlow link reached `/projects/cityflow-command`. No JavaScript exceptions were observed.
+
+The motion toggle also passed in foreground Brave at 1536 × 448 with DevTools docked. The document stayed visible. Reduced motion yielded a disposed renderer, stopped RAF, zero canvases and the SVG. Clearing it restored active RAF and one canvas.
+
+TypeScript and the production build passed. Main JavaScript is 533.40 kB raw / 172.99 kB gzip. The lazy controller remains 566.62 kB raw / 142.35 kB gzip, and production CSS remains 52.92 kB raw / 10.11 kB gzip. Vite still reports its raw chunk-size advisory.

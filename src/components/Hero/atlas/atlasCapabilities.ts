@@ -62,24 +62,20 @@ export function evaluateAtlasCapabilities(prefersReducedMotionOverride?: boolean
     typeof prefersReducedMotionOverride === 'boolean'
       ? prefersReducedMotionOverride
       : getPrefersReducedMotion();
-  const webgl2 = supportsWebGL2();
-
   let fallbackReason: string | null = null;
   if (prefersReducedMotion) {
     fallbackReason = 'Reduced motion preference active';
-  } else if (!webgl2) {
-    fallbackReason = 'WebGL2 unavailable';
   } else if (viewportWidth < ATLAS_MIN_DESKTOP_WIDTH) {
     fallbackReason = `Viewport ${viewportWidth}px below ${ATLAS_MIN_DESKTOP_WIDTH}px desktop threshold`;
   } else if (!pointerIsFine) {
     fallbackReason = 'Coarse pointer device detected';
   }
 
-  const eligible =
-    viewportWidth >= ATLAS_MIN_DESKTOP_WIDTH &&
-    pointerIsFine &&
-    !prefersReducedMotion &&
-    webgl2;
+  // The probe creates a context, so skip it on paths that already require the SVG.
+  const webgl2 = fallbackReason === null && supportsWebGL2();
+  if (fallbackReason === null && !webgl2) {
+    fallbackReason = 'WebGL2 unavailable';
+  }
 
   return {
     viewportWidth,
@@ -87,7 +83,7 @@ export function evaluateAtlasCapabilities(prefersReducedMotionOverride?: boolean
     pointerIsFine,
     prefersReducedMotion,
     supportsWebGL2: webgl2,
-    eligible,
+    eligible: fallbackReason === null,
     fallbackReason,
   };
 }
