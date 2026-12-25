@@ -76,6 +76,7 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
   onRequestStage,
   interactive = true,
   isReducedMotion = false,
+  compactFooter = false,
 }) => {
   const [internalState, setInternalState] = useState(controlledIndex ?? 1);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -810,15 +811,13 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
   return (
     <div
       ref={containerRef}
-      className="w-full h-full flex flex-col justify-between bg-[#07080B] border border-[#222428] relative overflow-hidden select-none"
+      className="w-full h-full flex flex-col justify-between bg-[#0A0C10] border border-[#222631] relative overflow-hidden select-none"
     >
       {/* Top Telemetry Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#222428] bg-[#0B111A] font-mono text-xs z-10 relative">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#222631] bg-[#0C0F14] font-mono text-xs z-10 relative">
         <div className="flex items-center gap-2.5">
           <span
-            className={`w-2 h-2 rounded-full bg-[#00E5FF] ${
-              isReducedMotion ? '' : 'animate-pulse'
-            }`}
+            className="w-1.5 h-1.5 rounded-full bg-[#00E5FF]"
             aria-hidden="true"
           />
           <span className="text-[#F4F5F8] font-semibold tracking-wider">CITYFLOW COMMAND</span>
@@ -856,16 +855,8 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
       </div>
 
       {/* Main Interactive Canvas Simulation */}
-      <div className="relative flex-1 min-h-[320px] md:min-h-[420px] flex items-center justify-center bg-[#070B12] overflow-hidden">
-        <div className="absolute inset-0 bg-tech-grid opacity-25 pointer-events-none" />
-        <div
-          aria-hidden="true"
-          className="absolute inset-0 pointer-events-none"
-          style={{
-            background:
-              'radial-gradient(circle at 50% 45%, rgba(0, 229, 255, 0.08), transparent 64%)',
-          }}
-        />
+      <div className="relative flex-1 min-h-[320px] md:min-h-[420px] flex items-center justify-center bg-[#080A0E] overflow-hidden">
+        <div className="absolute inset-0 bg-tech-grid opacity-20 pointer-events-none" />
 
         <canvas
           ref={canvasRef}
@@ -938,31 +929,33 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
           </div>
         </div>
 
-        {/* Bottom-Left Keyboard-Accessible Node Inspect Strip */}
-        <div
-          className="absolute bottom-3 left-3 flex flex-wrap gap-1 z-10"
-          role="group"
-          aria-label="Inspect CityFlow junctions"
-        >
-          {INSPECT_TARGETS.map((target) => {
-            const isActive = selectedJunctionId === target.id;
-            return (
-              <button
-                key={target.id}
-                type="button"
-                onClick={() => setSelectedJunctionId(target.id)}
-                aria-pressed={isActive}
-                className={`font-telemetry text-[9px] px-2 py-1 border uppercase tracking-wider transition-colors ${
-                  isActive
-                    ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-[#F4F5F8] font-bold'
-                    : 'border-[#222428] bg-[#07080B]/90 text-[#A1A8B8] hover:text-[#F4F5F8] hover:border-[#444653]'
-                }`}
-              >
-                {target.label}
-              </button>
-            );
-          })}
-        </div>
+        {/* Bottom-Left Keyboard-Accessible Node Inspect Strip (shown inline in footer when compactFooter is true) */}
+        {!compactFooter && (
+          <div
+            className="absolute bottom-3 left-3 flex flex-wrap gap-1 z-10"
+            role="group"
+            aria-label="Inspect CityFlow junctions"
+          >
+            {INSPECT_TARGETS.map((target) => {
+              const isActive = selectedJunctionId === target.id;
+              return (
+                <button
+                  key={target.id}
+                  type="button"
+                  onClick={() => setSelectedJunctionId(target.id)}
+                  aria-pressed={isActive}
+                  className={`font-telemetry text-[9px] px-2 py-1 border uppercase tracking-wider transition-colors ${
+                    isActive
+                      ? 'border-[#00E5FF] bg-[#00E5FF]/15 text-[#F4F5F8] font-bold'
+                      : 'border-[#222428] bg-[#07080B]/90 text-[#A1A8B8] hover:text-[#F4F5F8] hover:border-[#444653]'
+                  }`}
+                >
+                  {target.label}
+                </button>
+              );
+            })}
+          </div>
+        )}
 
         {/* Bottom-Right Legend */}
         <div className="hidden md:block absolute bottom-3 right-3 font-telemetry text-[9px] bg-[#07080B]/92 px-2.5 py-2 border border-[#222428] backdrop-blur-sm space-y-1 z-10 pointer-events-none">
@@ -986,21 +979,48 @@ export const CityFlowVisualization: React.FC<CityFlowVisualizationProps> = ({
       </div>
 
       {/* Bottom State Explanation & Playback Controller */}
-      <div className="p-4 md:p-5 border-t border-[#222428] bg-[#0E1015] z-10 relative">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="max-w-xl">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="font-telemetry text-xs text-[#00E5FF] font-bold">
-                STAGE {String(currentStageIndex).padStart(2, '0')}:
-              </span>
-              <span className="font-display text-sm font-semibold text-[#F4F5F8]">
-                {stateData.name}
-              </span>
+      <div className={`${compactFooter ? 'px-4 py-3' : 'p-4 md:p-5'} border-t border-[#222631] bg-[#0C0F14] z-10 relative`}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {compactFooter ? (
+            <div
+              className="flex flex-wrap gap-1.5"
+              role="group"
+              aria-label="Inspect CityFlow junctions"
+            >
+              {INSPECT_TARGETS.map((target) => {
+                const isActive = selectedJunctionId === target.id;
+                return (
+                  <button
+                    key={target.id}
+                    type="button"
+                    onClick={() => setSelectedJunctionId(target.id)}
+                    aria-pressed={isActive}
+                    className={`font-telemetry text-[10px] px-2.5 py-1.5 border uppercase tracking-wider transition-colors ${
+                      isActive
+                        ? 'border-[#00E5FF] bg-[#00E5FF]/12 text-[#F4F5F8] font-bold'
+                        : 'border-[#222631] bg-[#080A0F] text-[#9BA3B5] hover:text-[#F4F5F8] hover:border-[#3A4152]'
+                    }`}
+                  >
+                    {target.label}
+                  </button>
+                );
+              })}
             </div>
-            <p className="font-sans text-xs text-[#A1A8B8] leading-relaxed">
-              {stateData.details}
-            </p>
-          </div>
+          ) : (
+            <div className="max-w-xl">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="font-telemetry text-xs text-[#00E5FF] font-bold">
+                  STAGE {String(currentStageIndex).padStart(2, '0')}:
+                </span>
+                <span className="font-display text-sm font-semibold text-[#F4F5F8]">
+                  {stateData.name}
+                </span>
+              </div>
+              <p className="font-sans text-xs text-[#A1A8B8] leading-relaxed">
+                {stateData.details}
+              </p>
+            </div>
+          )}
 
           {interactive && (
             <div className="flex items-center gap-2 self-end md:self-auto font-mono text-xs">

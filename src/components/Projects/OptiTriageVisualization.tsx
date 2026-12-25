@@ -108,6 +108,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
   onRequestStage,
   interactive = true,
   isReducedMotion = false,
+  compactFooter = false,
 }) => {
   const [internalState, setInternalState] = useState(controlledIndex ?? 1);
   const [isPlaying, setIsPlaying] = useState(false);
@@ -400,15 +401,13 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
   return (
     <div
       ref={containerRef}
-      className="w-full h-full flex flex-col justify-between bg-[#07080B] border border-[#222428] relative overflow-hidden select-none"
+      className="w-full h-full flex flex-col justify-between bg-[#0A0C10] border border-[#222631] relative overflow-hidden select-none"
     >
       {/* Top Telemetry Header */}
-      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#222428] bg-[#081310] font-mono text-xs">
+      <div className="flex flex-wrap items-center justify-between gap-2 px-4 py-3 border-b border-[#222631] bg-[#0C0F14] font-mono text-xs">
         <div className="flex items-center gap-2.5">
           <span
-            className={`w-2 h-2 bg-[#34D399] rounded-full ${
-              isReducedMotion ? '' : 'animate-pulse'
-            }`}
+            className="w-1.5 h-1.5 bg-[#34D399] rounded-full"
             aria-hidden="true"
           />
           <span className="text-[#F4F5F8] font-semibold tracking-wider">
@@ -452,7 +451,7 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
       </div>
 
       {/* Main Dual-Viewport Optical & DSP Workspace */}
-      <div className="relative flex-1 min-h-[290px] p-3 md:p-4 flex flex-col gap-3 bg-[#060E0B] overflow-hidden">
+      <div className="relative flex-1 min-h-[290px] p-3 md:p-4 flex flex-col gap-3 bg-[#080A0E] overflow-hidden">
         <div className="absolute inset-0 bg-tech-grid opacity-20 pointer-events-none" />
 
         <div className="relative z-10 flex-1 grid grid-cols-1 lg:grid-cols-2 gap-3">
@@ -783,46 +782,68 @@ export const OptiTriageVisualization: React.FC<OptiTriageVisualizationProps> = (
         </div>
       </div>
 
-      {/* Clinical Telemetry Status Bar */}
-      <div className="px-4 py-2 bg-[#081310] border-t border-[#222428] flex flex-wrap items-center justify-between gap-2 font-telemetry text-[10px]">
-        <div className="flex items-center gap-2">
-          <span className="text-[#858999]">SQI:</span>
-          <span className="font-bold text-[#34D399]">{selectedCase.sqi}</span>
-        </div>
+      {/* Clinical Telemetry Status Bar (merged into bottom bar when compactFooter is true) */}
+      {!compactFooter && (
+        <div className="px-4 py-2 bg-[#081310] border-t border-[#222428] flex flex-wrap items-center justify-between gap-2 font-telemetry text-[10px]">
+          <div className="flex items-center gap-2">
+            <span className="text-[#858999]">SQI:</span>
+            <span className="font-bold text-[#34D399]">{selectedCase.sqi}</span>
+          </div>
 
-        <div className="flex items-center gap-2">
-          <span className="text-[#858999]">SELECTED TIER:</span>
-          <span
-            className="inline-flex items-center gap-1 font-bold"
-            style={{ color: selectedCase.tierColor }}
-          >
-            <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
-            <span>{selectedCase.tier}</span>
-          </span>
-        </div>
+          <div className="flex items-center gap-2">
+            <span className="text-[#858999]">SELECTED TIER:</span>
+            <span
+              className="inline-flex items-center gap-1 font-bold"
+              style={{ color: selectedCase.tierColor }}
+            >
+              <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+              <span>{selectedCase.tier}</span>
+            </span>
+          </div>
 
-        <div className="flex items-center gap-1.5 text-[#34D399]">
-          <Wifi className="w-3 h-3" aria-hidden="true" />
-          <span>LOCAL EDGE WORKER</span>
+          <div className="flex items-center gap-1.5 text-[#34D399]">
+            <Wifi className="w-3 h-3" aria-hidden="true" />
+            <span>LOCAL EDGE WORKER</span>
+          </div>
         </div>
-      </div>
+      )}
 
       {/* Bottom State Details & Playback Controls */}
-      <div className="p-4 md:p-5 border-t border-[#222428] bg-[#0E1015]">
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
-          <div className="max-w-xl">
-            <div className="flex items-center gap-2 mb-1">
-              <span className="font-telemetry text-xs text-[#34D399] font-bold">
-                STAGE {String(currentStageIndex).padStart(2, '0')}:
+      <div className={`${compactFooter ? 'px-4 py-3' : 'p-4 md:p-5'} border-t border-[#222631] bg-[#0C0F14]`}>
+        <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          {compactFooter ? (
+            <div className="flex flex-wrap items-center gap-x-4 gap-y-1 font-telemetry text-[10px]">
+              <span className="inline-flex items-center gap-1.5">
+                <span className="text-[#858999]">SQI:</span>
+                <span className="font-bold text-[#34D399]">{selectedCase.sqi}</span>
               </span>
-              <span className="font-display text-sm font-semibold text-[#F4F5F8]">
-                {stateData.name}
+              <span
+                className="inline-flex items-center gap-1 font-bold"
+                style={{ color: selectedCase.tierColor }}
+              >
+                <CheckCircle2 className="w-3 h-3" aria-hidden="true" />
+                <span>{selectedCase.tier}</span>
+              </span>
+              <span className="hidden md:inline-flex items-center gap-1.5 text-[#34D399]">
+                <Wifi className="w-3 h-3" aria-hidden="true" />
+                <span>EDGE WORKER</span>
               </span>
             </div>
-            <p className="font-sans text-xs text-[#A1A8B8] leading-relaxed">
-              {stateData.details}
-            </p>
-          </div>
+          ) : (
+            <div className="max-w-xl">
+              <div className="flex items-center gap-2 mb-1">
+                <span className="font-telemetry text-xs text-[#34D399] font-bold">
+                  STAGE {String(currentStageIndex).padStart(2, '0')}:
+                </span>
+                <span className="font-display text-sm font-semibold text-[#F4F5F8]">
+                  {stateData.name}
+                </span>
+              </div>
+              <p className="font-sans text-xs text-[#A1A8B8] leading-relaxed">
+                {stateData.details}
+              </p>
+            </div>
+          )}
 
           {interactive && (
             <div className="flex items-center gap-2 self-end md:self-auto font-mono text-xs">

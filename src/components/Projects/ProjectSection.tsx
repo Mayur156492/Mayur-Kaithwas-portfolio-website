@@ -6,6 +6,7 @@ import { ProjectEntry } from '../../types/index';
 import { ProjectVisualizationRenderer } from './visualizationRegistry';
 import { OdometerNumber } from '../ui/OdometerNumber';
 import { ArrowUpRight } from 'lucide-react';
+import { AnimatePresence, m } from 'motion/react';
 import { useScrollProgress } from '../../hooks/useScrollProgress';
 import { useMagnetic } from '../../hooks/useMagnetic';
 import { getScrollBehavior, useReducedMotion } from '../../hooks/useReducedMotion';
@@ -222,47 +223,23 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
       }
       className="flex flex-col lg:flex-row relative min-h-screen lg:min-h-[240vh] border-b border-[#222428] last:border-b-0 bg-[var(--color-bg-obsidian)]"
     >
-      {/* Top Chromatic Hairline Accent Bar */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute top-0 left-0 right-0 h-[1px] z-20"
-        style={{
-          background: `linear-gradient(90deg, ${accent} 0%, ${accent}44 38%, transparent 80%)`,
-        }}
-      />
-
       {/* Left Column: Narrative & Stage Telemetry (Sticky on Desktop) */}
       <div
         ref={narrativeRef}
-        style={{
-          background: `linear-gradient(155deg, ${wash} 0%, #07080B 66%)`,
-        }}
-        className="relative w-full lg:w-1/2 px-6 md:px-12 lg:px-14 py-12 md:py-16 flex flex-col justify-between z-10 lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto"
+        className="relative w-full lg:w-1/2 px-6 md:px-12 lg:px-14 py-12 md:py-16 flex flex-col justify-between z-10 bg-[#07080B] lg:sticky lg:top-0 lg:h-screen lg:overflow-y-auto"
       >
-        {/* Subtle Editorial Watermark Index */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none select-none hidden sm:block absolute top-6 right-8 font-display text-[7.5rem] font-bold leading-none tracking-tighter opacity-[0.045]"
-          style={{ color: accent }}
-        >
-          {chapterNumber}
-        </span>
-
         <div className="relative z-10">
           {/* Metadata Index */}
-          <div className="chapter-intro-reveal font-telemetry text-xs text-[#A1A8B8] uppercase tracking-[0.14em] mb-4 flex flex-wrap items-center gap-3">
-            <span
-              className="inline-flex items-center gap-2 px-2.5 py-1 border bg-[#07080B]/70 font-bold"
-              style={{ borderColor: `${accent}55`, color: accent }}
-            >
+          <div className="chapter-intro-reveal font-telemetry text-[11px] text-[#9BA3B5] uppercase tracking-[0.14em] mb-4 flex flex-wrap items-center gap-x-2.5 gap-y-1">
+            <span className="inline-flex items-center gap-2 font-semibold whitespace-nowrap" style={{ color: accent }}>
               <span
                 aria-hidden="true"
-                className="w-1.5 h-1.5 rounded-full"
+                className="w-1.5 h-1.5 rounded-full shrink-0"
                 style={{ backgroundColor: accent }}
               />
               <span>03 // {chapterNumber}</span>
             </span>
-            <span className="text-[#858999]" aria-hidden="true">—</span>
+            <span className="text-[#444653]" aria-hidden="true">—</span>
             <span>{project.category}</span>
           </div>
 
@@ -285,49 +262,67 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
 
           {/* Interactive Pipeline State Telemetry Card */}
           {totalStages > 0 && currentStateData && (
-            <div
-              className="p-5 border bg-[#07080B]/85 backdrop-blur-sm mb-7"
-              style={{ borderColor: `${accent}33` }}
-            >
-              <div className="flex items-center justify-between font-telemetry text-[10px] uppercase tracking-[0.12em] mb-3">
-                <span className="text-[#A1A8B8]">SCROLL PIPELINE PROGRESS</span>
-                <span className="font-bold inline-flex items-baseline gap-1" style={{ color: accent }}>
-                  <OdometerNumber value={activeStage} pad={2} />
-                  <span>/ {String(totalStages).padStart(2, '0')} · {(progress * 100).toFixed(0)}%</span>
+            <div className="p-5 border border-[#222631] bg-[#0B0D12] mb-7">
+              <div className="flex items-center justify-between font-telemetry text-[10px] uppercase tracking-[0.14em] mb-3">
+                <span className="text-[#9BA3B5]">SCROLL PIPELINE PROGRESS</span>
+                <span className="font-semibold inline-flex items-baseline gap-1 text-[#E2E6EF]">
+                  <span style={{ color: accent }}>
+                    <OdometerNumber value={activeStage} pad={2} />
+                  </span>
+                  <span className="text-[#858C9E]">
+                    / {String(totalStages).padStart(2, '0')} · {(progress * 100).toFixed(0)}%
+                  </span>
                 </span>
               </div>
 
-              {/* Continuous Chromatic Progress Bar */}
-              <div className="w-full h-1 bg-[#1a1c1e] mb-4 overflow-hidden">
+              {/* Flat 2px Hairline Progress Bar (zero neon glow) */}
+              <div className="w-full h-[2px] bg-[#1A1E28] mb-5 overflow-hidden">
                 <div
-                  className="h-full w-full origin-left transition-transform duration-75 ease-out"
+                  className="h-full w-full origin-left transition-transform duration-100 ease-out"
                   style={{
-                    transform: `scaleX(${progress})`,
+                    transform: `scaleX(${Math.max(0.03, progress)})`,
                     backgroundColor: accent,
                   }}
                 />
               </div>
 
-              <div className="font-display text-base font-bold text-[#F4F5F8] mb-1.5 flex items-center gap-2">
-                <span
-                  className="w-1.5 h-1.5 rounded-full shrink-0"
-                  style={{ backgroundColor: accent }}
-                />
-                <span>{currentStateData.name}</span>
+              {/* Animated Stage Narrative (hierarchy via typography, no AI accent stripe) */}
+              <div className="mb-5 min-h-[58px]">
+                <AnimatePresence mode="wait" initial={false}>
+                  <m.div
+                    key={activeStage}
+                    initial={isReducedMotion ? false : { opacity: 0, y: 5 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    exit={isReducedMotion ? { opacity: 1 } : { opacity: 0, y: -5 }}
+                    transition={
+                      isReducedMotion
+                        ? { duration: 0 }
+                        : { duration: 0.16, ease: [0.22, 1, 0.36, 1] }
+                    }
+                  >
+                    <div className="font-display text-base font-semibold text-[#F4F5F8] mb-1 tracking-tight flex items-baseline gap-2.5">
+                      <span className="font-telemetry text-xs shrink-0" style={{ color: accent }}>
+                        {String(activeStage).padStart(2, '0')}
+                      </span>
+                      <span>{currentStateData.name}</span>
+                    </div>
+
+                    <p className="font-sans text-xs text-[#B4BAC7] leading-relaxed">
+                      {currentStateData.description}
+                    </p>
+                  </m.div>
+                </AnimatePresence>
               </div>
 
-              <p className="font-sans text-xs text-[#A1A8B8] leading-relaxed mb-4">
-                {currentStateData.description}
-              </p>
-
-              {/* Quick Stage Navigation Selectors */}
+              {/* Quiet Architectural Step Rail (zero solid neon pills or glow) */}
               <div
-                className="flex flex-wrap gap-1.5 pt-3 border-t border-[#222428]"
+                className="flex flex-wrap items-center gap-1.5 pt-3.5 border-t border-[#1C202A]"
                 role="group"
                 aria-label={`Stages for ${project.title}`}
               >
                 {project.simulationStates.map((st) => {
                   const isStageActive = st.id === activeStage;
+                  const isCompleted = st.id < activeStage;
                   return (
                     <button
                       key={st.id}
@@ -338,18 +333,25 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
                       style={
                         isStageActive
                           ? {
-                              borderColor: accent,
-                              color: '#F4F5F8',
-                              backgroundColor: `${accent}22`,
+                              borderColor: '#3A4152',
+                              boxShadow: `inset 0 2px 0 ${accent}`,
                             }
-                          : undefined
+                          : isCompleted
+                            ? {
+                                boxShadow: `inset 0 -1.5px 0 ${accent}88`,
+                              }
+                            : undefined
                       }
-                      className={`font-telemetry text-[10px] px-2.5 py-1 transition-colors border ${
+                      className={`font-telemetry text-[10px] ${
+                        totalStages >= 9 ? 'px-2 py-1' : 'px-2.5 py-1'
+                      } transition-colors border ${
                         isStageActive
-                          ? 'font-bold'
-                          : 'border-[#222428] text-[#A1A8B8] hover:border-[#444653] hover:text-[#F4F5F8] bg-[#0E1015]'
+                          ? 'bg-[#141822] text-[#F4F5F8] font-bold'
+                          : isCompleted
+                            ? 'border-[#222631] bg-[#0E1118] text-[#B4BAC7] hover:text-[#F4F5F8] hover:border-[#3A4152]'
+                            : 'border-[#1B1F29] bg-[#080A0F] text-[#687082] hover:text-[#B4BAC7] hover:border-[#2C3242]'
                       }`}
-                      title={`Scroll to Stage ${st.id}: ${st.name}`}
+                      title={`Stage ${st.id}: ${st.name}`}
                     >
                       {String(st.id).padStart(2, '0')}
                     </button>
@@ -408,16 +410,12 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
 
         {/* Mobile Discovery Hint */}
         <div
-          className={`lg:hidden pt-10 pb-2 flex justify-center transition-opacity duration-1000 ${
+          className={`lg:hidden pt-10 pb-2 flex justify-center transition-opacity duration-500 ${
             hintDismissed ? 'opacity-0 pointer-events-none' : 'opacity-100'
           }`}
           aria-hidden="true"
         >
-          <div
-            className={`font-telemetry text-[10px] tracking-widest flex items-center gap-2 px-3 py-1.5 border border-[#222428] bg-[#0E1015] ${
-              isReducedMotion ? '' : 'animate-pulse'
-            }`}
-          >
+          <div className="font-telemetry text-[10px] tracking-widest flex items-center gap-2 px-3 py-1.5 border border-[#222631] bg-[#0B0D12]">
             <span className="text-[#A1A8B8]">SCROLL TO SIMULATE</span>
             <span style={{ color: accent }}>↓</span>
           </div>
@@ -427,33 +425,8 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
       {/* Right Column: Pinned Interactive Technical Visualization Centerpiece */}
       <div
         ref={vizContainerRef}
-        style={{
-          background: `radial-gradient(circle at 82% 16%, ${accent}10 0%, #07080B 56%)`,
-        }}
-        className="w-full lg:w-1/2 lg:sticky lg:top-0 min-h-[480px] lg:h-screen border-t lg:border-t-0 lg:border-l border-[#222428] relative overflow-hidden flex items-center justify-center p-3 sm:p-4 md:p-8"
+        className="w-full lg:w-1/2 lg:sticky lg:top-0 min-h-[480px] lg:h-screen border-t lg:border-t-0 lg:border-l border-[#222428] bg-[#07080B] relative overflow-hidden flex items-center justify-center p-3 sm:p-4 md:p-8"
       >
-        {/* Subtle Architectural Corner Ticks Framing the Simulation Centerpiece */}
-        <span
-          aria-hidden="true"
-          className="pointer-events-none hidden md:block absolute top-4 left-4 w-3.5 h-3.5 border-t border-l"
-          style={{ borderColor: `${accent}66` }}
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none hidden md:block absolute top-4 right-4 w-3.5 h-3.5 border-t border-r"
-          style={{ borderColor: `${accent}66` }}
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none hidden md:block absolute bottom-4 left-4 w-3.5 h-3.5 border-b border-l"
-          style={{ borderColor: `${accent}66` }}
-        />
-        <span
-          aria-hidden="true"
-          className="pointer-events-none hidden md:block absolute bottom-4 right-4 w-3.5 h-3.5 border-b border-r"
-          style={{ borderColor: `${accent}66` }}
-        />
-
         <div className="w-full h-full max-h-[85vh] relative flex flex-col">
           <ProjectVisualizationRenderer
             project={project}
@@ -462,6 +435,7 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
             onStateChange={setActiveStage}
             onRequestStage={scrollToStage}
             isReducedMotion={isReducedMotion}
+            compactFooter
           />
         </div>
       </div>

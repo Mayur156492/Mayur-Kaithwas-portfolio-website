@@ -12,6 +12,8 @@ export interface ProjectVisualizationProps {
   onRequestStage?: (index: number) => void;
   interactive?: boolean;
   isReducedMotion?: boolean;
+  /** When true (Homepage split layout), hides duplicate stage title/description in the right card footer. */
+  compactFooter?: boolean;
 }
 
 export const VISUALIZATION_REGISTRY: Record<
