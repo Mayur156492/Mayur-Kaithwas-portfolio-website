@@ -140,7 +140,9 @@
 }
 
 .caseButton:hover {
-  background: #182234;
+  border-color: var(--cta-accent, #6c8cff);
+  background: var(--cta-hover-bg, rgba(108, 140, 255, 0.12));
+  color: var(--cta-hover-text, #a9bcff);
 }
 
 .exhibition {
@@ -216,9 +218,21 @@
 }
 
 .exhibitButton[aria-pressed="true"] {
-  background: #151c2b;
   color: #f4f5f8;
   font-weight: 600;
+}
+
+.exhibitTabPill {
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  background: #151c2b;
+}
+
+.exhibitButtonLabel {
+  position: relative;
+  z-index: 1;
 }
 
 .caption {

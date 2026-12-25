@@ -7,6 +7,7 @@ import { ProjectVisualizationRenderer } from './visualizationRegistry';
 import { OdometerNumber } from '../ui/OdometerNumber';
 import { ArrowUpRight } from 'lucide-react';
 import { useScrollProgress } from '../../hooks/useScrollProgress';
+import { useMagnetic } from '../../hooks/useMagnetic';
 import { getScrollBehavior, useReducedMotion } from '../../hooks/useReducedMotion';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -155,6 +156,11 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
   const { progress, isReducedMotion, scrollToStage } = useScrollProgress(chapterRef, {
     totalStages: Math.max(1, totalStages),
     onProgressChange: handleProgressChange,
+  });
+
+  const caseStudyMagnetic = useMagnetic<HTMLButtonElement, HTMLSpanElement>({
+    outerMax: 3.5,
+    innerMax: 2.8,
   });
 
   const currentStateData =
@@ -366,17 +372,37 @@ const ProjectChapter: React.FC<ProjectChapterProps> = ({ project, index, onSelec
         {/* CTA Case Study Button */}
         <div className="relative z-10 pt-5 border-t border-[#222428]/80">
           <button
+            ref={caseStudyMagnetic.outerRef}
             type="button"
             onClick={() => onSelectProject(project.slug)}
-            style={{ borderColor: `${accent}55` }}
-            className="inline-flex items-center gap-3 font-mono text-xs text-[#F4F5F8] hover:bg-[#0E1015] transition-colors uppercase tracking-[0.14em] group py-3.5 px-6 border bg-[#07080B]/90"
+            style={
+              {
+                borderColor: `${accent}55`,
+                '--cta-accent': accent,
+                '--cta-hover-bg': `${accent}1F`,
+                '--cta-hover-text':
+                  project.slug === 'cityflow-command'
+                    ? '#7AEFFF'
+                    : project.slug === 'optitriage'
+                      ? '#6EE7B7'
+                      : project.slug === 'smart-classroom'
+                        ? '#FCD34D'
+                        : '#A9BCFF',
+              } as React.CSSProperties
+            }
+            className="button-themed-cta inline-flex items-center font-mono text-xs text-[#F4F5F8] uppercase tracking-[0.14em] group py-3.5 px-6 border bg-[#07080B]/90"
           >
-            <span>VIEW TECHNICAL CASE STUDY</span>
-            <ArrowUpRight
-              className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform"
-              style={{ color: accent }}
-              aria-hidden="true"
-            />
+            <span
+              ref={caseStudyMagnetic.innerRef}
+              className="inline-flex items-center gap-3 will-change-transform"
+            >
+              <span>VIEW TECHNICAL CASE STUDY</span>
+              <ArrowUpRight
+                className="w-4 h-4 group-hover:translate-x-0.5 group-hover:-translate-y-0.5 transition-transform"
+                style={{ color: accent }}
+                aria-hidden="true"
+              />
+            </span>
           </button>
         </div>
 

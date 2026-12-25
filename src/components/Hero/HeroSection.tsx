@@ -8,6 +8,8 @@ import React, {
 } from 'react';
 import { ArrowDown, ArrowUpRight } from 'lucide-react';
 import gsap from 'gsap';
+import { m } from 'motion/react';
+import { useMagnetic } from '../../hooks/useMagnetic';
 import { useReducedMotion } from '../../hooks/useReducedMotion';
 import { TextDecode } from '../ui/TextDecode';
 import {
@@ -50,6 +52,20 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
   const isOptiTriage = selectedNode === 'optitriage';
   const isClassroom = selectedNode === 'smart-classroom';
   const classroom = SMART_CLASSROOM_DEMO_FRAMES[classroomStage];
+
+  const exploreMagnetic = useMagnetic<HTMLButtonElement, HTMLSpanElement>({
+    outerMax: 3.5,
+    innerMax: 3,
+  });
+  const githubMagnetic = useMagnetic<HTMLAnchorElement, HTMLSpanElement>({
+    outerMax: 3.5,
+    innerMax: 3,
+  });
+  const atlasCaseMagnetic = useMagnetic<HTMLButtonElement, HTMLSpanElement>({
+    outerMax: 3,
+    innerMax: 2.5,
+    rebindKey: active.slug ?? null,
+  });
 
   // Lightweight CSS cursor-following #6C8CFF ambient light (zero extra WebGL context or React re-renders)
   useEffect(() => {
@@ -226,27 +242,39 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
 
           <div className="hero-cta flex flex-wrap items-center gap-3.5">
             <button
+              ref={exploreMagnetic.outerRef}
               id="hero-explore-work-btn"
               type="button"
               onClick={onExploreWork}
-              className="button-solid font-mono text-xs px-6 py-3.5 uppercase tracking-[0.14em] inline-flex items-center gap-2.5 group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6C8CFF]"
+              className="button-solid font-mono text-xs px-6 py-3.5 uppercase tracking-[0.14em] inline-flex items-center group focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6C8CFF]"
             >
-              <span>EXPLORE WORK</span>
-              <ArrowDown
-                className="w-3.5 h-3.5 text-[#07080B] group-hover:translate-y-0.5 transition-transform"
-                aria-hidden="true"
-              />
+              <span
+                ref={exploreMagnetic.innerRef}
+                className="inline-flex items-center gap-2.5 will-change-transform"
+              >
+                <span>EXPLORE WORK</span>
+                <ArrowDown
+                  className="w-3.5 h-3.5 text-[#07080B] group-hover:translate-y-0.5 transition-transform"
+                  aria-hidden="true"
+                />
+              </span>
             </button>
 
             <a
+              ref={githubMagnetic.outerRef}
               id="hero-github-link"
               href="https://github.com/Mayur156492"
               target="_blank"
               rel="noopener noreferrer"
-              className="button-outline font-mono text-xs px-5 py-3.5 uppercase tracking-[0.14em] inline-flex items-center gap-2 text-[#e2e2e5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6C8CFF]"
+              className="button-outline font-mono text-xs px-5 py-3.5 uppercase tracking-[0.14em] inline-flex items-center text-[#e2e2e5] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#6C8CFF]"
             >
-              <span>GITHUB</span>
-              <ArrowUpRight className="w-3.5 h-3.5 text-[#6C8CFF]" aria-hidden="true" />
+              <span
+                ref={githubMagnetic.innerRef}
+                className="inline-flex items-center gap-2 will-change-transform"
+              >
+                <span>GITHUB</span>
+                <ArrowUpRight className="w-3.5 h-3.5 text-[#6C8CFF]" aria-hidden="true" />
+              </span>
             </a>
           </div>
         </div>
@@ -288,9 +316,21 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   aria-pressed={selected}
                   onClick={() => selectExhibit(id)}
                   className={styles.exhibitButton}
-                  style={selected ? { boxShadow: `inset 0 2px ${node.accentHex}` } : undefined}
                 >
-                  {node.shortLabel}
+                  {selected && (
+                    <m.span
+                      layoutId="hero-atlas-tab-pill"
+                      aria-hidden="true"
+                      className={styles.exhibitTabPill}
+                      style={{ boxShadow: `inset 0 2px ${node.accentHex}` }}
+                      transition={
+                        reduceMotion
+                          ? { duration: 0 }
+                          : { type: 'spring', stiffness: 460, damping: 36, mass: 0.8 }
+                      }
+                    />
+                  )}
+                  <span className={styles.exhibitButtonLabel}>{node.shortLabel}</span>
                 </button>
               );
             })}
@@ -369,13 +409,34 @@ export const HeroSection: React.FC<HeroSectionProps> = ({
                   </button>
                 )}
                 <button
+                  ref={atlasCaseMagnetic.outerRef}
                   id="hero-atlas-case-study-btn"
                   type="button"
                   onClick={() => onSelectProject(active.slug!)}
                   aria-label={`Read ${active.label} case study`}
-                  className={`${styles.button} ${styles.caseButton}`}
+                  style={
+                    {
+                      '--cta-accent': active.accentHex,
+                      '--cta-hover-bg': isCityFlow
+                        ? 'rgba(0, 229, 255, 0.12)'
+                        : isOptiTriage
+                          ? 'rgba(52, 211, 153, 0.12)'
+                          : 'rgba(245, 158, 11, 0.12)',
+                      '--cta-hover-text': isCityFlow
+                        ? '#7AEFFF'
+                        : isOptiTriage
+                          ? '#6EE7B7'
+                          : '#FCD34D',
+                    } as React.CSSProperties
+                  }
+                  className={`${styles.button} ${styles.caseButton} button-themed-cta`}
                 >
-                  Read case study <ArrowUpRight size={15} aria-hidden="true" />
+                  <span
+                    ref={atlasCaseMagnetic.innerRef}
+                    className="inline-flex items-center gap-2 will-change-transform"
+                  >
+                    Read case study <ArrowUpRight size={15} aria-hidden="true" />
+                  </span>
                 </button>
               </div>
             )}
