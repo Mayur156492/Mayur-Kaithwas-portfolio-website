@@ -2,8 +2,10 @@
  * Single source of truth for public contact channels.
  * Public email is supplied via VITE_CONTACT_EMAIL (e.g. in .env.local or deployment env).
  */
+const DEFAULT_PUBLIC_EMAIL = 'kaithwasmayur141@gmail.com';
+
 export const CONTACT_EMAIL: string =
-  (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim() || '';
+  (import.meta.env.VITE_CONTACT_EMAIL as string | undefined)?.trim() || DEFAULT_PUBLIC_EMAIL;
 
 export const CONTACT_LINKS = {
   github: {
