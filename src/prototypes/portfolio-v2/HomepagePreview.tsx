@@ -155,9 +155,11 @@ export default function HomepagePreview() {
         </header>
         <div className={styles.hero}>
           <div className={styles.intro}>
-            <h1 id="profile-name">Mayur<br />Kaithwas</h1>
-            <p>Computer engineering student working across data, interfaces, and simulation.</p>
-            <a className={styles.action} href="#work">View work <span aria-hidden="true">↘</span></a>
+            <h1 id="profile-name">Mayur Kaithwas</h1>
+            <div className={styles.introDetails}>
+              <p>Computer engineering student working across data, interfaces, and simulation.</p>
+              <a className={styles.action} href="#work">View work <span aria-hidden="true">↘</span></a>
+            </div>
           </div>
           <figure className={styles.experiment}>
             <figcaption className={styles.figureHeader}><span>Stratum</span><span>Synthetic data</span></figcaption>
@@ -165,16 +167,18 @@ export default function HomepagePreview() {
               {!ready && <Diagram snapshot={snapshot} />}
               <div ref={viewport} className={styles.viewport} />
             </div>
-            <div className={styles.controls} role="group" aria-label="Compare network snapshots">
-              {[0, 1].map(index => (
-                <button key={index} type="button" aria-pressed={snapshot === index} onClick={() => chooseSnapshot(index)}>
-                  Snapshot 0{index + 1}
-                </button>
-              ))}
+            <div className={styles.sceneFooter}>
+              <div className={styles.controls} role="group" aria-label="Compare network snapshots">
+                {[0, 1].map(index => (
+                  <button key={index} type="button" aria-pressed={snapshot === index} onClick={() => chooseSnapshot(index)}>
+                    Snapshot 0{index + 1}
+                  </button>
+                ))}
+              </div>
+              <p className={styles.readout} role="status">
+                {snapshot === 0 ? 'Baseline network before the new connection.' : 'A new connection completes the highlighted cluster.'}
+              </p>
             </div>
-            <p className={styles.readout} role="status">
-              {snapshot === 0 ? 'Baseline network before the new connection.' : 'A new connection completes the highlighted cluster.'}
-            </p>
           </figure>
         </div>
       </section>

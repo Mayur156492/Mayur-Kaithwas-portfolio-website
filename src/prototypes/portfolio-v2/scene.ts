@@ -63,6 +63,7 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
   const born = performance.now();
   let frame = 0;
   let progress = 0;
+  let scrollTarget = 0;
   let selected = 0;
   let blend = 0;
   let lastTime = born;
@@ -73,6 +74,8 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
   let waveUntil = 0;
   const ray = new T.Raycaster();
   const pointer = new T.Vector2();
+  const orbit = new T.Vector2();
+  const orbitTarget = new T.Vector2();
   const hit = new T.Vector3();
   const previousHit = new T.Vector3();
   const plane = new T.Plane(new T.Vector3(0, 1, 0), -.34);
@@ -85,16 +88,22 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
     lastTime = now;
     uniforms.time.value = seconds;
     blend = T.MathUtils.damp(blend, selected, 12, delta);
+    progress = T.MathUtils.damp(progress, scrollTarget, 12, delta);
+    orbit.x = T.MathUtils.damp(orbit.x, orbitTarget.x, 8, delta);
+    orbit.y = T.MathUtils.damp(orbit.y, orbitTarget.y, 8, delta);
     const entrance = T.MathUtils.smoothstep(seconds, 0, .85);
     world.scale.setScalar(.91 + entrance * .09);
     world.position.y = -.32 * (1 - entrance);
     const distance = Math.max(1, 1.45 / camera.aspect);
+    const orbitWeight = 1 - progress;
     camera.position.set(
-      T.MathUtils.lerp(4.2, 0, progress) * distance,
-      T.MathUtils.lerp(5.6, 9.3, progress) * distance,
-      T.MathUtils.lerp(8.3, .12, progress) * distance,
+      (T.MathUtils.lerp(3.9, 0, progress) + orbit.x * .45 * orbitWeight) * distance,
+      (T.MathUtils.lerp(5.8, 9.3, progress) + orbit.y * .3 * orbitWeight) * distance,
+      T.MathUtils.lerp(7.5, .12, progress) * distance,
     );
-    camera.lookAt(0, 0, 0);
+    // Keep the near edge of the glass inside the wide stage.
+    const framingOffset = T.MathUtils.smoothstep(camera.aspect, 1.4, 2.4) * -.28;
+    camera.lookAt(0, framingOffset * orbitWeight, 0);
 
     blocks.forEach((node, index) => {
       node.material.color.copy(neutral).lerp(lime, changedNodes.has(index) ? blend : 0);
@@ -106,7 +115,10 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
       edge.visible = seconds > .19 + index * .028 && (index !== newConnection || blend > .06);
     });
     renderer.render(scene, camera);
-    if (seconds < .9 || seconds < waveUntil || Math.abs(blend - selected) > .002) invalidate();
+    const settling = Math.abs(blend - selected) > .002
+      || Math.abs(progress - scrollTarget) > .002
+      || orbit.distanceToSquared(orbitTarget) > .0001;
+    if (seconds < .9 || seconds < waveUntil || settling) invalidate();
   }
 
   function invalidate() {
@@ -128,9 +140,13 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
     if (moving && (event.pointerType === 'touch' || time - lastWave < .065)) return;
     const bounds = host.getBoundingClientRect();
     pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, 1 - (event.clientY - bounds.top) / bounds.height * 2);
+    if (moving) {
+      orbitTarget.copy(pointer);
+      invalidate();
+    }
     ray.setFromCamera(pointer, camera);
     if (!ray.ray.intersectPlane(plane, hit) || Math.abs(hit.x) > 3.22 || Math.abs(hit.z) > 2.08) {
-      resetPointer();
+      lastWave = -1;
       return;
     }
     const dx = hit.x - previousHit.x;
@@ -148,7 +164,11 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
     lastWave = time;
   }
 
-  function resetPointer() { lastWave = -1; }
+  function resetPointer() {
+    lastWave = -1;
+    orbitTarget.set(0, 0);
+    invalidate();
+  }
 
   const resize = new ResizeObserver(() => {
     const { clientWidth: width, clientHeight: height } = host;
@@ -179,7 +199,7 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
       pulse(1.65, -.13, 1.35);
     },
     scroll(value: number) {
-      progress = value;
+      scrollTarget = value;
       invalidate();
     },
     dispose() {
