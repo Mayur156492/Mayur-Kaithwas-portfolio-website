@@ -174,3 +174,34 @@
   :is(.action, .projectLink) span { transition: none; }
   .feature:is(:hover, :focus-visible) .artFrame canvas { transition: none; transform: none; }
 }
+
+/* Let the live network occupy the opening spread, with editorial type above it. */
+.opening {position:relative;isolation:isolate;background:#201a53}
+.header {position:relative;z-index:3;border-bottom:1px solid #f0e9ff30}
+.hero {position:relative;display:flex;flex-direction:column;justify-content:space-between;min-height:clamp(660px,calc(97svh - 76px),1020px);padding-block:clamp(24px,4vh,54px) 20px;isolation:isolate}
+.intro {position:relative;z-index:2;align-items:start;pointer-events:none}
+.intro a {pointer-events:auto}
+.intro h1 {font-size:clamp(78px,8.8vw,150px);line-height:.98;letter-spacing:-.07em}
+.nameMask {display:inline-block;overflow:hidden;vertical-align:top;padding:0 .08em .08em 0;margin-right:-.08em}
+.nameMask span {display:block}
+.introDetails {max-width:29ch}
+.experiment {position:static;overflow:visible;border:0;background:none}
+.stage {position:absolute;z-index:-1;inset:0;height:100%;width:100%;background:radial-gradient(ellipse at 48% 43%,#53488d 0,#2f265f 48%,#201a53 80%)}
+.figureHeader {position:absolute;left:var(--rail);bottom:100px;padding:0;border:0;gap:14px;align-items:center}
+.figureHeader::before {content:'';width:22px;height:1px;background:var(--lime)}
+.figureHeader span:last-child {opacity:.75}
+.sceneFooter {position:relative;gap:12px;padding:12px 0 0;background:linear-gradient(0deg,#201a53e6,transparent)}
+.controls button {border-radius:24px}
+.content {position:relative;z-index:1;background:var(--lavender);box-shadow:0 -20px 55px #17133b18}
+.content h2 {font-size:clamp(40px,5.7vw,92px);line-height:1.02}
+.artFrame canvas {transition:none}
+@media(max-width:760px){
+  .hero {min-height:clamp(600px,calc(92svh - 76px),840px);padding-top:22px}
+  .intro h1 {font-size:clamp(44px,11vw,80px)}
+  .introDetails {max-width:31ch}
+  .intro p {font-size:16px;margin-top:2px;line-height:1.35}
+  .stage {top:16%;height:75%;aspect-ratio:auto}
+  .figureHeader {bottom:140px}
+  .sceneFooter {align-items:flex-start;flex-direction:column}
+  .readout {min-height:2.8em;max-width:35ch}
+}

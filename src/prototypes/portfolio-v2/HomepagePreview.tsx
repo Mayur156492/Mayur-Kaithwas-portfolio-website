@@ -25,16 +25,24 @@ export default function HomepagePreview() {
   const snapshotRef = useRef(0);
 
   useEffect(() => {
-    if (!work.current) return;
+    const section = work.current;
+    const opening = section?.closest('main')?.previousElementSibling;
+    if (!section || !opening) return;
     const media = gsap.matchMedia();
-    const rows = [...work.current.querySelectorAll<HTMLElement>('[data-project-art]')];
     media.add('(prefers-reduced-motion: no-preference)', () => {
-      for (const row of rows) {
-        gsap.from(row, {
-          y: 22,
-          opacity: .65,
-          ease: 'none',
-          scrollTrigger: { trigger: row.parentElement, start: 'top 98%', end: 'top 55%', scrub: true },
+      const words = opening.querySelectorAll('[data-name]');
+      gsap.from(words, { yPercent: 110, duration: .95, stagger: .11, ease: 'power4.out' });
+      gsap.from(opening.querySelector('figcaption'), { opacity: 0, duration: .65, delay: .35 });
+      gsap.to(opening, {
+        y: () => opening.clientHeight * .23, ease: 'none',
+        scrollTrigger: { trigger: opening, start: 'top top', end: 'bottom top', scrub: true, invalidateOnRefresh: true },
+      });
+      for (const art of section.querySelectorAll<HTMLElement>('[data-project-art]')) {
+        const row = art.parentElement;
+        const trigger = { trigger: row, start: 'top 98%', end: 'center 65%', scrub: true };
+        gsap.from(art.querySelector('canvas'), { scale: 1.16, yPercent: 3, ease: 'none', scrollTrigger: trigger });
+        gsap.from(art.querySelector('div'), {
+          clipPath: 'inset(0% 0% 20% 8%)', ease: 'none', scrollTrigger: trigger,
         });
       }
     });
@@ -103,7 +111,7 @@ export default function HomepagePreview() {
         </header>
         <div className={styles.hero}>
           <div className={styles.intro}>
-            <h1 id="profile-name">Mayur Kaithwas</h1>
+            <h1 id="profile-name" aria-label="Mayur Kaithwas"><span className={styles.nameMask}><span data-name>Mayur</span></span>{' '}<span className={styles.nameMask}><span data-name>Kaithwas</span></span></h1>
             <div className={styles.introDetails}>
               <p>Computer engineering student working across data, interfaces, and simulation.</p>
               <a className={styles.action} href="#work">View work <span aria-hidden="true">↘</span></a>
