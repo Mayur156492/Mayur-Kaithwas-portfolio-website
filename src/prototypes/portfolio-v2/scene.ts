@@ -1,0 +1,180 @@
+import * as T from 'three';
+import { changedNodes, connections, newConnection, nodes } from './network';
+import { surfaceFragment, surfaceVertex } from './liquidSurface';
+
+export function createScene(host: HTMLElement, onContextLost: () => void) {
+  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+  const scene = new T.Scene();
+  const camera = new T.PerspectiveCamera(33, 1, .1, 40);
+  const world = new T.Group();
+  scene.add(world, new T.HemisphereLight(0xeee6ff, 0x38336d, 2.4));
+  const key = new T.DirectionalLight(0xe5daff, 2.8);
+  key.position.set(-3, 6, 3);
+  scene.add(key);
+  renderer.domElement.setAttribute('aria-hidden', 'true');
+  host.append(renderer.domElement);
+
+  const neutral = new T.Color('#ac9bea');
+  const lime = new T.Color('#d9f750');
+  const waves = Array.from({ length: 8 }, () => new T.Vector4(0, 0, -10, 0));
+  const uniforms = {
+    waves: { value: waves }, time: { value: 0 }, layer: { value: .66 },
+    ink: { value: new T.Color('#342a77') }, paper: { value: new T.Color('#e0d2ff') },
+    accent: { value: lime },
+  };
+  const glassGeo = new T.PlaneGeometry(6.45, 4.15);
+  const outlineGeo = new T.EdgesGeometry(glassGeo);
+  const outlineMat = new T.LineBasicMaterial({ color: '#bcadea', transparent: true, opacity: .56 });
+  const top = new T.Mesh(glassGeo, new T.ShaderMaterial({
+    uniforms, vertexShader: surfaceVertex, fragmentShader: surfaceFragment,
+    transparent: true, depthWrite: false, side: T.DoubleSide,
+  }));
+  top.rotation.x = -Math.PI / 2;
+  top.position.y = .34;
+  const lower = new T.Mesh(glassGeo, top.material.clone());
+  lower.material.uniforms = { ...uniforms, layer: { value: .47 } };
+  lower.rotation.copy(top.rotation);
+  lower.position.y = -.57;
+  for (const panel of [lower, top]) {
+    panel.add(new T.LineSegments(outlineGeo, outlineMat));
+    world.add(panel);
+  }
+
+  const nodeGeo = new T.BoxGeometry(.36, .23, .34);
+  const edgeGeo = new T.CylinderGeometry(.018, .018, 1, 5);
+  const points = nodes.map(([x, z, layer]) => new T.Vector3(x, layer ? .51 : -.4, z));
+  const blocks = points.map(point => {
+    const block = new T.Mesh(nodeGeo, new T.MeshStandardMaterial({ color: neutral, roughness: .4 }));
+    block.position.copy(point);
+    world.add(block);
+    return block;
+  });
+  const edges = connections.map(([a, b]) => {
+    const vector = points[b].clone().sub(points[a]);
+    const edge = new T.Mesh(edgeGeo, new T.MeshStandardMaterial({ color: neutral, roughness: .59 }));
+    edge.position.copy(points[a]).lerp(points[b], .5);
+    edge.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), vector.clone().normalize());
+    edge.scale.y = vector.length();
+    world.add(edge);
+    return edge;
+  });
+
+  const born = performance.now();
+  let frame = 0;
+  let progress = 0;
+  let selected = 0;
+  let blend = 0;
+  let lastTime = born;
+  let lastWave = -1;
+  let slot = 0;
+  let visible = true;
+  let disposed = false;
+  let waveUntil = 0;
+  const ray = new T.Raycaster();
+  const pointer = new T.Vector2();
+  const hit = new T.Vector3();
+  const plane = new T.Plane(new T.Vector3(0, 1, 0), -.34);
+  const elapsed = () => (performance.now() - born) / 1000;
+
+  function render(now: number) {
+    frame = 0;
+    const seconds = (now - born) / 1000;
+    const delta = Math.min(.05, (now - lastTime) / 1000);
+    lastTime = now;
+    uniforms.time.value = seconds;
+    blend = T.MathUtils.damp(blend, selected, 12, delta);
+    const entrance = T.MathUtils.smoothstep(seconds, 0, .85);
+    world.scale.setScalar(.91 + entrance * .09);
+    world.position.y = -.32 * (1 - entrance);
+    const distance = Math.max(1, 1.45 / camera.aspect);
+    camera.position.set(
+      T.MathUtils.lerp(4.2, .4, progress) * distance,
+      T.MathUtils.lerp(5.6, 10, progress) * distance,
+      T.MathUtils.lerp(8.3, 2.2, progress) * distance,
+    );
+    camera.lookAt(0, 0, 0);
+
+    blocks.forEach((node, index) => {
+      node.material.color.copy(neutral).lerp(lime, changedNodes.has(index) ? blend : 0);
+      node.scale.setScalar(.76 + .24 * T.MathUtils.smoothstep(seconds, index * .035, .42 + index * .035));
+    });
+    edges.forEach((edge, index) => {
+      const [a, b] = connections[index];
+      edge.material.color.copy(neutral).lerp(lime, changedNodes.has(a) && changedNodes.has(b) ? blend : 0);
+      edge.visible = seconds > .19 + index * .028 && (index !== newConnection || blend > .06);
+    });
+    renderer.render(scene, camera);
+    if (seconds < .9 || seconds < waveUntil || Math.abs(blend - selected) > .002) invalidate();
+  }
+
+  function invalidate() {
+    if (!disposed && visible && !frame) frame = requestAnimationFrame(render);
+  }
+
+  function pulse(x: number, z: number, strength: number) {
+    const time = elapsed();
+    waves[slot].set(x, -z, time, strength);
+    slot = (slot + 1) % waves.length;
+    waveUntil = time + 1.7;
+    invalidate();
+  }
+
+  function interact(event: PointerEvent) {
+    if (event.type === 'pointermove' && (event.pointerType === 'touch' || elapsed() - lastWave < .09)) return;
+    const bounds = host.getBoundingClientRect();
+    pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, 1 - (event.clientY - bounds.top) / bounds.height * 2);
+    ray.setFromCamera(pointer, camera);
+    if (!ray.ray.intersectPlane(plane, hit) || Math.abs(hit.x) > 3.22 || Math.abs(hit.z) > 2.08) return;
+    lastWave = elapsed();
+    pulse(hit.x, hit.z, event.type === 'pointerdown' ? .85 : .38);
+  }
+
+  const resize = new ResizeObserver(() => {
+    const { clientWidth: width, clientHeight: height } = host;
+    if (!width || !height) return;
+    camera.aspect = width / height;
+    camera.updateProjectionMatrix();
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, width < 560 ? 1.5 : 1.75));
+    renderer.setSize(width, height, false);
+    invalidate();
+  });
+  const intersection = new IntersectionObserver(([entry]) => {
+    visible = entry.isIntersecting;
+    if (visible) invalidate();
+    else { cancelAnimationFrame(frame); frame = 0; }
+  });
+  resize.observe(host);
+  intersection.observe(host);
+  host.addEventListener('pointermove', interact);
+  host.addEventListener('pointerdown', interact);
+  renderer.domElement.addEventListener('webglcontextlost', onContextLost);
+  invalidate();
+
+  return {
+    snapshot(index: number) {
+      if (index === selected) return;
+      selected = index;
+      pulse(1.65, -.13, 1.35);
+    },
+    scroll(value: number) {
+      progress = value;
+      invalidate();
+    },
+    dispose() {
+      disposed = true;
+      resize.disconnect();
+      intersection.disconnect();
+      cancelAnimationFrame(frame);
+      host.removeEventListener('pointermove', interact);
+      host.removeEventListener('pointerdown', interact);
+      renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
+      scene.traverse(object => {
+        if (object instanceof T.Mesh && object.material instanceof T.MeshStandardMaterial) object.material.dispose();
+      });
+      for (const geometry of [glassGeo, outlineGeo, nodeGeo, edgeGeo]) geometry.dispose();
+      for (const material of [top.material, lower.material, outlineMat]) material.dispose();
+      renderer.dispose();
+      renderer.domElement.remove();
+    },
+  };
+}
