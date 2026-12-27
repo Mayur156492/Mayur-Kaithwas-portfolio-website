@@ -1,0 +1,14 @@
+@media (prefers-reduced-motion: no-preference) {
+  [data-project-transition='planning'] [data-planning-panel] { view-transition-name: neighborhood; }
+  [data-project-transition='stratum'] [data-stratum-panel] { view-transition-name: stratum-network; }
+  ::view-transition-group(neighborhood),
+  ::view-transition-group(stratum-network) {
+    animation-duration: 760ms;
+    animation-timing-function: cubic-bezier(.22,.72,.16,1);
+  }
+  ::view-transition-old(neighborhood),
+  ::view-transition-old(stratum-network) { animation-duration: 460ms; }
+  ::view-transition-new(neighborhood),
+  ::view-transition-new(stratum-network) { animation-duration: 620ms; }
+  ::view-transition-group(root) { animation-duration: 380ms; }
+}

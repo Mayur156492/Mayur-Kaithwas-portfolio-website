@@ -16,17 +16,17 @@ const chapters = [
 const inspectable = [8, 9, 10];
 const account = (index: number) => String.fromCharCode(65 + index);
 
-export default function StratumStory() {
+export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?: number }) {
   usePortfolioFonts();
   const [chapter, setChapter] = useState(0);
-  const [snapshot, setSnapshot] = useState(0);
+  const [snapshot, setSnapshot] = useState(initialSnapshot);
+  const selectedSnapshot = useRef(initialSnapshot);
   const [inspected, setInspected] = useState<number | null>(null);
   const [ready, setReady] = useState(false);
   const container = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
   const controller = useRef<ReturnType<typeof createScene> | null>(null);
   const inInspection = chapter === 2;
-  const visibleSnapshot = chapter === 0 ? 0 : snapshot;
 
   useEffect(() => {
     const panel = container.current;
@@ -51,11 +51,18 @@ export default function StratumStory() {
     sync();
     window.addEventListener('scroll', schedule, { passive: true });
     window.addEventListener('resize', schedule);
-    const linkedChapter = sections.find(section => `#${section.id}` === location.hash);
-    linkedChapter?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    function restoreChapter() {
+      if (!location.pathname.endsWith('/stratum')) return;
+      const linkedChapter = sections.find(section => `#${section.id}` === location.hash);
+      if (linkedChapter) linkedChapter.scrollIntoView({ block: 'start', behavior: 'instant' });
+      else window.scrollTo({ top: 0, behavior: 'instant' });
+    }
+    if (location.hash) restoreChapter();
+    window.addEventListener('popstate', restoreChapter);
     return () => {
       window.removeEventListener('scroll', schedule);
       window.removeEventListener('resize', schedule);
+      window.removeEventListener('popstate', restoreChapter);
       cancelAnimationFrame(frame);
     };
   }, []);
@@ -78,8 +85,8 @@ export default function StratumStory() {
         controller.current = factory.createScene(viewport.current, () => {
           removeScene();
           setReady(false);
-        }, { onInspect: setInspected });
-        setReady(true);
+        }, { onInspect: setInspected }, { onFirstFrame: () => setReady(true) });
+        controller.current.snapshot(selectedSnapshot.current);
       } catch {
         removeScene();
         setReady(false);
@@ -97,9 +104,9 @@ export default function StratumStory() {
   useEffect(() => {
     if (!ready) return;
     controller.current?.scroll(chapters[chapter].camera);
-    controller.current?.snapshot(visibleSnapshot);
+    controller.current?.snapshot(snapshot);
     controller.current?.inspect(inInspection ? inspected : null);
-  }, [ready, chapter, visibleSnapshot, inInspection, inspected]);
+  }, [ready, chapter, snapshot, inInspection, inspected]);
 
   const links = connections.filter(([a, b], index) => (a === inspected || b === inspected) && (snapshot || index !== newConnection));
   const newLink = snapshot === 1 && (inspected === 8 || inspected === 10);
@@ -109,7 +116,7 @@ export default function StratumStory() {
     const target = document.getElementById(hash.slice(1));
     if (!target) return;
     event.preventDefault();
-    if (location.hash !== hash) history.pushState(null, '', hash);
+    if (location.hash !== hash) history.pushState(history.state, '', hash);
     target.focus({ preventScroll: true });
     const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
     target.scrollIntoView({ block: 'start', behavior: reduced ? 'instant' : 'smooth' });
@@ -124,7 +131,7 @@ export default function StratumStory() {
       </header>
       <main className={styles.shell}>
         <section className={styles.intro} aria-labelledby="stratum-title">
-          <h1 id="stratum-title">Stratum</h1>
+          <h1 id="stratum-title" tabIndex={-1}>Stratum</h1>
           <div>
             <p>How I helped build tools to follow the evolution of a transaction network.</p>
             <a href="#question" className={styles.accentLink} onClick={openChapter}>Enter the network ↓</a>
@@ -138,12 +145,12 @@ export default function StratumStory() {
               ))}
             </nav>
             <figure className={styles.figure}>
-              <div className={styles.canvas} data-stratum-renderer={ready ? '3d' : 'diagram'}>
-                {!ready && <Diagram snapshot={visibleSnapshot} inspected={inInspection ? inspected : null} />}
+              <div className={styles.canvas} data-stratum-panel data-stratum-renderer={ready ? '3d' : 'diagram'}>
+                {!ready && <Diagram snapshot={snapshot} inspected={inInspection ? inspected : null} />}
                 <div ref={viewport} className={common.viewport} />
               </div>
               <figcaption className={styles.caption}>
-                <span>Snapshot 0{visibleSnapshot + 1}</span><span>Fictional network</span>
+                <span>Snapshot 0{snapshot + 1}</span><span>Fictional network</span>
               </figcaption>
             </figure>
           </div>
@@ -160,7 +167,10 @@ export default function StratumStory() {
                   <p>I built seeded generators for synthetic accounts and transactions. A fixed seed let us replay a scenario and check what the analysis reported against the changes we had deliberately introduced.</p>
                   <p>This simplified scenario adds exactly one connection, between accounts I and K.</p>
                   <div className={styles.controls} role="group" aria-label="Transaction snapshots">
-                    {[0, 1].map(value => <button key={value} type="button" aria-pressed={snapshot === value} onClick={() => setSnapshot(value)}>Snapshot 0{value + 1}</button>)}
+                    {[0, 1].map(value => <button key={value} type="button" aria-pressed={snapshot === value} onClick={() => {
+                      selectedSnapshot.current = value;
+                      setSnapshot(value);
+                    }}>Snapshot 0{value + 1}</button>)}
                   </div>
                   <p role="status" className={styles.note}>{snapshot ? 'I ↔ K added. The surrounding cluster is highlighted.' : 'Baseline shown. I and K have no direct connection.'}</p>
                 </>}

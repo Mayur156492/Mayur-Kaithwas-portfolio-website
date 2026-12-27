@@ -7,7 +7,7 @@ export function createScene(
   host: HTMLElement,
   onContextLost: () => void,
   exploration?: { onInspect: (node: number) => void },
-  feature?: { onFirstFrame: () => void },
+  presentation?: { onFirstFrame: () => void; closeUp?: boolean },
 ) {
   const renderer = new T.WebGLRenderer({ alpha: true, powerPreference: 'low-power' });
   const spill = createLiquidSpill(renderer);
@@ -116,7 +116,7 @@ export function createScene(
     const entrance = T.MathUtils.smoothstep(seconds, 0, .85);
     world.scale.setScalar(.91 + entrance * .09);
     world.position.y = -.32 * (1 - entrance);
-    const framing = feature ? T.MathUtils.lerp(.62, 1, T.MathUtils.smoothstep(progress, 0, .68)) : 1;
+    const framing = presentation?.closeUp ? T.MathUtils.lerp(.62, 1, T.MathUtils.smoothstep(progress, 0, .68)) : 1;
     const distance = Math.max(1, 1.45 / camera.aspect) * framing;
     const orbitWeight = 1 - progress;
     camera.position.set(
@@ -142,7 +142,7 @@ export function createScene(
     const spillActive = spill.render(scene, camera, seconds);
     if (firstFrame) {
       firstFrame = false;
-      feature?.onFirstFrame();
+      presentation?.onFirstFrame();
     }
     const settling = Math.abs(blend - selected) > .002
       || Math.abs(progress - scrollTarget) > .002

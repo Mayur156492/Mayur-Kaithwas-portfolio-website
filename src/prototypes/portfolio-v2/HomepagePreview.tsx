@@ -28,9 +28,8 @@ function pullArrow(event: PointerEvent<HTMLAnchorElement>) {
   row.style.setProperty('--arrow-y', ((event.clientY - bounds.top) / bounds.height * 12 - 6) + 'px');
 }
 
-export default function HomepagePreview() {
+export default function HomepagePreview({ snapshot, onSnapshotChange }: { snapshot: number; onSnapshotChange: (index: number) => void }) {
   usePortfolioFonts();
-  const [snapshot, setSnapshot] = useState(0);
   const [ready, setReady] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const work = useRef<HTMLElement>(null);
@@ -38,7 +37,7 @@ export default function HomepagePreview() {
   const networkController = useRef<ReturnType<typeof createScene> | null>(null);
   const [networkReady, setNetworkReady] = useState(false);
   const controller = useRef<ReturnType<typeof createScene> | null>(null);
-  const snapshotRef = useRef(0);
+  const snapshotRef = useRef(snapshot);
 
   useEffect(() => {
     const section = work.current;
@@ -125,7 +124,7 @@ export default function HomepagePreview() {
           const scene = createScene(host, () => {
             dispose();
             setNetworkReady(false);
-          }, undefined, { onFirstFrame: () => setNetworkReady(true) });
+          }, undefined, { closeUp: true, onFirstFrame: () => setNetworkReady(true) });
           networkController.current = scene;
           scene.snapshot(1);
           scroll = ScrollTrigger.create({
@@ -153,7 +152,7 @@ export default function HomepagePreview() {
 
   const chooseSnapshot = (index: number) => {
     snapshotRef.current = index;
-    setSnapshot(index);
+    onSnapshotChange(index);
     controller.current?.snapshot(index);
   };
 
@@ -196,7 +195,7 @@ export default function HomepagePreview() {
       </section>
       <main className={styles.content}>
         <section id="work" ref={work} aria-labelledby="work-heading">
-          <h2 id="work-heading">Selected work</h2>
+          <h2 id="work-heading" tabIndex={-1}>Selected work</h2>
           <div className={styles.features}>
             <div className={styles.chapter} data-feature-chapter>
               <a className={`${styles.feature} ${styles.networkFeature}`} href="/__portfolio-v2/stratum">
@@ -204,7 +203,7 @@ export default function HomepagePreview() {
                   <h3><span>Stratum</span></h3>
                   <p>How does one transaction change a network?</p>
                 </div>
-                <div className={styles.networkPanel} data-network-renderer={networkReady ? '3d' : 'diagram'}>
+                <div className={styles.networkPanel} data-stratum-panel data-network-renderer={networkReady ? '3d' : 'diagram'}>
                   {!networkReady && <Diagram snapshot={1} />}
                   <div ref={networkViewport} className={styles.viewport} />
                 </div>
