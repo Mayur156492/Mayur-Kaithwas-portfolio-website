@@ -1,9 +1,11 @@
 import * as T from 'three';
 import { changedNodes, connections, newConnection, nodes } from './network';
 import { surfaceFragment, surfaceVertex } from './liquidSurface';
+import { createLiquidSpill } from './liquidSpill';
 
 export function createScene(host: HTMLElement, onContextLost: () => void) {
-  const renderer = new T.WebGLRenderer({ alpha: true, antialias: true, powerPreference: 'low-power' });
+  const renderer = new T.WebGLRenderer({ alpha: true, powerPreference: 'low-power' });
+  const spill = createLiquidSpill(renderer);
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(33, 1, .1, 40);
   const world = new T.Group();
@@ -68,12 +70,14 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
   let blend = 0;
   let lastTime = born;
   let lastWave = -1;
+  let lastStroke = -1;
   let slot = 0;
   let visible = true;
   let disposed = false;
   let waveUntil = 0;
   const ray = new T.Raycaster();
   const pointer = new T.Vector2();
+  const previousPointer = new T.Vector2();
   const orbit = new T.Vector2();
   const orbitTarget = new T.Vector2();
   const hit = new T.Vector3();
@@ -114,11 +118,11 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
       edge.material.color.copy(neutral).lerp(lime, changedNodes.has(a) && changedNodes.has(b) ? blend : 0);
       edge.visible = seconds > .19 + index * .028 && (index !== newConnection || blend > .06);
     });
-    renderer.render(scene, camera);
+    const spillActive = spill.render(scene, camera, seconds);
     const settling = Math.abs(blend - selected) > .002
       || Math.abs(progress - scrollTarget) > .002
       || orbit.distanceToSquared(orbitTarget) > .0001;
-    if (seconds < .9 || seconds < waveUntil || settling) invalidate();
+    if (seconds < .9 || seconds < waveUntil || spillActive || settling) invalidate();
   }
 
   function invalidate() {
@@ -137,9 +141,19 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
   function interact(event: PointerEvent) {
     const time = elapsed();
     const moving = event.type === 'pointermove';
-    if (moving && (event.pointerType === 'touch' || time - lastWave < .065)) return;
+    if (moving && (event.pointerType === 'touch' || time - lastStroke < .038)) return;
     const bounds = host.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
     pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, 1 - (event.clientY - bounds.top) / bounds.height * 2);
+    const distanceFromPrevious = pointer.distanceTo(previousPointer);
+    const continuous = moving && lastStroke >= 0 && time - lastStroke < .18 && distanceFromPrevious < .47;
+    if (!continuous || distanceFromPrevious > .01) {
+      const force = continuous ? T.MathUtils.clamp(distanceFromPrevious * 6, .38, 1) : .67;
+      spill.stroke(continuous ? previousPointer : pointer, pointer, time, force);
+      previousPointer.copy(pointer);
+      lastStroke = time;
+      invalidate();
+    }
     if (moving) {
       orbitTarget.copy(pointer);
       invalidate();
@@ -149,6 +163,7 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
       lastWave = -1;
       return;
     }
+    if (moving && time - lastWave < .065) return;
     const dx = hit.x - previousHit.x;
     const dy = previousHit.z - hit.z;
     const distance = Math.hypot(dx, dy);
@@ -166,6 +181,7 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
 
   function resetPointer() {
     lastWave = -1;
+    lastStroke = -1;
     orbitTarget.set(0, 0);
     invalidate();
   }
@@ -177,6 +193,7 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, width < 560 ? 1.5 : 1.75));
     renderer.setSize(width, height, false);
+    spill.resize(width, height);
     invalidate();
   });
   const intersection = new IntersectionObserver(([entry]) => {
@@ -216,6 +233,7 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
       });
       for (const geometry of [glassGeo, outlineGeo, nodeGeo, edgeGeo]) geometry.dispose();
       for (const material of [top.material, lower.material, outlineMat]) material.dispose();
+      spill.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },
