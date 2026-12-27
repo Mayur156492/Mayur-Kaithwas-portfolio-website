@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type PointerEvent } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Diagram } from './StratumDiagram';
@@ -15,12 +15,28 @@ const projects = [
   { name: 'OptiTriage', contribution: 'Built webcam signal processing for a screening research prototype.', url: '/projects/optitriage' },
 ];
 
+function resetArrow(event: PointerEvent<HTMLAnchorElement>) {
+  event.currentTarget.style.removeProperty('--arrow-x');
+  event.currentTarget.style.removeProperty('--arrow-y');
+}
+
+function pullArrow(event: PointerEvent<HTMLAnchorElement>) {
+  if (event.pointerType !== 'mouse' || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
+  const row = event.currentTarget;
+  const bounds = row.getBoundingClientRect();
+  row.style.setProperty('--arrow-x', ((event.clientX - bounds.right) / bounds.width * 13) + 'px');
+  row.style.setProperty('--arrow-y', ((event.clientY - bounds.top) / bounds.height * 12 - 6) + 'px');
+}
+
 export default function HomepagePreview() {
   usePortfolioFonts();
   const [snapshot, setSnapshot] = useState(0);
   const [ready, setReady] = useState(false);
   const viewport = useRef<HTMLDivElement>(null);
   const work = useRef<HTMLElement>(null);
+  const networkViewport = useRef<HTMLDivElement>(null);
+  const networkController = useRef<ReturnType<typeof createScene> | null>(null);
+  const [networkReady, setNetworkReady] = useState(false);
   const controller = useRef<ReturnType<typeof createScene> | null>(null);
   const snapshotRef = useRef(0);
 
@@ -87,10 +103,60 @@ export default function HomepagePreview() {
     };
   }, []);
 
+  useEffect(() => {
+    const host = networkViewport.current;
+    const chapter = host?.closest('[data-feature-chapter]');
+    if (!host || !chapter || new URLSearchParams(location.search).has('schematic')) return;
+    const media = gsap.matchMedia();
+    media.add('(prefers-reduced-motion: no-preference)', () => {
+      let cancelled = false;
+      let scroll: ScrollTrigger | undefined;
+      const dispose = () => {
+        scroll?.kill();
+        networkController.current?.dispose();
+        networkController.current = null;
+      };
+      const observer = new IntersectionObserver(async ([entry]) => {
+        if (!entry.isIntersecting) return;
+        observer.disconnect();
+        try {
+          const { createScene } = await import('./scene');
+          if (cancelled) return;
+          const scene = createScene(host, () => {
+            dispose();
+            setNetworkReady(false);
+          });
+          networkController.current = scene;
+          scene.snapshot(snapshotRef.current);
+          scroll = ScrollTrigger.create({
+            trigger: chapter,
+            start: 'top bottom',
+            end: 'bottom top',
+            onUpdate: ({ progress }) => scene.scroll(progress * .8),
+            onRefresh: ({ progress }) => scene.scroll(progress * .8),
+          });
+          setNetworkReady(true);
+        } catch {
+          dispose();
+          setNetworkReady(false);
+        }
+      }, { rootMargin: '160px' });
+      observer.observe(host);
+      return () => {
+        cancelled = true;
+        observer.disconnect();
+        dispose();
+        setNetworkReady(false);
+      };
+    });
+    return () => media.revert();
+  }, []);
+
   const chooseSnapshot = (index: number) => {
     snapshotRef.current = index;
     setSnapshot(index);
     controller.current?.snapshot(index);
+    networkController.current?.snapshot(index);
   };
 
   return (
@@ -137,33 +203,36 @@ export default function HomepagePreview() {
             <div className={styles.chapter} data-feature-chapter>
               <a className={styles.feature} href="/__portfolio-v2/stratum">
                 <div className={styles.featureCopy}>
-                  <h3>Stratum</h3>
+                  <h3><span>Stratum</span></h3>
                   <p>I built network analysis modules and generated synthetic transactions for testing.</p>
                   <span className={styles.projectLink}>Explore case study <span aria-hidden="true">→</span></span>
                 </div>
-                <div className={styles.featureArt} data-project-art>
-                  <div className={styles.artFrame}><Diagram snapshot={snapshot} light /></div>
+                <div className={styles.featureArt}>
+                  <div className={styles.networkPanel} data-network-renderer={networkReady ? '3d' : 'diagram'}>
+                    {!networkReady && <Diagram snapshot={snapshot} />}
+                    <div ref={networkViewport} className={styles.viewport} />
+                  </div>
                   <span className={styles.artCaption}>Snapshot 0{snapshot + 1} · Synthetic data</span>
                 </div>
-                </a>
+              </a>
             </div>
             <div className={styles.chapter} data-feature-chapter>
               <a className={styles.feature} href="/__portfolio-v2/punarnirman">
                 <div className={styles.featureCopy}>
-                  <h3 className={styles.planningTitle}>PUNARNIRMAN</h3>
+                  <h3 className={styles.planningTitle}><span>PUNARNIRMAN</span></h3>
                   <p>I built the map interface for exploring redevelopment proposals and comparing construction phases.</p>
                   <span className={styles.projectLink}>Explore site study <span aria-hidden="true">→</span></span>
                 </div>
-                <div className={styles.featureArt} data-project-art>
+                <div className={styles.featureArt}>
                   <div id="planning-origin" data-planning-panel className={styles.planningPanel}><PlanningSite delayed={false} angle={-35} /></div>
                   <span className={styles.artCaption}>Illustrative site plan</span>
                 </div>
-                </a>
+              </a>
             </div>
           </div>
           <div className={styles.index}>
             {projects.map(({ name, contribution, url }) => (
-              <a key={name} href={url}>
+              <a key={name} href={url} onPointerMove={pullArrow} onPointerLeave={resetArrow}>
                 <h3>{name}</h3><p>{contribution}</p><span aria-hidden="true">{url.startsWith('/') ? '→' : '↗'}</span>
               </a>
             ))}
