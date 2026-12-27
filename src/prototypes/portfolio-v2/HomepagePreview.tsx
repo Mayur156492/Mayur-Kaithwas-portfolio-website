@@ -125,9 +125,9 @@ export default function HomepagePreview() {
           const scene = createScene(host, () => {
             dispose();
             setNetworkReady(false);
-          });
+          }, undefined, { onFirstFrame: () => setNetworkReady(true) });
           networkController.current = scene;
-          scene.snapshot(snapshotRef.current);
+          scene.snapshot(1);
           scroll = ScrollTrigger.create({
             trigger: chapter,
             start: 'top bottom',
@@ -135,7 +135,6 @@ export default function HomepagePreview() {
             onUpdate: ({ progress }) => scene.scroll(progress * .8),
             onRefresh: ({ progress }) => scene.scroll(progress * .8),
           });
-          setNetworkReady(true);
         } catch {
           dispose();
           setNetworkReady(false);
@@ -156,7 +155,6 @@ export default function HomepagePreview() {
     snapshotRef.current = index;
     setSnapshot(index);
     controller.current?.snapshot(index);
-    networkController.current?.snapshot(index);
   };
 
   return (
@@ -201,31 +199,33 @@ export default function HomepagePreview() {
           <h2 id="work-heading">Selected work</h2>
           <div className={styles.features}>
             <div className={styles.chapter} data-feature-chapter>
-              <a className={styles.feature} href="/__portfolio-v2/stratum">
+              <a className={`${styles.feature} ${styles.networkFeature}`} href="/__portfolio-v2/stratum">
                 <div className={styles.featureCopy}>
                   <h3><span>Stratum</span></h3>
-                  <p>I built network analysis modules and generated synthetic transactions for testing.</p>
-                  <span className={styles.projectLink}>Explore case study <span aria-hidden="true">→</span></span>
+                  <p>How does one transaction change a network?</p>
                 </div>
-                <div className={styles.featureArt}>
-                  <div className={styles.networkPanel} data-network-renderer={networkReady ? '3d' : 'diagram'}>
-                    {!networkReady && <Diagram snapshot={snapshot} />}
-                    <div ref={networkViewport} className={styles.viewport} />
-                  </div>
-                  <span className={styles.artCaption}>Snapshot 0{snapshot + 1} · Synthetic data</span>
+                <div className={styles.networkPanel} data-network-renderer={networkReady ? '3d' : 'diagram'}>
+                  {!networkReady && <Diagram snapshot={1} />}
+                  <div ref={networkViewport} className={styles.viewport} />
+                </div>
+                <div className={styles.featureFooter}>
+                  <span className={styles.artCaption}>Snapshot 02 · New connection in lime · Synthetic data</span>
+                  <span className={styles.projectLink}>Explore case study <span aria-hidden="true">→</span></span>
                 </div>
               </a>
             </div>
             <div className={styles.chapter} data-feature-chapter>
-              <a className={styles.feature} href="/__portfolio-v2/punarnirman">
+              <a className={`${styles.feature} ${styles.planningFeature}`} href="/__portfolio-v2/punarnirman">
                 <div className={styles.featureCopy}>
                   <h3 className={styles.planningTitle}><span>PUNARNIRMAN</span></h3>
-                  <p>I built the map interface for exploring redevelopment proposals and comparing construction phases.</p>
-                  <span className={styles.projectLink}>Explore site study <span aria-hidden="true">→</span></span>
+                  <p>What gets built first?</p>
                 </div>
-                <div className={styles.featureArt}>
-                  <div id="planning-origin" data-planning-panel className={styles.planningPanel}><PlanningSite delayed={false} angle={-35} /></div>
-                  <span className={styles.artCaption}>Illustrative site plan</span>
+                <div id="planning-origin" data-planning-panel className={styles.planningPanel}>
+                  <PlanningSite delayed={false} angle={-35} />
+                </div>
+                <div className={styles.featureFooter}>
+                  <span className={styles.artCaption}>Phase one · Illustrative site plan</span>
+                  <span className={styles.projectLink}>Explore site study <span aria-hidden="true">→</span></span>
                 </div>
               </a>
             </div>

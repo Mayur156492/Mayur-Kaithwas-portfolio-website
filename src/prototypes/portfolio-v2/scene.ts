@@ -7,6 +7,7 @@ export function createScene(
   host: HTMLElement,
   onContextLost: () => void,
   exploration?: { onInspect: (node: number) => void },
+  feature?: { onFirstFrame: () => void },
 ) {
   const renderer = new T.WebGLRenderer({ alpha: true, powerPreference: 'low-power' });
   const spill = createLiquidSpill(renderer);
@@ -88,6 +89,8 @@ export function createScene(
   let slot = 0;
   let visible = true;
   let disposed = false;
+  let firstFrame = true;
+  let sized = false;
   let waveUntil = 0;
   const ray = new T.Raycaster();
   const pointer = new T.Vector2();
@@ -101,6 +104,7 @@ export function createScene(
 
   function render(now: number) {
     frame = 0;
+    if (!sized) return;
     const seconds = (now - born) / 1000;
     const delta = Math.min(.05, (now - lastTime) / 1000);
     lastTime = now;
@@ -112,7 +116,8 @@ export function createScene(
     const entrance = T.MathUtils.smoothstep(seconds, 0, .85);
     world.scale.setScalar(.91 + entrance * .09);
     world.position.y = -.32 * (1 - entrance);
-    const distance = Math.max(1, 1.45 / camera.aspect);
+    const framing = feature ? T.MathUtils.lerp(.62, 1, T.MathUtils.smoothstep(progress, 0, .68)) : 1;
+    const distance = Math.max(1, 1.45 / camera.aspect) * framing;
     const orbitWeight = 1 - progress;
     camera.position.set(
       (T.MathUtils.lerp(3.9, 0, progress) + orbit.x * .45 * orbitWeight) * distance,
@@ -135,6 +140,10 @@ export function createScene(
       edge.visible = seconds > .19 + index * .028 && (index !== newConnection || blend > .06);
     });
     const spillActive = spill.render(scene, camera, seconds);
+    if (firstFrame) {
+      firstFrame = false;
+      feature?.onFirstFrame();
+    }
     const settling = Math.abs(blend - selected) > .002
       || Math.abs(progress - scrollTarget) > .002
       || orbit.distanceToSquared(orbitTarget) > .0001;
@@ -220,6 +229,7 @@ export function createScene(
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, width < 560 ? 1.5 : 1.75));
     renderer.setSize(width, height, false);
     spill.resize(width, height);
+    sized = true;
     invalidate();
   });
   const intersection = new IntersectionObserver(([entry]) => {
