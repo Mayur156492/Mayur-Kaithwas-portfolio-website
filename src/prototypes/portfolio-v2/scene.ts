@@ -17,8 +17,9 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
   const neutral = new T.Color('#ac9bea');
   const lime = new T.Color('#d9f750');
   const waves = Array.from({ length: 8 }, () => new T.Vector4(0, 0, -10, 0));
+  const headings = waves.map(() => new T.Vector2());
   const uniforms = {
-    waves: { value: waves }, time: { value: 0 }, layer: { value: .66 },
+    waves: { value: waves }, headings: { value: headings }, time: { value: 0 }, layer: { value: .66 },
     ink: { value: new T.Color('#342a77') }, paper: { value: new T.Color('#e0d2ff') },
     accent: { value: lime },
   };
@@ -73,6 +74,7 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
   const ray = new T.Raycaster();
   const pointer = new T.Vector2();
   const hit = new T.Vector3();
+  const previousHit = new T.Vector3();
   const plane = new T.Plane(new T.Vector3(0, 1, 0), -.34);
   const elapsed = () => (performance.now() - born) / 1000;
 
@@ -111,23 +113,42 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
     if (!disposed && visible && !frame) frame = requestAnimationFrame(render);
   }
 
-  function pulse(x: number, z: number, strength: number) {
+  function pulse(x: number, z: number, strength: number, headingX = 0, headingY = 0) {
     const time = elapsed();
     waves[slot].set(x, -z, time, strength);
+    headings[slot].set(headingX, headingY);
     slot = (slot + 1) % waves.length;
     waveUntil = time + 1.7;
     invalidate();
   }
 
   function interact(event: PointerEvent) {
-    if (event.type === 'pointermove' && (event.pointerType === 'touch' || elapsed() - lastWave < .09)) return;
+    const time = elapsed();
+    const moving = event.type === 'pointermove';
+    if (moving && (event.pointerType === 'touch' || time - lastWave < .065)) return;
     const bounds = host.getBoundingClientRect();
     pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, 1 - (event.clientY - bounds.top) / bounds.height * 2);
     ray.setFromCamera(pointer, camera);
-    if (!ray.ray.intersectPlane(plane, hit) || Math.abs(hit.x) > 3.22 || Math.abs(hit.z) > 2.08) return;
-    lastWave = elapsed();
-    pulse(hit.x, hit.z, event.type === 'pointerdown' ? .85 : .38);
+    if (!ray.ray.intersectPlane(plane, hit) || Math.abs(hit.x) > 3.22 || Math.abs(hit.z) > 2.08) {
+      resetPointer();
+      return;
+    }
+    const dx = hit.x - previousHit.x;
+    const dy = previousHit.z - hit.z;
+    const distance = Math.hypot(dx, dy);
+    if (moving && lastWave >= 0 && time - lastWave < .24 && distance > .028) {
+      const speed = distance / (time - lastWave);
+      pulse(hit.x, hit.z, T.MathUtils.clamp(speed * .115, .42, .86), dx / distance, dy / distance);
+    } else if (!moving || lastWave < 0 || time - lastWave >= .24) {
+      pulse(hit.x, hit.z, moving ? .48 : .85);
+    } else {
+      return;
+    }
+    previousHit.copy(hit);
+    lastWave = time;
   }
+
+  function resetPointer() { lastWave = -1; }
 
   const resize = new ResizeObserver(() => {
     const { clientWidth: width, clientHeight: height } = host;
@@ -147,6 +168,7 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
   intersection.observe(host);
   host.addEventListener('pointermove', interact);
   host.addEventListener('pointerdown', interact);
+  host.addEventListener('pointerleave', resetPointer);
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
   invalidate();
 
@@ -167,6 +189,7 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
       cancelAnimationFrame(frame);
       host.removeEventListener('pointermove', interact);
       host.removeEventListener('pointerdown', interact);
+      host.removeEventListener('pointerleave', resetPointer);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       scene.traverse(object => {
         if (object instanceof T.Mesh && object.material instanceof T.MeshStandardMaterial) object.material.dispose();

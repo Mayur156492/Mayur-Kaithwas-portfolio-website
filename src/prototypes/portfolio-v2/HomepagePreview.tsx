@@ -189,7 +189,7 @@ export default function HomepagePreview() {
                 <span className={styles.projectLink}>View contribution <span aria-hidden="true">↗</span></span>
               </div>
               <div className={styles.featureArt} data-project-art>
-                <Diagram snapshot={snapshot} light />
+                <div className={styles.artFrame}><Diagram snapshot={snapshot} light /></div>
                 <span className={styles.artCaption}>Snapshot 0{snapshot + 1} · Synthetic data</span>
               </div>
             </a>
@@ -200,7 +200,7 @@ export default function HomepagePreview() {
                 <span className={styles.projectLink}>View contribution <span aria-hidden="true">↗</span></span>
               </div>
               <div className={styles.featureArt} data-project-art>
-                <PlanningArtwork />
+                <div className={styles.artFrame}><PlanningArtwork /></div>
                 <span className={styles.artCaption}>Illustrative site plan</span>
               </div>
             </a>

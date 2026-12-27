@@ -110,6 +110,12 @@
 .feature:hover .projectLink span { transform: translate(2px, -2px); }
 .featureArt { min-width: 0; }
 .featureArt canvas { aspect-ratio: 680 / 410; }
+.artFrame { overflow: hidden; }
+.artFrame canvas { transition: transform 450ms cubic-bezier(.2, .7, .25, 1); }
+.feature:focus-visible .artFrame canvas { transform: scale(1.035); }
+@media (hover: hover) and (pointer: fine) {
+  .feature:hover .artFrame canvas { transform: scale(1.035); }
+}
 .artCaption { display: block; margin-top: 10px; font: 400 12px / 1.4 var(--mono); }
 .index { margin-top: clamp(25px, 4vw, 50px); }
 .index span { font-size: 24px; }
@@ -142,4 +148,5 @@
 }
 @media (prefers-reduced-motion: reduce) {
   :is(.action, .projectLink) span { transition: none; }
+  .feature:is(:hover, :focus-visible) .artFrame canvas { transition: none; transform: none; }
 }

@@ -9,6 +9,7 @@ export const surfaceVertex = `
 export const surfaceFragment = `
   varying vec2 surface;
   uniform vec4 waves[8];
+  uniform vec2 headings[8];
   uniform float time;
   uniform float layer;
   uniform vec3 ink;
@@ -22,10 +23,15 @@ export const surfaceFragment = `
       vec4 wave = waves[i];
       float age = clamp(time - wave.z, 0.0, 2.4);
       vec2 offset = surface - wave.xy;
-      float distanceFromSource = length(offset);
+      vec2 heading = headings[i];
+      float directional = length(heading);
+      float along = dot(offset, heading);
+      vec2 wake = offset + heading * (age * .42 - along * .24);
+      float distanceFromSource = length(wake);
       float phase = distanceFromSource - age * 2.7;
       float envelope = exp(-phase * phase * 6.0) * exp(-age * 2.2) * wave.w;
-      slope += offset / max(distanceFromSource, 0.14) * sin(phase * 19.0) * envelope;
+      envelope *= 1.0 - directional * smoothstep(-.1, .8, along) * .77;
+      slope += wake / max(distanceFromSource, 0.14) * sin(phase * 19.0) * envelope;
       crest += abs(envelope * cos(phase * 19.0));
     }
 
