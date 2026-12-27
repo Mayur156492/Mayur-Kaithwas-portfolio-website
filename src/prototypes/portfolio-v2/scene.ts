@@ -3,7 +3,11 @@ import { changedNodes, connections, newConnection, nodes } from './network';
 import { surfaceFragment, surfaceVertex } from './liquidSurface';
 import { createLiquidSpill } from './liquidSpill';
 
-export function createScene(host: HTMLElement, onContextLost: () => void) {
+export function createScene(
+  host: HTMLElement,
+  onContextLost: () => void,
+  exploration?: { onInspect: (node: number) => void },
+) {
   const renderer = new T.WebGLRenderer({ alpha: true, powerPreference: 'low-power' });
   const spill = createLiquidSpill(renderer);
   const scene = new T.Scene();
@@ -13,11 +17,20 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
   const key = new T.DirectionalLight(0xe5daff, 2.8);
   key.position.set(-3, 6, 3);
   scene.add(key);
+  const floor = exploration && new T.GridHelper(84, 84, '#998ad5', '#6d609f');
+  if (floor) {
+    floor.position.y = -1.35;
+    floor.material.transparent = true;
+    floor.material.opacity = .25;
+    scene.add(floor);
+    scene.fog = new T.FogExp2('#120e35', .043);
+  }
   renderer.domElement.setAttribute('aria-hidden', 'true');
   host.append(renderer.domElement);
 
   const neutral = new T.Color('#ac9bea');
   const lime = new T.Color('#d9f750');
+  const inspectionColor = new T.Color('#f9efe4');
   const waves = Array.from({ length: 8 }, () => new T.Vector4(0, 0, -10, 0));
   const headings = waves.map(() => new T.Vector2());
   const uniforms = {
@@ -68,6 +81,7 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
   let scrollTarget = 0;
   let selected = 0;
   let blend = 0;
+  let inspected: number | null = null;
   let lastTime = born;
   let lastWave = -1;
   let lastStroke = -1;
@@ -111,7 +125,9 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
 
     blocks.forEach((node, index) => {
       node.material.color.copy(neutral).lerp(lime, changedNodes.has(index) ? blend : 0);
-      node.scale.setScalar(.76 + .24 * T.MathUtils.smoothstep(seconds, index * .035, .42 + index * .035));
+      if (index === inspected) node.material.color.copy(inspectionColor);
+      const size = index === inspected ? 1.25 : 1;
+      node.scale.setScalar(size * (.76 + .24 * T.MathUtils.smoothstep(seconds, index * .035, .42 + index * .035)));
     });
     edges.forEach((edge, index) => {
       const [a, b] = connections[index];
@@ -186,6 +202,16 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
     invalidate();
   }
 
+  function pickNode(event: MouseEvent) {
+    if (!exploration) return;
+    const bounds = host.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, 1 - (event.clientY - bounds.top) / bounds.height * 2);
+    ray.setFromCamera(pointer, camera);
+    const result = ray.intersectObjects(blocks, false)[0];
+    if (result) exploration.onInspect(blocks.indexOf(result.object as typeof blocks[number]));
+  }
+
   const resize = new ResizeObserver(() => {
     const { clientWidth: width, clientHeight: height } = host;
     if (!width || !height) return;
@@ -206,6 +232,7 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
   host.addEventListener('pointermove', interact);
   host.addEventListener('pointerdown', interact);
   host.addEventListener('pointerleave', resetPointer);
+  if (exploration) host.addEventListener('click', pickNode);
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
   invalidate();
 
@@ -219,6 +246,10 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
       scrollTarget = value;
       invalidate();
     },
+    inspect(node: number | null) {
+      inspected = node;
+      invalidate();
+    },
     dispose() {
       disposed = true;
       resize.disconnect();
@@ -227,12 +258,15 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
       host.removeEventListener('pointermove', interact);
       host.removeEventListener('pointerdown', interact);
       host.removeEventListener('pointerleave', resetPointer);
+      if (exploration) host.removeEventListener('click', pickNode);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
       scene.traverse(object => {
         if (object instanceof T.Mesh && object.material instanceof T.MeshStandardMaterial) object.material.dispose();
       });
       for (const geometry of [glassGeo, outlineGeo, nodeGeo, edgeGeo]) geometry.dispose();
       for (const material of [top.material, lower.material, outlineMat]) material.dispose();
+      floor?.geometry.dispose();
+      floor?.material.dispose();
       spill.dispose();
       renderer.dispose();
       renderer.domElement.remove();
