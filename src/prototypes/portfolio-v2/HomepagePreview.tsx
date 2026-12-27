@@ -131,9 +131,9 @@ export default function HomepagePreview() {
           scroll = ScrollTrigger.create({
             trigger: chapter,
             start: 'top bottom',
-            end: 'bottom top',
-            onUpdate: ({ progress }) => scene.scroll(progress * .8),
-            onRefresh: ({ progress }) => scene.scroll(progress * .8),
+            end: 'top top',
+            onUpdate: ({ progress }) => scene.scroll(progress * .48),
+            onRefresh: ({ progress }) => scene.scroll(progress * .48),
           });
         } catch {
           dispose();

@@ -207,11 +207,11 @@
 /* Each featured project has a viewport to itself and a short reading pause. */
 .content { max-width: none; }
 .features { margin-inline: calc(-1 * var(--rail)); border: 0; }
-.chapter { min-height: 145dvh; }
+.chapter { min-height: 145svh; }
 .content .feature {
   position: sticky;
   top: 0;
-  min-height: 100dvh;
+  min-height: 100svh;
   padding: clamp(28px, 5vw, 84px) var(--rail);
   border: 0;
   grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
@@ -241,19 +241,20 @@
 }
 
 @keyframes featureTakeover {
-  entry 0%, exit 100% { transform: scale(.79); }
-  entry 100%, exit 0% { transform: scale(1); }
+  entry 0% { transform: scale(.86); border-radius: 28px; animation-timing-function: cubic-bezier(.22,.65,.33,1); }
+  entry 91%, exit 7% { transform: scale(1); border-radius: 0; }
+  exit 100% { transform: scale(.83); border-radius: 28px; }
 }
 @supports (animation-timeline: view()) {
   @media (prefers-reduced-motion: no-preference) and (min-height: 461px) {
-    .chapter { view-timeline-name: --feature; view-timeline-axis: block; }
+    .chapter { position: relative; view-timeline-name: --feature; view-timeline-axis: block; }
+    .chapter + .chapter { z-index: 1; margin-top: -18svh; }
     .content .feature {
       animation: featureTakeover 1s linear both;
       animation-timeline: --feature;
     }
   }
 }
-
 .networkPanel {
   position: relative;
   aspect-ratio: 680 / 470;
@@ -292,12 +293,17 @@
 }
 
 @keyframes liftingTitle {
-  entry 18% { transform: translateY(105%); }
-  entry 88%, exit 100% { transform: translateY(0); }
+  entry 42% { transform: translateY(60%); opacity: .3; animation-timing-function: cubic-bezier(.22,.65,.33,1); }
+  entry 94%, exit 100% { transform: translateY(0); opacity: 1; }
+}
+@keyframes artworkDepth {
+  entry 0% { transform: translateY(var(--art-entrance, -8svh)) scale(1.07); animation-timing-function: cubic-bezier(.22,.65,.33,1); }
+  entry 83%, exit 7% { transform: none; }
+  exit 100% { transform: translateY(6svh) scale(.94); }
 }
 @keyframes approachingSite {
-  entry 0% { --site-pitch: 51deg; --site-yaw: 27deg; }
-  entry 100%, exit 0% { --site-pitch: 31deg; --site-yaw: 10deg; }
+  entry 0% { --site-pitch: 51deg; --site-yaw: 27deg; animation-timing-function: cubic-bezier(.22,.65,.33,1); }
+  entry 83%, exit 7% { --site-pitch: 31deg; --site-yaw: 10deg; }
   exit 100% { --site-pitch: 42deg; --site-yaw: -18deg; }
 }
 @property --site-pitch { syntax: '<angle>'; inherits: true; initial-value: 55deg; }
@@ -309,8 +315,12 @@
       animation: liftingTitle 1s both;
       animation-timeline: --feature;
     }
-    .planningPanel {
-      animation: approachingSite 1s linear both;
+    .networkFeature .networkPanel {
+      animation: artworkDepth 1s linear both;
+      animation-timeline: --feature;
+    }
+    .planningFeature .planningPanel {
+      animation: artworkDepth 1s linear both, approachingSite 1s linear both;
       animation-timeline: --feature;
     }
   }
@@ -324,7 +334,7 @@
   grid-template-rows: auto minmax(240px, 1fr) auto;
   align-items: stretch;
   gap: 0;
-  padding-block: clamp(20px, 4dvh, 52px);
+  padding-block: clamp(20px, 4svh, 52px);
   isolation: isolate;
 }
 .featureFooter {
@@ -347,7 +357,7 @@
 .networkFeature .featureCopy h3 { font-size: clamp(76px, 13vw, 190px); line-height: .98; padding-block: .05em .02em; }
 .networkFeature .featureCopy p { position: relative; max-width: 35ch; }
 .networkFeature .networkPanel {
-  margin: clamp(-38px, -3dvh, -16px) calc(-1 * var(--rail)) 0;
+  margin: clamp(-38px, -3svh, -16px) calc(-1 * var(--rail)) 0;
   aspect-ratio: auto;
 }
 .networkPanel[data-network-renderer='diagram'] > canvas {
@@ -355,6 +365,7 @@
   width: 100%;
 }
 .planningFeature .featureCopy {
+  z-index: 1;
   text-align: center;
   padding-bottom: 8px;
 }
@@ -362,9 +373,10 @@
 .planningFeature .featureCopy .planningTitle { font-size: clamp(24px, 8.4cqi, 110px); line-height: .95; }
 .planningFeature .planningPanel {
   aspect-ratio: auto;
+  --art-entrance: -3svh;
   --site-pitch: 31deg;
   --site-yaw: 10deg;
-  --site-size: min(67vw, 49dvh, 560px);
+  --site-size: min(67vw, 49svh, 560px);
   background:
     repeating-linear-gradient(0deg, #28226b11 0 1px, transparent 1px 24px),
     repeating-linear-gradient(90deg, #28226b11 0 1px, transparent 1px 24px),
@@ -383,6 +395,6 @@
 }
 
 @media (max-width: 760px) {
-  .planningFeature .planningPanel { --site-size: min(61vw, 47dvh); }
+  .planningFeature .planningPanel { --site-size: min(61vw, 47svh); }
   .planningFeature .featureCopy .planningTitle { font-size: clamp(24px, 10.6cqi, 55px); }
 }
