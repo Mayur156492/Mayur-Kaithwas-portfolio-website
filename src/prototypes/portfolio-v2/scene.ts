@@ -88,9 +88,9 @@ export function createScene(host: HTMLElement, onContextLost: () => void) {
     world.position.y = -.32 * (1 - entrance);
     const distance = Math.max(1, 1.45 / camera.aspect);
     camera.position.set(
-      T.MathUtils.lerp(4.2, .4, progress) * distance,
-      T.MathUtils.lerp(5.6, 10, progress) * distance,
-      T.MathUtils.lerp(8.3, 2.2, progress) * distance,
+      T.MathUtils.lerp(4.2, 0, progress) * distance,
+      T.MathUtils.lerp(5.6, 9.3, progress) * distance,
+      T.MathUtils.lerp(8.3, .12, progress) * distance,
     );
     camera.lookAt(0, 0, 0);
 
