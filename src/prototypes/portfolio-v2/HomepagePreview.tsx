@@ -37,15 +37,6 @@ export default function HomepagePreview() {
         y: () => opening.clientHeight * .23, ease: 'none',
         scrollTrigger: { trigger: opening, start: 'top top', end: 'bottom top', scrub: true, invalidateOnRefresh: true },
       });
-      for (const art of section.querySelectorAll<HTMLElement>('[data-project-art]')) {
-        const row = art.parentElement;
-        const trigger = { trigger: row, start: 'top 98%', end: 'center 65%', scrub: true };
-        const canvas = art.querySelector('canvas');
-        if (canvas) gsap.from(canvas, { scale: 1.16, yPercent: 3, ease: 'none', scrollTrigger: trigger });
-        gsap.from(art.querySelector('div'), {
-          clipPath: 'inset(0% 0% 20% 8%)', ease: 'none', scrollTrigger: trigger,
-        });
-      }
     });
     return () => media.revert();
   }, []);
@@ -143,28 +134,32 @@ export default function HomepagePreview() {
         <section id="work" ref={work} aria-labelledby="work-heading">
           <h2 id="work-heading">Selected work</h2>
           <div className={styles.features}>
-            <a className={styles.feature} href="/__portfolio-v2/stratum">
-              <div className={styles.featureCopy}>
-                <h3>Stratum</h3>
-                <p>I built network analysis modules and generated synthetic transactions for testing.</p>
-                <span className={styles.projectLink}>Explore case study <span aria-hidden="true">→</span></span>
-              </div>
-              <div className={styles.featureArt} data-project-art>
-                <div className={styles.artFrame}><Diagram snapshot={snapshot} light /></div>
-                <span className={styles.artCaption}>Snapshot 0{snapshot + 1} · Synthetic data</span>
-              </div>
-            </a>
-            <a className={styles.feature} href="/__portfolio-v2/punarnirman">
-              <div className={styles.featureCopy}>
-                <h3 className={styles.planningTitle}>PUNARNIRMAN</h3>
-                <p>I built the map interface for exploring redevelopment proposals and comparing construction phases.</p>
-                <span className={styles.projectLink}>Explore site study <span aria-hidden="true">→</span></span>
-              </div>
-              <div className={styles.featureArt} data-project-art>
-                <div id="planning-origin" data-planning-panel className={styles.planningPanel}><PlanningSite delayed={false} angle={-35} /></div>
-                <span className={styles.artCaption}>Illustrative site plan</span>
-              </div>
-            </a>
+            <div className={styles.chapter} data-feature-chapter>
+              <a className={styles.feature} href="/__portfolio-v2/stratum">
+                <div className={styles.featureCopy}>
+                  <h3>Stratum</h3>
+                  <p>I built network analysis modules and generated synthetic transactions for testing.</p>
+                  <span className={styles.projectLink}>Explore case study <span aria-hidden="true">→</span></span>
+                </div>
+                <div className={styles.featureArt} data-project-art>
+                  <div className={styles.artFrame}><Diagram snapshot={snapshot} light /></div>
+                  <span className={styles.artCaption}>Snapshot 0{snapshot + 1} · Synthetic data</span>
+                </div>
+                </a>
+            </div>
+            <div className={styles.chapter} data-feature-chapter>
+              <a className={styles.feature} href="/__portfolio-v2/punarnirman">
+                <div className={styles.featureCopy}>
+                  <h3 className={styles.planningTitle}>PUNARNIRMAN</h3>
+                  <p>I built the map interface for exploring redevelopment proposals and comparing construction phases.</p>
+                  <span className={styles.projectLink}>Explore site study <span aria-hidden="true">→</span></span>
+                </div>
+                <div className={styles.featureArt} data-project-art>
+                  <div id="planning-origin" data-planning-panel className={styles.planningPanel}><PlanningSite delayed={false} angle={-35} /></div>
+                  <span className={styles.artCaption}>Illustrative site plan</span>
+                </div>
+                </a>
+            </div>
           </div>
           <div className={styles.index}>
             {projects.map(({ name, contribution, url }) => (

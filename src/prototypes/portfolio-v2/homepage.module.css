@@ -213,3 +213,53 @@
   background: radial-gradient(ellipse at center, #453d88, #28226b 74%);
 }
 .planningPanel > div { min-height: 0; }
+
+/* Each featured project has a viewport to itself and a short reading pause. */
+.content { max-width: none; }
+.features { margin-inline: calc(-1 * var(--rail)); border: 0; }
+.chapter { min-height: 145dvh; }
+.content .feature {
+  position: sticky;
+  top: 0;
+  min-height: 100dvh;
+  padding: clamp(28px, 5vw, 84px) var(--rail);
+  border: 0;
+  grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr);
+  background: #e4dbfa;
+  color: var(--indigo);
+}
+.chapter:nth-child(2) .feature {
+  color: var(--lavender);
+  background: radial-gradient(ellipse at 72% 48%, #453d88, var(--indigo) 74%);
+}
+.featureCopy h3 { font-size: clamp(54px, 8vw, 152px); letter-spacing: -.065em; }
+.featureCopy .planningTitle { font-size: clamp(25px, 13cqi, 82px); }
+.feature .planningPanel { background: transparent; }
+.feature .artCaption { border-top: 1px solid currentColor; padding-top: 10px; }
+.content .feature:focus-visible { outline-offset: -6px; }
+@media (max-width: 760px) {
+  .content .feature {
+    grid-template-columns: minmax(0, 1fr);
+    align-content: center;
+    gap: clamp(24px, 5dvh, 60px);
+  }
+  .featureCopy h3 { font-size: clamp(54px, 14vw, 92px); }
+}
+@media (prefers-reduced-motion: reduce), (max-height: 460px) {
+  .chapter { min-height: auto; }
+  .content .feature { position: relative; }
+}
+
+@keyframes featureTakeover {
+  entry 0%, exit 100% { transform: scale(.79); }
+  entry 100%, exit 0% { transform: scale(1); }
+}
+@supports (animation-timeline: view()) {
+  @media (prefers-reduced-motion: no-preference) and (min-height: 461px) {
+    .chapter { view-timeline-name: --feature; view-timeline-axis: block; }
+    .content .feature {
+      animation: featureTakeover 1s linear both;
+      animation-timeline: --feature;
+    }
+  }
+}
