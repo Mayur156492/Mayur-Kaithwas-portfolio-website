@@ -3,16 +3,13 @@ import {createRoot} from 'react-dom/client';
 import App from './App.tsx';
 import './index.css';
 
-const HomepagePreview = import.meta.env.DEV && location.pathname === '/__portfolio-v2'
-  ? lazy(() => import('./prototypes/portfolio-v2/HomepagePreview'))
+const PlanningJourney = import.meta.env.DEV && ['/__portfolio-v2', '/__portfolio-v2/punarnirman'].includes(location.pathname)
+  ? lazy(() => import('./prototypes/portfolio-v2/PlanningJourney'))
   : null;
 const StratumPreview = import.meta.env.DEV && location.pathname === '/__portfolio-v2/stratum'
   ? lazy(() => import('./prototypes/portfolio-v2/StratumStory'))
   : null;
-const PlanningPreview = import.meta.env.DEV && location.pathname === '/__portfolio-v2/punarnirman'
-  ? lazy(() => import('./prototypes/portfolio-v2/PlanningStory'))
-  : null;
-const Preview = HomepagePreview ?? StratumPreview ?? PlanningPreview;
+const Preview = PlanningJourney ?? StratumPreview;
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>

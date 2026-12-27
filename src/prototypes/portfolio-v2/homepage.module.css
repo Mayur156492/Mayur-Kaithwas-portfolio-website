@@ -205,3 +205,11 @@
   .sceneFooter {align-items:flex-start;flex-direction:column}
   .readout {min-height:2.8em;max-width:35ch}
 }
+
+.planningPanel {
+  display: grid;
+  aspect-ratio: 680 / 410;
+  overflow: hidden;
+  background: radial-gradient(ellipse at center, #453d88, #28226b 74%);
+}
+.planningPanel > div { min-height: 0; }

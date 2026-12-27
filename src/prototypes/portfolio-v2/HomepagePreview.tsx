@@ -3,7 +3,7 @@ import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { Diagram } from './StratumDiagram';
 import { usePortfolioFonts } from './usePortfolioFonts';
-import { PlanningArtwork } from './PlanningArtwork';
+import { PlanningSite } from './PlanningSite';
 import type { createScene } from './scene';
 import styles from './homepage.module.css';
 
@@ -40,7 +40,8 @@ export default function HomepagePreview() {
       for (const art of section.querySelectorAll<HTMLElement>('[data-project-art]')) {
         const row = art.parentElement;
         const trigger = { trigger: row, start: 'top 98%', end: 'center 65%', scrub: true };
-        gsap.from(art.querySelector('canvas'), { scale: 1.16, yPercent: 3, ease: 'none', scrollTrigger: trigger });
+        const canvas = art.querySelector('canvas');
+        if (canvas) gsap.from(canvas, { scale: 1.16, yPercent: 3, ease: 'none', scrollTrigger: trigger });
         gsap.from(art.querySelector('div'), {
           clipPath: 'inset(0% 0% 20% 8%)', ease: 'none', scrollTrigger: trigger,
         });
@@ -160,7 +161,7 @@ export default function HomepagePreview() {
                 <span className={styles.projectLink}>Explore site study <span aria-hidden="true">→</span></span>
               </div>
               <div className={styles.featureArt} data-project-art>
-                <div className={styles.artFrame}><PlanningArtwork /></div>
+                <div id="planning-origin" data-planning-panel className={styles.planningPanel}><PlanningSite delayed={false} angle={-35} /></div>
                 <span className={styles.artCaption}>Illustrative site plan</span>
               </div>
             </a>
