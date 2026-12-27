@@ -145,11 +145,11 @@ export default function HomepagePreview() {
                 <span className={styles.artCaption}>Snapshot 0{snapshot + 1} · Synthetic data</span>
               </div>
             </a>
-            <a className={styles.feature} href="https://github.com/aradhyags7/PUNARNIRMAN/pull/2">
+            <a className={styles.feature} href="/__portfolio-v2/punarnirman">
               <div className={styles.featureCopy}>
                 <h3 className={styles.planningTitle}>PUNARNIRMAN</h3>
                 <p>I built the map interface for exploring redevelopment proposals and comparing construction phases.</p>
-                <span className={styles.projectLink}>View contribution <span aria-hidden="true">↗</span></span>
+                <span className={styles.projectLink}>Explore site study <span aria-hidden="true">→</span></span>
               </div>
               <div className={styles.featureArt} data-project-art>
                 <div className={styles.artFrame}><PlanningArtwork /></div>
@@ -174,3 +174,4 @@ export default function HomepagePreview() {
     </div>
   );
 }
+
