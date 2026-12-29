@@ -1,10 +1,12 @@
-import { useEffect, useRef, useState, type MouseEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Diagram } from './StratumDiagram';
 import { changedNodes, connections, newConnection } from './network';
 import type { createScene } from './scene';
 import { usePortfolioFonts } from './usePortfolioFonts';
 import common from './homepage.module.css';
 import styles from './stratumStory.module.css';
+
+const WaveSheetBackground = lazy(() => import('./WaveSheetBackground'));
 
 const chapters = [
   { id: 'question', nav: 'Question', title: 'A network is a moment in time.', camera: 0 },
@@ -146,6 +148,9 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
             </nav>
             <figure className={styles.figure}>
               <div className={styles.canvas} data-stratum-panel data-stratum-renderer={ready ? '3d' : 'diagram'}>
+                <Suspense fallback={<div className={common.waveSheet} aria-hidden="true" />}>
+                  <WaveSheetBackground className={common.waveSheet} />
+                </Suspense>
                 {!ready && <Diagram snapshot={snapshot} inspected={inInspection ? inspected : null} />}
                 <div ref={viewport} className={common.viewport} />
               </div>

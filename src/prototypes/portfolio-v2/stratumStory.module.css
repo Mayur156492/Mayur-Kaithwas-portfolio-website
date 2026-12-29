@@ -47,7 +47,6 @@
   isolation: isolate;
   overflow: hidden;
   height: clamp(340px, 61svh, 720px);
-  background: radial-gradient(ellipse at 50% 40%, var(--charcoal), var(--black) 82%);
   touch-action: pan-y pinch-zoom;
 }
 .canvas > canvas { position: absolute; inset: 0; height: 100%; object-fit: contain; }

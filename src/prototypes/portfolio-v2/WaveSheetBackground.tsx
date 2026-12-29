@@ -96,8 +96,8 @@ export default function WaveSheetBackground({ className }: { className: string }
   useEffect(() => {
     const container = wrapper.current;
     const element = canvas.current;
-    const hero = container?.parentElement;
-    if (!container || !element || !hero || new URLSearchParams(location.search).has('schematic')) return;
+    const pointerSurface = container?.parentElement;
+    if (!container || !element || !pointerSurface || new URLSearchParams(location.search).has('schematic')) return;
 
     let renderer: THREE.WebGLRenderer;
     try {
@@ -164,8 +164,8 @@ export default function WaveSheetBackground({ className }: { className: string }
     };
 
     const handlePointerLeave = () => lastPoint.set(Infinity, Infinity);
-    hero.addEventListener('pointermove', handlePointerMove, { passive: true });
-    hero.addEventListener('pointerleave', handlePointerLeave);
+    pointerSurface.addEventListener('pointermove', handlePointerMove, { passive: true });
+    pointerSurface.addEventListener('pointerleave', handlePointerLeave);
 
     let previousFrame = performance.now();
     let visible = false;
@@ -202,8 +202,8 @@ export default function WaveSheetBackground({ className }: { className: string }
       delete element.dataset.ready;
       visibilityObserver.disconnect();
       sizeObserver.disconnect();
-      hero.removeEventListener('pointermove', handlePointerMove);
-      hero.removeEventListener('pointerleave', handlePointerLeave);
+      pointerSurface.removeEventListener('pointermove', handlePointerMove);
+      pointerSurface.removeEventListener('pointerleave', handlePointerLeave);
       motion.removeEventListener('change', updateAnimation);
       document.removeEventListener('visibilitychange', updateAnimation);
       element.removeEventListener('webglcontextlost', updateAnimation);

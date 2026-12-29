@@ -15,7 +15,6 @@ type PreviewHistory = { work?: WorkPosition; fromWork?: WorkPosition };
 
 export default function PortfolioPreview() {
   const [path, setPath] = useState(location.pathname);
-  const [heroSnapshot, setHeroSnapshot] = useState(0);
   const wrapper = useRef<HTMLDivElement>(null);
   const activeTransition = useRef<ViewTransition | null>(null);
   const changingPage = useRef(false);
@@ -122,7 +121,7 @@ export default function PortfolioPreview() {
     <div ref={wrapper} onClick={navigate} style={paletteStyle}>
       {path === stratum ? <StratumStory initialSnapshot={visitedFromWork ? 1 : 0} />
         : path === planning ? <PlanningStory />
-        : <HomepagePreview snapshot={heroSnapshot} onSnapshotChange={setHeroSnapshot} />}
+        : <HomepagePreview />}
     </div>
   );
 }

@@ -1,7 +1,6 @@
 import * as T from 'three';
 import { changedNodes, connections, newConnection, nodes } from './network';
-import { surfaceFragment, surfaceVertex } from './liquidSurface';
-import { createLiquidSpill } from './liquidSpill';
+import { surfaceFragment, surfaceVertex } from './glassSurface';
 import { palette } from './palette';
 
 export function createScene(
@@ -11,7 +10,6 @@ export function createScene(
   presentation?: { onFirstFrame: () => void; closeUp?: boolean },
 ) {
   const renderer = new T.WebGLRenderer({ alpha: true, powerPreference: 'low-power' });
-  const spill = createLiquidSpill(renderer);
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(33, 1, .1, 40);
   const world = new T.Group();
@@ -33,12 +31,9 @@ export function createScene(
   const neutral = new T.Color(palette.metal);
   const accent = new T.Color(palette.brass);
   const inspectionColor = new T.Color(palette.stone);
-  const waves = Array.from({ length: 8 }, () => new T.Vector4(0, 0, -10, 0));
-  const headings = waves.map(() => new T.Vector2());
   const uniforms = {
-    waves: { value: waves }, headings: { value: headings }, time: { value: 0 }, layer: { value: .66 },
+    layer: { value: .66 },
     ink: { value: new T.Color(palette.charcoal) }, paper: { value: new T.Color(palette.stone) },
-    accent: { value: accent },
   };
   const glassGeo = new T.PlaneGeometry(6.45, 4.15);
   const outlineGeo = new T.EdgesGeometry(glassGeo);
@@ -85,23 +80,14 @@ export function createScene(
   let blend = 0;
   let inspected: number | null = null;
   let lastTime = born;
-  let lastWave = -1;
-  let lastStroke = -1;
-  let slot = 0;
   let visible = true;
   let disposed = false;
   let firstFrame = true;
   let sized = false;
-  let waveUntil = 0;
   const ray = new T.Raycaster();
   const pointer = new T.Vector2();
-  const previousPointer = new T.Vector2();
   const orbit = new T.Vector2();
   const orbitTarget = new T.Vector2();
-  const hit = new T.Vector3();
-  const previousHit = new T.Vector3();
-  const plane = new T.Plane(new T.Vector3(0, 1, 0), -.34);
-  const elapsed = () => (performance.now() - born) / 1000;
 
   function render(now: number) {
     frame = 0;
@@ -109,7 +95,6 @@ export function createScene(
     const seconds = (now - born) / 1000;
     const delta = Math.min(.05, (now - lastTime) / 1000);
     lastTime = now;
-    uniforms.time.value = seconds;
     blend = T.MathUtils.damp(blend, selected, 12, delta);
     progress = T.MathUtils.damp(progress, scrollTarget, 12, delta);
     orbit.x = T.MathUtils.damp(orbit.x, orbitTarget.x, 8, delta);
@@ -140,7 +125,7 @@ export function createScene(
       edge.material.color.copy(neutral).lerp(accent, changedNodes.has(a) && changedNodes.has(b) ? blend : 0);
       edge.visible = seconds > .19 + index * .028 && (index !== newConnection || blend > .06);
     });
-    const spillActive = spill.render(scene, camera, seconds);
+    renderer.render(scene, camera);
     if (firstFrame) {
       firstFrame = false;
       presentation?.onFirstFrame();
@@ -148,66 +133,22 @@ export function createScene(
     const settling = Math.abs(blend - selected) > .002
       || Math.abs(progress - scrollTarget) > .002
       || orbit.distanceToSquared(orbitTarget) > .0001;
-    if (seconds < .9 || seconds < waveUntil || spillActive || settling) invalidate();
+    if (seconds < .9 || settling) invalidate();
   }
 
   function invalidate() {
     if (!disposed && visible && !frame) frame = requestAnimationFrame(render);
   }
 
-  function pulse(x: number, z: number, strength: number, headingX = 0, headingY = 0) {
-    const time = elapsed();
-    waves[slot].set(x, -z, time, strength);
-    headings[slot].set(headingX, headingY);
-    slot = (slot + 1) % waves.length;
-    waveUntil = time + 1.7;
+  function interact(event: PointerEvent) {
+    if (event.pointerType === 'touch') return;
+    const bounds = host.getBoundingClientRect();
+    if (!bounds.width || !bounds.height) return;
+    orbitTarget.set((event.clientX - bounds.left) / bounds.width * 2 - 1, 1 - (event.clientY - bounds.top) / bounds.height * 2);
     invalidate();
   }
 
-  function interact(event: PointerEvent) {
-    const time = elapsed();
-    const moving = event.type === 'pointermove';
-    if (moving && (event.pointerType === 'touch' || time - lastStroke < .038)) return;
-    const bounds = host.getBoundingClientRect();
-    if (!bounds.width || !bounds.height) return;
-    pointer.set((event.clientX - bounds.left) / bounds.width * 2 - 1, 1 - (event.clientY - bounds.top) / bounds.height * 2);
-    const distanceFromPrevious = pointer.distanceTo(previousPointer);
-    const continuous = moving && lastStroke >= 0 && time - lastStroke < .18 && distanceFromPrevious < .47;
-    if (!continuous || distanceFromPrevious > .01) {
-      const force = continuous ? T.MathUtils.clamp(distanceFromPrevious * 6, .38, 1) : .67;
-      spill.stroke(continuous ? previousPointer : pointer, pointer, time, force);
-      previousPointer.copy(pointer);
-      lastStroke = time;
-      invalidate();
-    }
-    if (moving) {
-      orbitTarget.copy(pointer);
-      invalidate();
-    }
-    ray.setFromCamera(pointer, camera);
-    if (!ray.ray.intersectPlane(plane, hit) || Math.abs(hit.x) > 3.22 || Math.abs(hit.z) > 2.08) {
-      lastWave = -1;
-      return;
-    }
-    if (moving && time - lastWave < .065) return;
-    const dx = hit.x - previousHit.x;
-    const dy = previousHit.z - hit.z;
-    const distance = Math.hypot(dx, dy);
-    if (moving && lastWave >= 0 && time - lastWave < .24 && distance > .028) {
-      const speed = distance / (time - lastWave);
-      pulse(hit.x, hit.z, T.MathUtils.clamp(speed * .115, .42, .86), dx / distance, dy / distance);
-    } else if (!moving || lastWave < 0 || time - lastWave >= .24) {
-      pulse(hit.x, hit.z, moving ? .48 : .85);
-    } else {
-      return;
-    }
-    previousHit.copy(hit);
-    lastWave = time;
-  }
-
   function resetPointer() {
-    lastWave = -1;
-    lastStroke = -1;
     orbitTarget.set(0, 0);
     invalidate();
   }
@@ -229,7 +170,6 @@ export function createScene(
     camera.updateProjectionMatrix();
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, width < 560 ? 1.5 : 1.75));
     renderer.setSize(width, height, false);
-    spill.resize(width, height);
     sized = true;
     invalidate();
   });
@@ -241,7 +181,6 @@ export function createScene(
   resize.observe(host);
   intersection.observe(host);
   host.addEventListener('pointermove', interact);
-  host.addEventListener('pointerdown', interact);
   host.addEventListener('pointerleave', resetPointer);
   if (exploration) host.addEventListener('click', pickNode);
   renderer.domElement.addEventListener('webglcontextlost', onContextLost);
@@ -251,7 +190,7 @@ export function createScene(
     snapshot(index: number) {
       if (index === selected) return;
       selected = index;
-      pulse(1.65, -.13, 1.35);
+      invalidate();
     },
     scroll(value: number) {
       scrollTarget = value;
@@ -267,7 +206,6 @@ export function createScene(
       intersection.disconnect();
       cancelAnimationFrame(frame);
       host.removeEventListener('pointermove', interact);
-      host.removeEventListener('pointerdown', interact);
       host.removeEventListener('pointerleave', resetPointer);
       if (exploration) host.removeEventListener('click', pickNode);
       renderer.domElement.removeEventListener('webglcontextlost', onContextLost);
@@ -278,7 +216,6 @@ export function createScene(
       for (const material of [top.material, lower.material, outlineMat]) material.dispose();
       floor?.geometry.dispose();
       floor?.material.dispose();
-      spill.dispose();
       renderer.dispose();
       renderer.domElement.remove();
     },

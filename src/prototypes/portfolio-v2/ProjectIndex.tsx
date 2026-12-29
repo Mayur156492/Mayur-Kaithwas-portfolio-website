@@ -16,9 +16,9 @@ export default function ProjectIndex() {
   const active = projects[hovered ?? focused ?? 0];
 
   return (
-    <section className={styles.indexSection} id="project-index" aria-labelledby="index-heading">
-      <h2 id="index-heading">Project index</h2>
-      <div className={styles.indexLayout}>
+    <section className={styles.indexSection} id="project-index" aria-labelledby="index-heading" data-scroll-reveal>
+      <h2 id="index-heading" data-scroll-item>Project index</h2>
+      <div className={styles.indexLayout} data-scroll-item>
         <ul className={styles.index}>
           {projects.map(({ name, contribution, url }, index) => {
             const Arrow = url.startsWith('/') ? ArrowRight : ArrowUpRight;

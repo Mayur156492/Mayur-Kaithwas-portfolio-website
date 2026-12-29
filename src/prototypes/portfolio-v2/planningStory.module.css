@@ -1,7 +1,7 @@
-.page {min-height:100svh;background:var(--stone);color:var(--ink);padding:0 clamp(20px,5vw,88px);font-family:'Instrument Sans',sans-serif;color-scheme:light}
+.page {--line:color-mix(in srgb,var(--stone) 23%,var(--black));min-height:100svh;background:var(--black);color:var(--stone);padding:0 clamp(20px,5vw,88px);font-family:'Instrument Sans',sans-serif;color-scheme:dark}
 .page nav,.modelFoot,.page figcaption {display:flex;align-items:center;justify-content:space-between;gap:10px}
 .page nav,.label,.page figcaption,.modelFoot,.page footer {font: .75rem/1.5 'IBM Plex Mono',monospace}
-.page nav {min-height:70px;border-bottom:1px solid var(--metal)}
+.page nav {min-height:70px;border-bottom:1px solid var(--line)}
 .page a,.modelFoot span,.modelFoot div,.switches {display:inline-flex;align-items:center;gap:8px}
 .spread {max-width:1550px;margin:auto;display:grid;grid-template-columns:minmax(260px,.8fr) minmax(0,1.4fr);column-gap:5vw;align-content:center;padding:clamp(32px,5vw,85px) 0}
 .label,.page figcaption {letter-spacing:.08em;text-transform:uppercase}
@@ -28,12 +28,12 @@
 .page button {cursor:pointer}
 .modelFoot button {width:44px;height:44px;display:grid;place-items:center;border:1px solid var(--stone-inset);border-radius:50%}
 .page button:focus-visible,.page a:focus-visible {outline:3px solid currentColor;outline-offset:3px}
-.compare {margin-top:32px;border-top:1px solid var(--metal);padding-top:20px}
+.compare {margin-top:32px;border-top:1px solid var(--line);padding-top:20px}
 .compare h2 {font-size:clamp(20px,2vw,30px);font-weight:550;letter-spacing:-.04em;line-height:1.15;margin:8px 0 15px}
-.switches {gap:0;border:1px solid var(--ink);border-radius:30px;padding:3px}
+.switches {gap:0;border:1px solid var(--line);border-radius:30px;padding:3px}
 .switches button {padding:9px 15px;min-height:40px;border-radius:30px;font-size:.9rem}
-.switches button[aria-pressed=true] {color:var(--stone);background:var(--ink)}
+.switches button[aria-pressed=true] {color:var(--black);background:var(--brass)}
 .result {margin-top:12px;min-height:4.7em}
-.page footer {border-top:1px solid var(--metal);padding:18px 0 32px}
+.page footer {border-top:1px solid var(--line);padding:18px 0 32px}
 @media(max-width:760px){.spread{display:flex;flex-direction:column;gap:24px}.page figure{min-height:300px}.page nav{font-size:.65rem}.stage{min-height:230px}.compare{margin:0}.result{min-height:0}.page h1 br{display:none}.page h1 em::before{content:' '}}
 @media(prefers-reduced-motion:reduce){.board,.building i,.building i:not(.roof){transition:none}}
