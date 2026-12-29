@@ -1,4 +1,5 @@
 import * as T from 'three';
+import { palette } from './palette';
 
 const strokeCount = 12;
 const lifetime = 1.4;
@@ -13,6 +14,7 @@ const fragment = `
   uniform float time;
   uniform float aspect;
   uniform bool hasWake;
+  uniform vec3 wakeColor;
 
   void main() {
     vec2 point = screenUv * vec2(aspect, 1.0);
@@ -45,9 +47,9 @@ const fragment = `
     vec2 sampleUv = clamp(screenUv - displacement / vec2(aspect, 1.0), vec2(0.0), vec2(1.0));
     vec4 color = texture2D(sceneColor, sampleUv);
     // The offscreen image is premultiplied by blending on transparent black.
-    // Composite a small amount of lavender into the wake before output encoding.
+    // Tint the wake before output encoding.
     float tint = min(sheen * .13, .20);
-    vec3 spill = color.rgb * (1.0 - tint * .4) + vec3(.31, .21, .65) * tint;
+    vec3 spill = color.rgb * (1.0 - tint * .4) + wakeColor * tint;
     float alpha = color.a + tint * (1.0 - color.a);
     gl_FragColor = vec4(spill / max(alpha, .0001), alpha);
     #include <colorspace_fragment>
@@ -69,6 +71,7 @@ export function createLiquidSpill(renderer: T.WebGLRenderer) {
     time: { value: 0 },
     aspect: { value: 1 },
     hasWake: { value: false },
+    wakeColor: { value: new T.Color(palette.brass) },
   };
   const material = new T.ShaderMaterial({
     uniforms,

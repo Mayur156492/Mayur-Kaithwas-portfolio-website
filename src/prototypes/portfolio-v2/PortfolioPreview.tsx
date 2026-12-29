@@ -3,6 +3,7 @@ import { flushSync } from 'react-dom';
 import HomepagePreview from './HomepagePreview';
 import PlanningStory from './PlanningStory';
 import StratumStory from './StratumStory';
+import { paletteStyle } from './palette';
 import './projectTransition.css';
 
 const home = '/__portfolio-v2';
@@ -83,8 +84,9 @@ export default function PortfolioPreview() {
   useEffect(() => {
     const previousRestoration = history.scrollRestoration;
     history.scrollRestoration = 'manual';
-    const heading = location.hash === '#work' ? document.getElementById('work-heading') : null;
-    heading?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    if (location.pathname === home && location.hash) {
+      document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start', behavior: 'instant' });
+    }
     return () => { history.scrollRestoration = previousRestoration; };
   }, []);
 
@@ -117,7 +119,7 @@ export default function PortfolioPreview() {
 
   const visitedFromWork = Boolean((history.state as PreviewHistory | null)?.fromWork);
   return (
-    <div ref={wrapper} onClick={navigate}>
+    <div ref={wrapper} onClick={navigate} style={paletteStyle}>
       {path === stratum ? <StratumStory initialSnapshot={visitedFromWork ? 1 : 0} />
         : path === planning ? <PlanningStory />
         : <HomepagePreview snapshot={heroSnapshot} onSnapshotChange={setHeroSnapshot} />}

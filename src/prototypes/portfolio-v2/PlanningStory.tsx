@@ -23,7 +23,7 @@ export default function PlanningStory() {
       </figure>
       <section className={s.compare}><p className={s.label}>Compare prepared plans</p><h2>Raise the cost of construction.</h2>
         <div className={s.switches}>{['Original plan', '+25% cost'].map((name,i)=><button key={name} aria-pressed={delayed===Boolean(i)} onClick={()=>setDelayed(Boolean(i))}>{name}</button>)}</div>
-        <p aria-live="polite" className={s.result}>{delayed ? 'Both additions move to phase two. Their striped footprints show where construction will resume.' : 'Two additions are scheduled for phase one. Look for their lime roofs along the middle street.'}</p>
+        <p aria-live="polite" className={s.result}>{delayed ? 'Both additions move to phase two. Their striped footprints show where construction will resume.' : 'Two additions are scheduled for phase one. Look for their brass-colored roofs along the middle street.'}</p>
       </section>
     </section>
     <footer>The project supports a 25% cost-shock replan request. This fictional neighborhood illustrates one possible scheduling decision.</footer>

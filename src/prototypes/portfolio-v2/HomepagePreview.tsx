@@ -1,7 +1,10 @@
-import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
+import { ArrowDown, ArrowRight, ArrowUp, ArrowUpRight } from 'lucide-react';
+import { CONTACT_LINKS } from '../../config/contact';
 import { Diagram } from './StratumDiagram';
+import ProjectIndex from './ProjectIndex';
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { PlanningSite } from './PlanningSite';
 import type { createScene } from './scene';
@@ -9,30 +12,13 @@ import styles from './homepage.module.css';
 
 gsap.registerPlugin(ScrollTrigger);
 
-const projects = [
-  { name: 'PulseFlow', contribution: 'Benchmarked adaptive event processing against a FIFO baseline.', url: 'https://github.com/harsh07dev/VH26-Binary-Bandits/pull/3' },
-  { name: 'C++ Diagnostic', contribution: 'Built compiler-error explanations for a VS Code extension.', url: 'https://github.com/shreeharijoshi/IBM-BOB-Hackathon-2.0' },
-  { name: 'OptiTriage', contribution: 'Built webcam signal processing for a screening research prototype.', url: '/projects/optitriage' },
-];
-
-function resetArrow(event: PointerEvent<HTMLAnchorElement>) {
-  event.currentTarget.style.removeProperty('--arrow-x');
-  event.currentTarget.style.removeProperty('--arrow-y');
-}
-
-function pullArrow(event: PointerEvent<HTMLAnchorElement>) {
-  if (event.pointerType !== 'mouse' || !matchMedia('(prefers-reduced-motion: no-preference)').matches) return;
-  const row = event.currentTarget;
-  const bounds = row.getBoundingClientRect();
-  row.style.setProperty('--arrow-x', ((event.clientX - bounds.right) / bounds.width * 13) + 'px');
-  row.style.setProperty('--arrow-y', ((event.clientY - bounds.top) / bounds.height * 12 - 6) + 'px');
-}
+const WaveSheetBackground = lazy(() => import('./WaveSheetBackground'));
 
 export default function HomepagePreview({ snapshot, onSnapshotChange }: { snapshot: number; onSnapshotChange: (index: number) => void }) {
   usePortfolioFonts();
   const [ready, setReady] = useState(false);
+  const intro = useRef<HTMLDivElement>(null);
   const viewport = useRef<HTMLDivElement>(null);
-  const work = useRef<HTMLElement>(null);
   const networkViewport = useRef<HTMLDivElement>(null);
   const networkController = useRef<ReturnType<typeof createScene> | null>(null);
   const [networkReady, setNetworkReady] = useState(false);
@@ -40,18 +26,11 @@ export default function HomepagePreview({ snapshot, onSnapshotChange }: { snapsh
   const snapshotRef = useRef(snapshot);
 
   useEffect(() => {
-    const section = work.current;
-    const opening = section?.closest('main')?.previousElementSibling;
-    if (!section || !opening) return;
-    const media = gsap.matchMedia();
+    const openingCopy = intro.current;
+    if (!openingCopy) return;
+    const media = gsap.matchMedia(openingCopy);
     media.add('(prefers-reduced-motion: no-preference)', () => {
-      const words = opening.querySelectorAll('[data-name]');
-      gsap.from(words, { yPercent: 110, duration: .95, stagger: .11, ease: 'power4.out' });
-      gsap.from(opening.querySelector('figcaption'), { opacity: 0, duration: .65, delay: .35 });
-      gsap.to(opening, {
-        y: () => opening.clientHeight * .23, ease: 'none',
-        scrollTrigger: { trigger: opening, start: 'top top', end: 'bottom top', scrub: true, invalidateOnRefresh: true },
-      });
+      gsap.from('[data-name]', { yPercent: 110, duration: .69, stagger: .075, ease: 'power3.out' });
     });
     return () => media.revert();
   }, []);
@@ -160,89 +139,97 @@ export default function HomepagePreview({ snapshot, onSnapshotChange }: { snapsh
     <div className={styles.page} id="top">
       <a className={styles.skip} href="#work">Skip to selected work</a>
       <section className={styles.opening} aria-labelledby="profile-name">
+        <Suspense fallback={<div className={styles.waveSheet} aria-hidden="true" />}>
+          <WaveSheetBackground className={styles.waveSheet} />
+        </Suspense>
         <header className={styles.header}>
           <a href="#top" className={styles.signature}>Mayur Kaithwas</a>
-          <nav aria-label="Main navigation"><a href="#work">Work</a><a href="#about">About</a></nav>
+          <nav aria-label="Main navigation">
+            <a className={styles.textLink} href="#work">Work</a>
+            <a className={styles.textLink} href="#about">About</a>
+          </nav>
         </header>
         <div className={styles.hero}>
-          <div className={styles.intro}>
-            <h1 id="profile-name" aria-label="Mayur Kaithwas"><span className={styles.nameMask}><span data-name>Mayur</span></span>{' '}<span className={styles.nameMask}><span data-name>Kaithwas</span></span></h1>
-            <div className={styles.introDetails}>
-              <p>Computer engineering student working across data, interfaces, and simulation.</p>
-              <a className={styles.action} href="#work">View work <span aria-hidden="true">↘</span></a>
-            </div>
+          <div className={styles.intro} ref={intro}>
+            <h1 id="profile-name" aria-label="Mayur Kaithwas">
+              <span className={styles.nameMask}><span data-name>Mayur</span></span>{' '}
+              <span className={styles.nameMask}><span data-name>Kaithwas</span></span>
+            </h1>
+            <p>Computer engineering student building tools for exploring data and complex systems.</p>
+            <a className={styles.action} href="#work">Explore my work <ArrowDown aria-hidden="true" size={17} /></a>
           </div>
           <figure className={styles.experiment}>
-            <figcaption className={styles.figureHeader}><span>Stratum</span><span>Synthetic data</span></figcaption>
+            <figcaption className={styles.figureHeader}><span>Stratum <span className={styles.figureDetail}>/ Network experiment</span></span><span>Synthetic data</span></figcaption>
             <div className={styles.stage} data-renderer={ready ? '3d' : 'diagram'}>
               {!ready && <Diagram snapshot={snapshot} />}
               <div ref={viewport} className={styles.viewport} />
             </div>
             <div className={styles.sceneFooter}>
-              <div className={styles.controls} role="group" aria-label="Compare network snapshots">
-                {[0, 1].map(index => (
-                  <button key={index} type="button" aria-pressed={snapshot === index} onClick={() => chooseSnapshot(index)}>
-                    Snapshot 0{index + 1}
-                  </button>
+              <div className={styles.controls} role="group" aria-label="Compare network snapshots" data-snapshot={snapshot}>
+                {['Baseline', 'New connection'].map((label, index) => (
+                  <label key={label}>
+                    <input type="radio" name="hero-network-snapshot" checked={snapshot === index} onChange={() => chooseSnapshot(index)} />
+                    <span>{label}</span>
+                  </label>
                 ))}
               </div>
               <p className={styles.readout} role="status">
-                {snapshot === 0 ? 'Baseline network before the new connection.' : 'A new connection completes the highlighted cluster.'}
+                {snapshot === 0 ? 'The network before a new transaction.' : 'The new link completes the highlighted cluster.'}
               </p>
             </div>
           </figure>
         </div>
       </section>
       <main className={styles.content}>
-        <section id="work" ref={work} aria-labelledby="work-heading">
-          <h2 id="work-heading" tabIndex={-1}>Selected work</h2>
+        <section id="work" className={styles.work} aria-labelledby="work-heading">
+          <div className={styles.sectionHeader}>
+            <h2 id="work-heading" tabIndex={-1}>Selected work</h2>
+            <a className={styles.textLink} href="#project-index">Project index <ArrowDown aria-hidden="true" size={15} /></a>
+          </div>
           <div className={styles.features}>
             <div className={styles.chapter} data-feature-chapter>
-              <a className={`${styles.feature} ${styles.networkFeature}`} href="/__portfolio-v2/stratum">
-                <div className={styles.featureCopy}>
-                  <h3><span>Stratum</span></h3>
-                  <p>How does one transaction change a network?</p>
-                </div>
-                <div className={styles.networkPanel} data-stratum-panel data-network-renderer={networkReady ? '3d' : 'diagram'}>
+              <a className={styles.feature} href="/__portfolio-v2/stratum" aria-labelledby="featured-stratum" aria-describedby="stratum-summary">
+                <div className={`${styles.featureVisual} ${styles.networkPanel}`} data-stratum-panel data-network-renderer={networkReady ? '3d' : 'diagram'}>
+                  <span className={styles.visualLabel}>Network analysis</span>
                   {!networkReady && <Diagram snapshot={1} />}
                   <div ref={networkViewport} className={styles.viewport} />
                 </div>
-                <div className={styles.featureFooter}>
-                  <span className={styles.artCaption}>Snapshot 02 · New connection in lime · Synthetic data</span>
-                  <span className={styles.projectLink}>Explore case study <span aria-hidden="true">→</span></span>
+                <div className={styles.featureCopy}>
+                  <div><h3 id="featured-stratum">Stratum</h3><p id="stratum-summary">How does one transaction change a network?</p></div>
+                  <span className={styles.projectLink}><ArrowRight aria-hidden="true" size={22} /></span>
                 </div>
               </a>
             </div>
             <div className={styles.chapter} data-feature-chapter>
-              <a className={`${styles.feature} ${styles.planningFeature}`} href="/__portfolio-v2/punarnirman">
-                <div className={styles.featureCopy}>
-                  <h3 className={styles.planningTitle}><span>PUNARNIRMAN</span></h3>
-                  <p>What gets built first?</p>
-                </div>
-                <div id="planning-origin" data-planning-panel className={styles.planningPanel}>
+              <a className={styles.feature} href="/__portfolio-v2/punarnirman" aria-labelledby="featured-planning" aria-describedby="planning-summary">
+                <div id="planning-origin" data-planning-panel className={`${styles.featureVisual} ${styles.planningPanel}`}>
+                  <span className={styles.visualLabel}>Planning simulation</span>
                   <PlanningSite delayed={false} angle={-35} />
                 </div>
-                <div className={styles.featureFooter}>
-                  <span className={styles.artCaption}>Phase one · Illustrative site plan</span>
-                  <span className={styles.projectLink}>Explore site study <span aria-hidden="true">→</span></span>
+                <div className={styles.featureCopy}>
+                  <div><h3 id="featured-planning">Punarnirman</h3><p id="planning-summary">What gets built first?</p></div>
+                  <span className={styles.projectLink}><ArrowRight aria-hidden="true" size={22} /></span>
                 </div>
               </a>
             </div>
           </div>
-          <div className={styles.index}>
-            {projects.map(({ name, contribution, url }) => (
-              <a key={name} href={url} onPointerMove={pullArrow} onPointerLeave={resetArrow}>
-                <h3>{name}</h3><p>{contribution}</p><span aria-hidden="true">{url.startsWith('/') ? '→' : '↗'}</span>
-              </a>
-            ))}
-          </div>
         </section>
-        <section id="about" className={styles.about} aria-labelledby="about-heading">
-          <h2 id="about-heading">About</h2>
-          <p>I study computer engineering at VIT Pune. I build software that makes complex systems easier to inspect and understand.</p>
-          <a href="https://github.com/Mayur156492">GitHub <span aria-hidden="true">↗</span></a>
-        </section>
+        <ProjectIndex />
       </main>
+      <footer id="about" className={styles.about} aria-labelledby="about-heading">
+        <div className={styles.aboutInner}>
+          <img className={styles.portrait} src="/portrait.jpg" alt="" loading="lazy" />
+          <div className={styles.aboutCopy}>
+            <h2 id="about-heading">About me</h2>
+            <p>I study computer engineering at VIT Pune. I build software that makes complex systems easier to inspect and understand.</p>
+            <div className={styles.aboutLinks}>
+              <a className={styles.textLink} href={CONTACT_LINKS.github.url}>GitHub <ArrowUpRight aria-hidden="true" size={16} /></a>
+              <a className={styles.textLink} href={CONTACT_LINKS.linkedin.url}>LinkedIn <ArrowUpRight aria-hidden="true" size={16} /></a>
+            </div>
+          </div>
+          <a className={styles.textLink} href="#top">Back to top <ArrowUp aria-hidden="true" size={16} /></a>
+        </div>
+      </footer>
     </div>
   );
 }

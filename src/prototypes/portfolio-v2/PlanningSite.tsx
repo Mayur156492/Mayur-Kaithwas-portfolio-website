@@ -16,7 +16,7 @@ const lots = [
 export function PlanningSite({ delayed, angle }: { delayed: boolean; angle: number }) {
   return <div className={s.stage} role="img" aria-label={delayed
     ? 'Neighborhood model with two striped foundations reserved for a later phase.'
-    : 'Neighborhood model with two lime-roofed additions in phase one.'}>
+    : 'Neighborhood model with two brass-colored roofs marking phase-one additions.'}>
     <div className={s.board} style={{ '--bearing': angle + 'deg' } as CSSProperties}>
       {lots.map(({ x, y, w, d, h, addition }) => <div key={x + '-' + y}
         className={[s.building, addition && s.addition, addition && delayed && s.deferred].filter(Boolean).join(' ')}

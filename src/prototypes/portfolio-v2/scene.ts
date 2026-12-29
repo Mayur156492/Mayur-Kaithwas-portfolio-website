@@ -2,6 +2,7 @@ import * as T from 'three';
 import { changedNodes, connections, newConnection, nodes } from './network';
 import { surfaceFragment, surfaceVertex } from './liquidSurface';
 import { createLiquidSpill } from './liquidSpill';
+import { palette } from './palette';
 
 export function createScene(
   host: HTMLElement,
@@ -14,34 +15,34 @@ export function createScene(
   const scene = new T.Scene();
   const camera = new T.PerspectiveCamera(33, 1, .1, 40);
   const world = new T.Group();
-  scene.add(world, new T.HemisphereLight(0xeee6ff, 0x38336d, 2.4));
-  const key = new T.DirectionalLight(0xe5daff, 2.8);
+  scene.add(world, new T.HemisphereLight(palette.stone, palette.charcoal, 2.4));
+  const key = new T.DirectionalLight(palette.stone, 2.8);
   key.position.set(-3, 6, 3);
   scene.add(key);
-  const floor = exploration && new T.GridHelper(84, 84, '#998ad5', '#6d609f');
+  const floor = exploration && new T.GridHelper(84, 84, palette.metal, palette.mutedInk);
   if (floor) {
     floor.position.y = -1.35;
     floor.material.transparent = true;
     floor.material.opacity = .25;
     scene.add(floor);
-    scene.fog = new T.FogExp2('#120e35', .043);
+    scene.fog = new T.FogExp2(palette.black, .043);
   }
   renderer.domElement.setAttribute('aria-hidden', 'true');
   host.append(renderer.domElement);
 
-  const neutral = new T.Color('#ac9bea');
-  const lime = new T.Color('#d9f750');
-  const inspectionColor = new T.Color('#f9efe4');
+  const neutral = new T.Color(palette.metal);
+  const accent = new T.Color(palette.brass);
+  const inspectionColor = new T.Color(palette.stone);
   const waves = Array.from({ length: 8 }, () => new T.Vector4(0, 0, -10, 0));
   const headings = waves.map(() => new T.Vector2());
   const uniforms = {
     waves: { value: waves }, headings: { value: headings }, time: { value: 0 }, layer: { value: .66 },
-    ink: { value: new T.Color('#342a77') }, paper: { value: new T.Color('#e0d2ff') },
-    accent: { value: lime },
+    ink: { value: new T.Color(palette.charcoal) }, paper: { value: new T.Color(palette.stone) },
+    accent: { value: accent },
   };
   const glassGeo = new T.PlaneGeometry(6.45, 4.15);
   const outlineGeo = new T.EdgesGeometry(glassGeo);
-  const outlineMat = new T.LineBasicMaterial({ color: '#bcadea', transparent: true, opacity: .56 });
+  const outlineMat = new T.LineBasicMaterial({ color: palette.inset, transparent: true, opacity: .56 });
   const top = new T.Mesh(glassGeo, new T.ShaderMaterial({
     uniforms, vertexShader: surfaceVertex, fragmentShader: surfaceFragment,
     transparent: true, depthWrite: false, side: T.DoubleSide,
@@ -129,14 +130,14 @@ export function createScene(
     camera.lookAt(0, framingOffset * orbitWeight, 0);
 
     blocks.forEach((node, index) => {
-      node.material.color.copy(neutral).lerp(lime, changedNodes.has(index) ? blend : 0);
+      node.material.color.copy(neutral).lerp(accent, changedNodes.has(index) ? blend : 0);
       if (index === inspected) node.material.color.copy(inspectionColor);
       const size = index === inspected ? 1.25 : 1;
       node.scale.setScalar(size * (.76 + .24 * T.MathUtils.smoothstep(seconds, index * .035, .42 + index * .035)));
     });
     edges.forEach((edge, index) => {
       const [a, b] = connections[index];
-      edge.material.color.copy(neutral).lerp(lime, changedNodes.has(a) && changedNodes.has(b) ? blend : 0);
+      edge.material.color.copy(neutral).lerp(accent, changedNodes.has(a) && changedNodes.has(b) ? blend : 0);
       edge.visible = seconds > .19 + index * .028 && (index !== newConnection || blend > .06);
     });
     const spillActive = spill.render(scene, camera, seconds);
