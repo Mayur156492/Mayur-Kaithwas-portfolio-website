@@ -11,6 +11,9 @@
     "lint": "tsc --noEmit"
   },
   "dependencies": {
+    "@astryxdesign/core": "^0.7.36",
+    "@astryxdesign/theme-neutral": "^0.7.36",
+    "@stylexjs/stylex": "^0.19.2",
     "gsap": "^3.15.0",
     "lucide-react": "^0.546.0",
     "motion": "^12.23.24",
@@ -19,6 +22,7 @@
     "three": "^0.188.0"
   },
   "devDependencies": {
+    "@astryxdesign/cli": "^0.7.36",
     "@tailwindcss/vite": "^4.1.14",
     "@types/node": "^22.14.0",
     "@types/three": "^0.187.0",

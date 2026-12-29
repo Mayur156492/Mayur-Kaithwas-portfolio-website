@@ -92,5 +92,11 @@ Mayur-portfolio/
 
 ---
 
+## Portfolio v2 design tools
+
+- **Astryx** is available for evaluating React components. With Node.js 22.13 or later, run `npm exec -- astryx component --list` from this repository. See [Astryx](https://github.com/meta/astryx).
+- **Hallmark** and **Unslop** are local Codex skills for design review. Install them in a new checkout with `npx skills add Nutlope/hallmark --skill hallmark` and `npx skills add heydamir/unslop --skill unslop`. See [Hallmark](https://github.com/Nutlope/hallmark) and [Unslop](https://github.com/heydamir/unslop).
+- **Hairline UI** and **21st.dev** are registered in `.codex/config.toml`. Hairline UI needs no account. To authorize 21st.dev, run `codex mcp login 21st-dev` from this repository and complete the browser sign-in. See [Hairline UI](https://hairlineui.com/ui/mcp) and [21st.dev](https://21st.dev/mcp).
+
 ## 📄 License
 This project is licensed under the [Apache-2.0 License](LICENSE).
