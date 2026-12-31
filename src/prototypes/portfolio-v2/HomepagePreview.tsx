@@ -1,11 +1,10 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowDown, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { Diagram } from './StratumDiagram';
 import MotionFooter from './MotionFooter';
 import ParticleHeading from './ParticleHeading';
-import ProjectIndex from './ProjectIndex';
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { PlanningSite } from './PlanningSite';
 import { HudTelemetry } from './stage/HudTelemetry';
@@ -13,6 +12,7 @@ import { CinematicPreloader } from './stage/CinematicPreloader';
 import { SoundToggle } from './audio/SoundToggle';
 import { soundEngine } from './audio/soundEngine';
 import { scrollStore } from './scrollStore';
+import { useViewport3D } from './useViewport3D';
 import { CONTACT_LINKS } from '../../config/contact';
 import styles from './homepage.module.css';
 
@@ -21,6 +21,107 @@ gsap.registerPlugin(ScrollTrigger);
 const PortfolioStage = lazy(() => import('./stage/PortfolioStage'));
 const StratumScene3D = lazy(() => import('./scenes/StratumScene3D'));
 const PunarnirmanScene3D = lazy(() => import('./scenes/PunarnirmanScene3D'));
+const OptiTriageScene3D = lazy(() => import('./scenes/OptiTriageScene3D'));
+const CityFlowScene3D = lazy(() => import('./scenes/CityFlowScene3D'));
+const SmartClassroomScene3D = lazy(() => import('./scenes/SmartClassroomScene3D'));
+const PulseFlowScene3D = lazy(() => import('./scenes/PulseFlowScene3D'));
+const CppDiagnosticScene3D = lazy(() => import('./scenes/CppDiagnosticScene3D'));
+
+type WorkCategory = 'all' | 'simulation' | 'ai-edge' | 'systems-hw';
+
+interface ExhibitSpec {
+  id: string;
+  number: string;
+  title: string;
+  summary: string;
+  label: string;
+  href: string;
+  category: Exclude<WorkCategory, 'all'>;
+  panelAttr: Record<string, string>;
+  panelClass?: string;
+}
+
+const EXHIBITS: ExhibitSpec[] = [
+  {
+    id: 'stratum',
+    number: '01',
+    title: 'Stratum',
+    summary: 'How does one transaction change a financial network?',
+    label: 'Network analysis',
+    href: '/stratum',
+    category: 'simulation',
+    panelAttr: { 'data-stratum-panel': '' },
+    panelClass: styles.networkPanel,
+  },
+  {
+    id: 'punarnirman',
+    number: '02',
+    title: 'Punarnirman',
+    summary: 'What gets built first under a 25% cost shock?',
+    label: 'Planning simulation',
+    href: '/punarnirman',
+    category: 'simulation',
+    panelAttr: { 'data-planning-panel': '' },
+    panelClass: styles.planningPanel,
+  },
+  {
+    id: 'optitriage',
+    number: '03',
+    title: 'OptiTriage',
+    summary: 'Contactless webcam rPPG vital extraction with zero cloud video.',
+    label: 'Edge rPPG & triage',
+    href: '/optitriage',
+    category: 'ai-edge',
+    panelAttr: { 'data-optitriage-panel': '' },
+  },
+  {
+    id: 'cityflow',
+    number: '04',
+    title: 'CityFlow Command',
+    summary: 'Congestion forecasting, anomaly isolation, and A* priority corridors.',
+    label: 'AI traffic routing',
+    href: '/cityflow',
+    category: 'ai-edge',
+    panelAttr: { 'data-cityflow-panel': '' },
+  },
+  {
+    id: 'smart-classroom',
+    number: '05',
+    title: 'Smart Classroom',
+    summary: 'Hardware-isolated 3.3V/9V ESP32 safety bench and L293D motor control.',
+    label: 'Embedded safety bench',
+    href: '/smart-classroom',
+    category: 'systems-hw',
+    panelAttr: { 'data-classroom-panel': '' },
+  },
+  {
+    id: 'pulseflow',
+    number: '06',
+    title: 'PulseFlow',
+    summary: 'Adaptive priority scheduling benchmarked against a FIFO baseline.',
+    label: 'Adaptive queue engine',
+    href: '/pulseflow',
+    category: 'systems-hw',
+    panelAttr: { 'data-pulseflow-panel': '' },
+  },
+  {
+    id: 'cpp-diagnostic',
+    number: '07',
+    title: 'C++ Diagnostic',
+    summary: 'AST signature matching and plain-English compiler fixes inside VS Code.',
+    label: 'Compiler AST analysis',
+    href: '/cpp-diagnostic',
+    category: 'systems-hw',
+    panelAttr: { 'data-cpp-panel': '' },
+  },
+];
+
+const FILTERS: Array<{ id: WorkCategory; label: string }> = [
+  { id: 'all', label: 'ALL · 07' },
+  { id: 'simulation', label: 'SIMULATION' },
+  { id: 'ai-edge', label: 'AI & EDGE' },
+  { id: 'systems-hw', label: 'SYSTEMS & HW' },
+];
 
 const DISCIPLINES = [
   {
@@ -43,16 +144,150 @@ const DISCIPLINES = [
   },
 ] as const;
 
+function ExhibitCard({
+  exhibit,
+  use3D,
+  wide,
+  stratumScrollRef,
+}: {
+  exhibit: ExhibitSpec;
+  use3D: boolean;
+  wide: boolean;
+  stratumScrollRef: React.RefObject<number>;
+}) {
+  const cardRef = useRef<HTMLDivElement>(null);
+  const mounted = useViewport3D(cardRef, use3D, '80px', '180px');
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (!mounted) setReady(false);
+  }, [mounted]);
+
+  useEffect(() => {
+    const el = cardRef.current;
+    if (!el || exhibit.id !== 'stratum' || !use3D) return;
+    const trigger = ScrollTrigger.create({
+      trigger: el,
+      start: 'top bottom',
+      end: 'bottom top',
+      onUpdate: ({ progress }) => {
+        if (stratumScrollRef.current !== null) {
+          (stratumScrollRef as React.MutableRefObject<number>).current = progress * 0.55;
+        }
+      },
+    });
+    return () => trigger.kill();
+  }, [exhibit.id, stratumScrollRef, use3D]);
+
+  const renderFallback = (): ReactNode => {
+    if (exhibit.id === 'stratum') return <Diagram snapshot={1} />;
+    if (exhibit.id === 'punarnirman') return <PlanningSite delayed={false} angle={-35} />;
+    return (
+      <div className={styles.stageVeil} aria-hidden="true">
+        <span>{exhibit.label.toUpperCase()} //</span>
+      </div>
+    );
+  };
+
+  const renderScene3D = (): ReactNode => {
+    const onReady = () => setReady(true);
+    switch (exhibit.id) {
+      case 'stratum':
+        return (
+          <StratumScene3D
+            snapshot={1}
+            scrollProgress={stratumScrollRef}
+            closeUp
+            onReady={onReady}
+            fallback={<Diagram snapshot={1} />}
+          />
+        );
+      case 'punarnirman':
+        return (
+          <PunarnirmanScene3D
+            delayed={false}
+            angle={-35}
+            closeUp
+            onReady={onReady}
+            fallback={<PlanningSite delayed={false} angle={-35} />}
+          />
+        );
+      case 'optitriage':
+        return <OptiTriageScene3D feedMode="clean" closeUp onReady={onReady} />;
+      case 'cityflow':
+        return <CityFlowScene3D scenario="priority" closeUp onReady={onReady} />;
+      case 'smart-classroom':
+        return <SmartClassroomScene3D hardwareState="ventilation" closeUp onReady={onReady} />;
+      case 'pulseflow':
+        return <PulseFlowScene3D workload="burst" closeUp onReady={onReady} />;
+      case 'cpp-diagnostic':
+        return <CppDiagnosticScene3D diagnosticCase="ptr-ref" closeUp onReady={onReady} />;
+      default:
+        return null;
+    }
+  };
+
+  return (
+    <div
+      className={`${styles.chapter} ${wide ? styles.chapterWide : ''}`}
+      ref={cardRef}
+      data-feature-chapter
+    >
+      <a
+        className={styles.feature}
+        href={exhibit.href}
+        data-cursor="explore"
+        aria-labelledby={`featured-${exhibit.id}`}
+        aria-describedby={`summary-${exhibit.id}`}
+        onPointerEnter={() => {
+          scrollStore.hoveredProject = exhibit.id;
+          soundEngine.playTick();
+        }}
+        onPointerLeave={() => {
+          scrollStore.hoveredProject = null;
+        }}
+        onClick={() => soundEngine.playConfirm()}
+      >
+        <div
+          className={`${styles.featureVisual} ${wide ? styles.featureVisualWide : ''} ${exhibit.panelClass ?? ''}`}
+          {...exhibit.panelAttr}
+          data-network-renderer={exhibit.id === 'stratum' ? (use3D ? '3d' : 'diagram') : undefined}
+        >
+          <span className={styles.visualLabel}>{exhibit.label}</span>
+          <span className={styles.visualIndex} aria-hidden="true">{exhibit.number}</span>
+          {!use3D && renderFallback()}
+          {use3D && (
+            <>
+              <div
+                className={styles.stageVeil}
+                data-ready={mounted && ready ? 'true' : undefined}
+                aria-hidden="true"
+              >
+                <span>CALIBRATING 3D STAGE //</span>
+              </div>
+              {mounted && <Suspense fallback={null}>{renderScene3D()}</Suspense>}
+            </>
+          )}
+        </div>
+        <div className={styles.featureCopy}>
+          <div>
+            <h3 id={`featured-${exhibit.id}`}>{exhibit.title}</h3>
+            <p id={`summary-${exhibit.id}`}>{exhibit.summary}</p>
+          </div>
+          <span className={styles.projectLink}>
+            <ArrowRight aria-hidden="true" size={22} />
+          </span>
+        </div>
+      </a>
+    </div>
+  );
+}
+
 export default function HomepagePreview() {
   usePortfolioFonts();
   const page = useRef<HTMLDivElement>(null);
-  const stratumChapter = useRef<HTMLDivElement>(null);
-  const planningChapter = useRef<HTMLDivElement>(null);
-  const [networkReady, setNetworkReady] = useState(false);
-  const [planningReady, setPlanningReady] = useState(false);
-  const [stratumVisible, setStratumVisible] = useState(false);
-  const [planningVisible, setPlanningVisible] = useState(false);
   const [heroRevealed, setHeroRevealed] = useState(() => scrollStore.entered);
+  const [activeCategory, setActiveCategory] = useState<WorkCategory>('all');
   const heroDragRef = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 });
   const stratumScrollRef = useRef(0);
   const [use3D, setUse3D] = useState(true);
@@ -71,7 +306,7 @@ export default function HomepagePreview() {
     if (!root) return;
     const media = gsap.matchMedia(root);
     media.add('(prefers-reduced-motion: no-preference)', () => {
-      root.querySelectorAll('[data-scroll-reveal]').forEach(trigger => {
+      root.querySelectorAll('[data-scroll-reveal]').forEach((trigger) => {
         gsap.from(trigger.querySelectorAll('[data-scroll-item]'), {
           y: 34,
           opacity: 0.72,
@@ -84,7 +319,7 @@ export default function HomepagePreview() {
     return () => media.revert();
   }, []);
 
-  // Eagerly warm up 3D exhibit chunks in the background once homepage mounts
+  // Warm up top exhibit chunks in the background once homepage mounts
   useEffect(() => {
     if (!use3D) return;
     const id = window.setTimeout(() => {
@@ -94,48 +329,10 @@ export default function HomepagePreview() {
     return () => window.clearTimeout(id);
   }, [use3D]);
 
-  useEffect(() => {
-    const chapter = stratumChapter.current;
-    if (!chapter || !use3D) return;
-    const obs = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setStratumVisible(true);
-          obs.disconnect();
-        }
-      },
-      { rootMargin: '1100px' },
-    );
-    obs.observe(chapter);
-
-    const trigger = ScrollTrigger.create({
-      trigger: chapter,
-      start: 'top bottom',
-      end: 'bottom top',
-      onUpdate: ({ progress }) => { stratumScrollRef.current = progress * 0.55; },
-    });
-
-    return () => {
-      obs.disconnect();
-      trigger.kill();
-    };
-  }, [use3D]);
-
-  useEffect(() => {
-    const chapter = planningChapter.current;
-    if (!chapter || !use3D) return;
-    const obs = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) {
-          setPlanningVisible(true);
-          obs.disconnect();
-        }
-      },
-      { rootMargin: '1100px' },
-    );
-    obs.observe(chapter);
-    return () => obs.disconnect();
-  }, [use3D]);
+  const filteredExhibits =
+    activeCategory === 'all'
+      ? EXHIBITS
+      : EXHIBITS.filter((item) => item.category === activeCategory);
 
   return (
     <div className={styles.page} id="top" ref={page}>
@@ -184,7 +381,9 @@ export default function HomepagePreview() {
             <div className={styles.heroIntro}>
               <p>I engineer deterministic simulations, browser-edge signal pipelines, and spatial interfaces that make complex systems inspectable.</p>
               <div className={styles.heroActions}>
-                <a className={styles.action} href="#work" data-cursor="magnetic" onClick={() => soundEngine.playConfirm()}>Explore selected work <ArrowDown aria-hidden="true" size={17} /></a>
+                <a className={styles.action} href="#work" data-cursor="magnetic" onClick={() => soundEngine.playConfirm()}>
+                  Explore selected work <ArrowDown aria-hidden="true" size={17} />
+                </a>
                 <a className={styles.textLink} href={CONTACT_LINKS.github.url} target="_blank" rel="noopener noreferrer" onPointerEnter={() => soundEngine.playTick()}>
                   GitHub <ArrowUpRight aria-hidden="true" size={16} />
                 </a>
@@ -206,6 +405,7 @@ export default function HomepagePreview() {
             </dl>
           </div>
         </section>
+
         <main className={styles.content}>
           <section id="about" className={styles.about} aria-labelledby="about-heading" data-scroll-reveal>
             <div className={styles.aboutCopy} data-scroll-item>
@@ -233,94 +433,50 @@ export default function HomepagePreview() {
               </div>
             </div>
           </section>
+
           <section id="work" className={styles.work} aria-labelledby="work-heading">
             <div className={styles.sectionHeader} data-scroll-reveal>
-              <h2 id="work-heading" tabIndex={-1} data-scroll-item>Selected work</h2>
-              <a className={styles.textLink} href="#project-index" data-scroll-item>Project index <ArrowDown aria-hidden="true" size={15} /></a>
+              <div data-scroll-item>
+                <p className={styles.sectionEyebrow}>03 // Interactive Exhibits</p>
+                <h2 id="work-heading" tabIndex={-1}>Selected work</h2>
+              </div>
+              <div className={styles.filterBar} role="group" aria-label="Filter projects by discipline" data-scroll-item>
+                {FILTERS.map((f) => (
+                  <button
+                    key={f.id}
+                    type="button"
+                    className={styles.filterPill}
+                    aria-pressed={activeCategory === f.id}
+                    data-cursor="magnetic"
+                    onClick={() => {
+                      setActiveCategory(f.id);
+                      soundEngine.playTick();
+                    }}
+                  >
+                    {f.label}
+                  </button>
+                ))}
+              </div>
             </div>
+
             <div className={styles.features}>
-              <div className={styles.chapter} ref={stratumChapter} data-feature-chapter data-scroll-reveal>
-                <a
-                  className={styles.feature}
-                  href="/stratum"
-                  data-cursor="explore"
-                  aria-labelledby="featured-stratum"
-                  aria-describedby="stratum-summary"
-                  onPointerEnter={() => { scrollStore.hoveredProject = 'stratum'; soundEngine.playTick(); }}
-                  onPointerLeave={() => { scrollStore.hoveredProject = null; }}
-                  onClick={() => soundEngine.playConfirm()}
-                >
-                  <div className={`${styles.featureVisual} ${styles.networkPanel}`} data-stratum-panel data-scroll-item data-network-renderer={use3D ? '3d' : 'diagram'}>
-                    <span className={styles.visualLabel}>Network analysis</span>
-                    {!use3D && <Diagram snapshot={1} />}
-                    {use3D && (
-                      <>
-                        <div className={styles.stageVeil} data-ready={networkReady ? 'true' : undefined} aria-hidden="true">
-                          <span>CALIBRATING 3D STAGE //</span>
-                        </div>
-                        {stratumVisible && (
-                          <Suspense fallback={null}>
-                            <StratumScene3D
-                              snapshot={1}
-                              scrollProgress={stratumScrollRef}
-                              closeUp
-                              onReady={() => setNetworkReady(true)}
-                              fallback={<Diagram snapshot={1} />}
-                            />
-                          </Suspense>
-                        )}
-                      </>
-                    )}
-                  </div>
-                  <div className={styles.featureCopy} data-scroll-item>
-                    <div><h3 id="featured-stratum">Stratum</h3><p id="stratum-summary">How does one transaction change a network?</p></div>
-                    <span className={styles.projectLink}><ArrowRight aria-hidden="true" size={22} /></span>
-                  </div>
-                </a>
-              </div>
-              <div className={styles.chapter} ref={planningChapter} data-feature-chapter data-scroll-reveal>
-                <a
-                  className={styles.feature}
-                  href="/punarnirman"
-                  data-cursor="explore"
-                  aria-labelledby="featured-planning"
-                  aria-describedby="planning-summary"
-                  onPointerEnter={() => { scrollStore.hoveredProject = 'punarnirman'; soundEngine.playTick(); }}
-                  onPointerLeave={() => { scrollStore.hoveredProject = null; }}
-                  onClick={() => soundEngine.playConfirm()}
-                >
-                  <div id="planning-origin" data-planning-panel className={`${styles.featureVisual} ${styles.planningPanel}`} data-scroll-item>
-                    <span className={styles.visualLabel}>Planning simulation</span>
-                    {!use3D && <PlanningSite delayed={false} angle={-35} />}
-                    {use3D && (
-                      <>
-                        <div className={styles.stageVeil} data-ready={planningReady ? 'true' : undefined} aria-hidden="true">
-                          <span>CALIBRATING 3D STAGE //</span>
-                        </div>
-                        {planningVisible && (
-                          <Suspense fallback={null}>
-                            <PunarnirmanScene3D
-                              delayed={false}
-                              angle={-35}
-                              closeUp
-                              onReady={() => setPlanningReady(true)}
-                              fallback={<PlanningSite delayed={false} angle={-35} />}
-                            />
-                          </Suspense>
-                        )}
-                      </>
-                    )}
-                  </div>
-                  <div className={styles.featureCopy} data-scroll-item>
-                    <div><h3 id="featured-planning">Punarnirman</h3><p id="planning-summary">What gets built first?</p></div>
-                    <span className={styles.projectLink}><ArrowRight aria-hidden="true" size={22} /></span>
-                  </div>
-                </a>
-              </div>
+              {filteredExhibits.map((exhibit, index) => {
+                const isWideClosing =
+                  filteredExhibits.length % 2 === 1 && index === filteredExhibits.length - 1;
+                return (
+                  <ExhibitCard
+                    key={exhibit.id}
+                    exhibit={exhibit}
+                    use3D={use3D}
+                    wide={isWideClosing}
+                    stratumScrollRef={stratumScrollRef}
+                  />
+                );
+              })}
             </div>
           </section>
-          <ProjectIndex />
         </main>
+
         <MotionFooter />
       </div>
     </div>

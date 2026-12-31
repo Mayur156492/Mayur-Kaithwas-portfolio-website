@@ -2,7 +2,7 @@
  * Mutable spatial state read directly inside R3F useFrame at 60–120fps
  * without triggering React re-renders.
  */
-export type ChamberId = 'hero' | 'about' | 'work' | 'index' | 'contact';
+export type ChamberId = 'hero' | 'about' | 'work' | 'contact';
 
 export interface SpatialScrollState {
   /** Normalized document scroll progress 0..1 */
@@ -20,8 +20,8 @@ export interface SpatialScrollState {
   pointerEnergy: number;
   /** Active homepage chamber */
   chamber: ChamberId;
-  /** Active hovered featured project ('stratum' | 'punarnirman' | null) */
-  hoveredProject: 'stratum' | 'punarnirman' | null;
+  /** Active hovered featured project slug or null */
+  hoveredProject: string | null;
   /** Active hovered project index id */
   hoveredIndexId: string | null;
   /** Whether the user prefers reduced motion */
@@ -64,9 +64,8 @@ export function resetScrollStore() {
 }
 
 export function computeChamber(progress: number): ChamberId {
-  if (progress < 0.2) return 'hero';
-  if (progress < 0.42) return 'about';
-  if (progress < 0.72) return 'work';
-  if (progress < 0.89) return 'index';
+  if (progress < 0.14) return 'hero';
+  if (progress < 0.31) return 'about';
+  if (progress < 0.88) return 'work';
   return 'contact';
 }

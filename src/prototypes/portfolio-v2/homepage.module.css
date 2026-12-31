@@ -551,16 +551,47 @@
   flex-wrap: wrap;
   justify-content: space-between;
   align-items: end;
-  gap: 5px 20px;
-  margin-bottom: clamp(21px, 3vw, 42px);
+  gap: 14px 20px;
+  margin-bottom: clamp(24px, 3.2vw, 46px);
+}
+.filterBar {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.filterPill {
+  min-height: 36px;
+  padding: 6px 12px;
+  border: 1px solid var(--line);
+  background: rgb(14 13 12 / .72);
+  color: color-mix(in srgb, var(--stone) 76%, transparent);
+  font: 400 .68rem / 1 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 160ms ease-out, color 160ms ease-out, background-color 160ms ease-out;
+}
+.filterPill:hover {
+  border-color: var(--brass);
+  color: var(--stone);
+}
+.filterPill[aria-pressed='true'] {
+  border-color: var(--brass);
+  background: var(--brass);
+  color: var(--black);
+  font-weight: 600;
 }
 .features {
   display: grid;
-  grid-template-columns: minmax(0, 1.19fr) minmax(0, 1fr);
-  gap: clamp(22px, 4vw, 64px);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(26px, 4vw, 62px);
   align-items: start;
 }
-.chapter:nth-child(2) { margin-block-start: clamp(30px, 6.5vw, 98px); }
+.chapter:nth-child(even) { margin-block-start: clamp(24px, 4.8vw, 72px); }
+.chapterWide {
+  grid-column: 1 / -1;
+  margin-block-start: clamp(6px, 1.5vw, 22px) !important;
+}
 .feature { display: block; touch-action: manipulation; }
 .featureVisual {
   position: relative;
@@ -570,6 +601,9 @@
   isolation: isolate;
   border: 1px solid var(--line);
   background: #11100e;
+}
+.featureVisualWide {
+  aspect-ratio: 16 / 7.6;
 }
 .stageVeil {
   position: absolute;
@@ -592,11 +626,27 @@
 }
 .visualLabel {
   position: absolute;
-  z-index: 1;
+  z-index: 3;
   inset: 14px auto auto 14px;
+  padding: 5px 9px;
+  font: 400 .72rem / 1.2 var(--mono);
+  letter-spacing: .06em;
+  border: 1px solid color-mix(in srgb, var(--stone) 36%, transparent);
+  background: rgb(12 12 11 / .74);
+  backdrop-filter: blur(6px);
+  color: var(--stone);
+}
+.visualIndex {
+  position: absolute;
+  z-index: 3;
+  inset: 14px 14px auto auto;
   padding: 5px 8px;
-  font: 400 .78rem / 1.2 var(--mono);
-  border: 1px solid currentColor;
+  font: 400 .7rem / 1.2 var(--mono);
+  letter-spacing: .12em;
+  border: 1px solid color-mix(in srgb, var(--brass) 48%, transparent);
+  background: rgb(12 12 11 / .74);
+  backdrop-filter: blur(6px);
+  color: var(--brass);
 }
 .networkPanel { color: var(--stone); }
 .planningPanel {
@@ -901,8 +951,9 @@
   .disciplineStack { grid-column: 2; text-align: left; white-space: normal; }
   .aboutStageWindow { display: none; }
   .features, .indexLayout { grid-template-columns: minmax(0, 1fr); }
-  .features { gap: 26px; }
-  .chapter:nth-child(2) { margin: 0; }
+  .features { gap: 28px; }
+  .chapter:nth-child(even) { margin: 0; }
+  .featureVisualWide { aspect-ratio: 4 / 3; }
   .featureCopy { padding-block: 12px; }
   .indexPreview { display: none; }
   .indexRow { padding-inline-end: 5px; }

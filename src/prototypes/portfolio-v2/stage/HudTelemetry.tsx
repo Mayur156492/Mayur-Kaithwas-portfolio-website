@@ -7,8 +7,7 @@ const CHAMBER_LABELS: Record<ChamberId, string> = {
   hero: '01 // MONOLITH',
   about: '02 // PROFILE',
   work: '03 // EXHIBITS',
-  index: '04 // ARCHIVE',
-  contact: '05 // SIGNAL',
+  contact: '04 // SIGNAL',
 };
 
 /**

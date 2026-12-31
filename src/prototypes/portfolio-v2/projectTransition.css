@@ -10,14 +10,34 @@ html.lenis.lenis-smooth {
 @media (prefers-reduced-motion: no-preference) {
   [data-project-transition='planning'] [data-planning-panel] { view-transition-name: neighborhood; }
   [data-project-transition='stratum'] [data-stratum-panel] { view-transition-name: stratum-network; }
+  [data-project-transition='optitriage'] [data-optitriage-panel] { view-transition-name: optitriage-stage; }
+  [data-project-transition='cityflow'] [data-cityflow-panel] { view-transition-name: cityflow-stage; }
+  [data-project-transition='smart-classroom'] [data-classroom-panel] { view-transition-name: classroom-stage; }
+  [data-project-transition='pulseflow'] [data-pulseflow-panel] { view-transition-name: pulseflow-stage; }
+  [data-project-transition='cpp-diagnostic'] [data-cpp-panel] { view-transition-name: cpp-stage; }
   ::view-transition-group(neighborhood),
-  ::view-transition-group(stratum-network) {
+  ::view-transition-group(stratum-network),
+  ::view-transition-group(optitriage-stage),
+  ::view-transition-group(cityflow-stage),
+  ::view-transition-group(classroom-stage),
+  ::view-transition-group(pulseflow-stage),
+  ::view-transition-group(cpp-stage) {
     animation-duration: 760ms;
     animation-timing-function: cubic-bezier(.22,.72,.16,1);
   }
   ::view-transition-old(neighborhood),
-  ::view-transition-old(stratum-network) { animation-duration: 460ms; }
+  ::view-transition-old(stratum-network),
+  ::view-transition-old(optitriage-stage),
+  ::view-transition-old(cityflow-stage),
+  ::view-transition-old(classroom-stage),
+  ::view-transition-old(pulseflow-stage),
+  ::view-transition-old(cpp-stage) { animation-duration: 460ms; }
   ::view-transition-new(neighborhood),
-  ::view-transition-new(stratum-network) { animation-duration: 620ms; }
+  ::view-transition-new(stratum-network),
+  ::view-transition-new(optitriage-stage),
+  ::view-transition-new(cityflow-stage),
+  ::view-transition-new(classroom-stage),
+  ::view-transition-new(pulseflow-stage),
+  ::view-transition-new(cpp-stage) { animation-duration: 620ms; }
   ::view-transition-group(root) { animation-duration: 380ms; }
 }
