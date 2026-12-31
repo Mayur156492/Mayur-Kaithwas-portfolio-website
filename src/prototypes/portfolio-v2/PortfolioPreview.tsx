@@ -4,26 +4,56 @@ import HomepagePreview from './HomepagePreview';
 import PlanningStory from './PlanningStory';
 import StratumStory from './StratumStory';
 import { paletteStyle } from './palette';
+import { getLenis, useSmoothScroll } from './useSmoothScroll';
+import { resetScrollStore } from './scrollStore';
 import './projectTransition.css';
 
 const home = '/__portfolio-v2';
 const stratum = home + '/stratum';
 const planning = home + '/punarnirman';
 
+const ROUTE_TITLES: Record<string, string> = {
+  [home]: 'Mayur Kaithwas — Intelligent Systems & Interactive Engineering',
+  [stratum]: 'Stratum — Financial Network Evolution | Mayur Kaithwas',
+  [planning]: 'Punarnirman — Phased Redevelopment Simulation | Mayur Kaithwas',
+};
+
 type WorkPosition = { scroll: number; project: string };
 type PreviewHistory = { work?: WorkPosition; fromWork?: WorkPosition };
 
+function normalizePreviewPath(raw: string) {
+  const trimmed = raw.replace(/\/+$/, '');
+  return trimmed || home;
+}
+
+function jumpScroll(top: number) {
+  const lenis = getLenis();
+  if (lenis) {
+    lenis.scrollTo(top, { immediate: true, force: true });
+  } else {
+    window.scrollTo({ top, behavior: 'instant' });
+  }
+}
+
 export default function PortfolioPreview() {
-  const [path, setPath] = useState(location.pathname);
+  const [path, setPath] = useState(() => normalizePreviewPath(location.pathname));
   const wrapper = useRef<HTMLDivElement>(null);
   const activeTransition = useRef<ViewTransition | null>(null);
   const changingPage = useRef(false);
 
+  useSmoothScroll(path);
+
+  useEffect(() => {
+    document.title = ROUTE_TITLES[path] ?? ROUTE_TITLES[home];
+  }, [path]);
+
   function show(next: string, work?: WorkPosition) {
-    flushSync(() => setPath(next));
-    if (next === home) {
+    const normalized = normalizePreviewPath(next);
+    resetScrollStore();
+    flushSync(() => setPath(normalized));
+    if (normalized === home) {
       if (work) {
-        window.scrollTo({ top: work.scroll, behavior: 'instant' });
+        jumpScroll(work.scroll);
         wrapper.current?.querySelector<HTMLAnchorElement>(`a[href="${work.project}"]`)?.focus({ preventScroll: true });
       } else {
         const heading = document.getElementById('work-heading');
@@ -31,7 +61,7 @@ export default function PortfolioPreview() {
         heading?.focus({ preventScroll: true });
       }
     } else {
-      if (!location.hash) window.scrollTo({ top: 0, behavior: 'instant' });
+      if (!location.hash) jumpScroll(0);
       wrapper.current?.querySelector<HTMLElement>('main h1')?.focus({ preventScroll: true });
     }
   }
@@ -63,12 +93,11 @@ export default function PortfolioPreview() {
 
   useEffect(() => {
     function restore() {
-      const next = location.pathname;
+      const next = normalizePreviewPath(location.pathname);
       const state: PreviewHistory | null = history.state;
       if (next === path) {
-        // Stratum restores its own chapter anchors.
         if (next === home && state?.work) {
-          window.scrollTo({ top: state.work.scroll, behavior: 'instant' });
+          jumpScroll(state.work.scroll);
         } else if (next === home) {
           document.getElementById(location.hash.slice(1) || 'top')?.scrollIntoView({ behavior: 'instant' });
         }
@@ -83,7 +112,7 @@ export default function PortfolioPreview() {
   useEffect(() => {
     const previousRestoration = history.scrollRestoration;
     history.scrollRestoration = 'manual';
-    if (location.pathname === home && location.hash) {
+    if (normalizePreviewPath(location.pathname) === home && location.hash) {
       document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start', behavior: 'instant' });
     }
     return () => { history.scrollRestoration = previousRestoration; };
@@ -94,11 +123,23 @@ export default function PortfolioPreview() {
         event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = (event.target as Element).closest('a');
     if (!link || link.origin !== location.origin || link.target || link.hasAttribute('download')) return;
-    const next = link.pathname;
+    const next = normalizePreviewPath(link.pathname);
+
+    // Smooth-scroll in-page anchor links via Lenis when on the same route
+    if (next === path && link.hash) {
+      const targetEl = document.getElementById(link.hash.slice(1));
+      const lenis = getLenis();
+      if (targetEl && lenis) {
+        event.preventDefault();
+        lenis.scrollTo(targetEl, { offset: -20, duration: 1.15 });
+        return;
+      }
+    }
+
     if (path === home && (next === stratum || next === planning)) {
       event.preventDefault();
       if (changingPage.current) return;
-      const work = { scroll: scrollY, project: next };
+      const work = { scroll: window.scrollY, project: next };
       history.replaceState({ ...history.state, work }, '');
       travel(next, () => {
         history.pushState({ fromWork: work }, '', link.href);
