@@ -1,6 +1,5 @@
 import { Component, Suspense, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Canvas, useFrame } from '@react-three/fiber';
-import { Html } from '@react-three/drei';
 import { Bloom, EffectComposer, Noise, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { palette } from '../palette';
@@ -254,28 +253,6 @@ function FacialPulseMesh({
           toneMapped={false}
         />
       </mesh>
-
-      {/* 3D-Projected ROI Telemetry Callout */}
-      <Html position={[0.92, 0.76, 0.4]} center distanceFactor={6.2} style={{ pointerEvents: 'none' }}>
-        <div
-          style={{
-            padding: '3px 7px',
-            background: 'rgba(12, 12, 11, 0.9)',
-            border: `1px solid ${noisy ? 'rgba(222,215,201,0.35)' : '#c49a5d'}`,
-            color: noisy ? '#a69b88' : '#ded7c9',
-            fontFamily: "'IBM Plex Mono', monospace",
-            fontSize: '9.5px',
-            letterSpacing: '0.09em',
-            whiteSpace: 'nowrap',
-          }}
-        >
-          {noisy
-            ? 'ROI LOCK // UNSTABLE'
-            : activeStage === 0
-              ? '468-PT MESH // LOCKED'
-              : 'ROI FOREHEAD // 72 BPM'}
-        </div>
-      </Html>
     </group>
   );
 }

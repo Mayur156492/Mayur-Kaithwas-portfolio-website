@@ -255,6 +255,24 @@ export default function OptiTriageStory({ homeHref = '/#project-index' }: { home
           </figcaption>
           {use3D && (
             <div className={s.meshWrap}>
+              <span
+                style={{
+                  position: 'absolute',
+                  top: '12px',
+                  right: '14px',
+                  zIndex: 2,
+                  padding: '4px 8px',
+                  background: 'rgba(12, 12, 11, 0.88)',
+                  border: `1px solid ${noisy ? 'rgba(222,215,201,0.32)' : '#c49a5d'}`,
+                  color: noisy ? '#a69b88' : '#ded7c9',
+                  fontFamily: "'IBM Plex Mono', monospace",
+                  fontSize: '10px',
+                  letterSpacing: '0.1em',
+                  pointerEvents: 'none',
+                }}
+              >
+                {noisy ? 'ROI LOCK // UNSTABLE' : stage === 0 ? '468-PT MESH // LOCKED' : 'ROI FOREHEAD // 72 BPM'}
+              </span>
               <Suspense fallback={null}>
                 <OptiTriageScene3D noisy={noisy} activeStage={stage} />
               </Suspense>
