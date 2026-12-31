@@ -142,6 +142,12 @@ export default function PlanningStory() {
             <a href="#site" className={styles.accentLink} onClick={openChapter}>Enter the site study ↓</a>
           </div>
         </section>
+        <dl className={styles.specStrip} aria-label="Technical specifications">
+          <div><dt>Role</dt><dd>Planning UI &amp; Phase State Architecture</dd></div>
+          <div><dt>Stack</dt><dd>TypeScript · React · Interactive Phasing</dd></div>
+          <div><dt>Scenario</dt><dd>Baseline / +15% / +25% Cost-Shock Replans</dd></div>
+          <div><dt>Evidence</dt><dd>PUNARNIRMAN PR #2</dd></div>
+        </dl>
 
         <div className={styles.journey} ref={container}>
           <div className={styles.world}>

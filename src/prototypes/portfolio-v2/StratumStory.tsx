@@ -120,6 +120,12 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
             <a href="#question" className={styles.accentLink} onClick={openChapter}>Enter the network ↓</a>
           </div>
         </section>
+        <dl className={styles.specStrip} aria-label="Technical specifications">
+          <div><dt>Role</dt><dd>Simulation &amp; Intelligence Modules</dd></div>
+          <div><dt>Stack</dt><dd>Python · NetworkX · Seeded Fixtures</dd></div>
+          <div><dt>Guarantee</dt><dd>Deterministic Replay &amp; Versioned Schemas</dd></div>
+          <div><dt>Evidence</dt><dd>TechFiesta PR #3 &amp; PR #10</dd></div>
+        </dl>
         <div className={styles.journey} ref={container}>
           <div className={styles.world}>
             <nav className={styles.chapters} aria-label="Story chapters">

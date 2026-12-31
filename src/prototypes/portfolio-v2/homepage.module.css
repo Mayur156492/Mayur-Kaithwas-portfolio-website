@@ -828,6 +828,30 @@
   align-items: center;
 }
 .contactHeader { gap: 18px 24px; }
+.contactActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px 16px;
+}
+.copyAction {
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  min-height: 51px;
+  padding: 9px 16px;
+  border: 1px solid var(--line);
+  background: rgb(16 15 14 / .7);
+  color: var(--stone);
+  font: 400 .78rem / 1 var(--mono);
+  letter-spacing: .04em;
+  cursor: pointer;
+  transition: border-color 160ms ease-out, color 160ms ease-out, background-color 160ms ease-out;
+}
+.copyAction:hover {
+  border-color: var(--brass);
+  color: var(--brass);
+}
 .contactBar {
   gap: 4px 24px;
   padding-block-start: 9px;
