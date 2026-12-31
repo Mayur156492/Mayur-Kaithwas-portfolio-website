@@ -10,10 +10,10 @@ import { resetScrollStore } from './scrollStore';
 import { CursorReticle } from './stage/CursorReticle';
 import './projectTransition.css';
 
-const home = '/__portfolio-v2';
-const stratum = home + '/stratum';
-const planning = home + '/punarnirman';
-const optitriage = home + '/optitriage';
+const home = '/';
+const stratum = '/stratum';
+const planning = '/punarnirman';
+const optitriage = '/optitriage';
 
 const ROUTE_TITLES: Record<string, string> = {
   [home]: 'Mayur Kaithwas — Intelligent Systems & Interactive Engineering',
@@ -25,9 +25,14 @@ const ROUTE_TITLES: Record<string, string> = {
 type WorkPosition = { scroll: number; project: string };
 type PreviewHistory = { work?: WorkPosition; fromWork?: WorkPosition };
 
-function normalizePreviewPath(raw: string) {
-  const trimmed = raw.replace(/\/+$/, '');
-  return trimmed || home;
+function normalizeRoutePath(raw: string): string {
+  const trimmed = raw.replace(/\/+$/, '') || '/';
+  if (trimmed === '/__portfolio-v2') return home;
+  if (trimmed.startsWith('/__portfolio-v2/')) {
+    return trimmed.slice('/__portfolio-v2'.length) || home;
+  }
+  if (trimmed === '/projects/optitriage') return optitriage;
+  return trimmed;
 }
 
 function jumpScroll(top: number) {
@@ -40,19 +45,27 @@ function jumpScroll(top: number) {
 }
 
 export default function PortfolioPreview() {
-  const [path, setPath] = useState(() => normalizePreviewPath(location.pathname));
+  const [path, setPath] = useState(() => normalizeRoutePath(location.pathname));
   const wrapper = useRef<HTMLDivElement>(null);
   const activeTransition = useRef<ViewTransition | null>(null);
   const changingPage = useRef(false);
 
   useSmoothScroll(path);
 
+  // Canonicalize legacy /__portfolio-v2* or /projects/optitriage URLs cleanly
+  useEffect(() => {
+    const canonical = normalizeRoutePath(location.pathname);
+    if (canonical !== (location.pathname.replace(/\/+$/, '') || '/')) {
+      window.history.replaceState(history.state, '', `${canonical}${location.hash}`);
+    }
+  }, []);
+
   useEffect(() => {
     document.title = ROUTE_TITLES[path] ?? ROUTE_TITLES[home];
   }, [path]);
 
   function show(next: string, work?: WorkPosition) {
-    const normalized = normalizePreviewPath(next);
+    const normalized = normalizeRoutePath(next);
     resetScrollStore();
     flushSync(() => setPath(normalized));
     if (normalized === home) {
@@ -77,7 +90,7 @@ export default function PortfolioPreview() {
       return;
     }
     activeTransition.current?.skipTransition();
-    host.dataset.projectTransition = project === stratum ? 'stratum' : 'planning';
+    host.dataset.projectTransition = project === stratum ? 'stratum' : project === planning ? 'planning' : 'optitriage';
     changingPage.current = true;
     const transition = document.startViewTransition(() => {
       try {
@@ -97,7 +110,7 @@ export default function PortfolioPreview() {
 
   useEffect(() => {
     function restore() {
-      const next = normalizePreviewPath(location.pathname);
+      const next = normalizeRoutePath(location.pathname);
       const state: PreviewHistory | null = history.state;
       if (next === path) {
         if (next === home && state?.work) {
@@ -116,7 +129,7 @@ export default function PortfolioPreview() {
   useEffect(() => {
     const previousRestoration = history.scrollRestoration;
     history.scrollRestoration = 'manual';
-    if (normalizePreviewPath(location.pathname) === home && location.hash) {
+    if (normalizeRoutePath(location.pathname) === home && location.hash) {
       document.getElementById(location.hash.slice(1))?.scrollIntoView({ block: 'start', behavior: 'instant' });
     }
     return () => { history.scrollRestoration = previousRestoration; };
@@ -127,9 +140,8 @@ export default function PortfolioPreview() {
         event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     const link = (event.target as Element).closest('a');
     if (!link || link.origin !== location.origin || link.target || link.hasAttribute('download')) return;
-    const next = normalizePreviewPath(link.pathname);
+    const next = normalizeRoutePath(link.pathname);
 
-    // Smooth-scroll in-page anchor links via Lenis when on the same route
     if (next === path && link.hash) {
       const targetEl = document.getElementById(link.hash.slice(1));
       const lenis = getLenis();
@@ -146,16 +158,16 @@ export default function PortfolioPreview() {
       const work = { scroll: window.scrollY, project: next };
       history.replaceState({ ...history.state, work }, '');
       travel(next, () => {
-        history.pushState({ fromWork: work }, '', link.href);
+        history.pushState({ fromWork: work }, '', next);
         show(next);
       });
-    } else if (path !== home && next === home && (link.hash === '#work' || link.hash === '#project-index')) {
+    } else if (path !== home && next === home && (link.hash === '#work' || link.hash === '#project-index' || !link.hash)) {
       event.preventDefault();
       if (changingPage.current) return;
       const saved: PreviewHistory | null = history.state;
       const work = saved?.fromWork;
       travel(path, () => {
-        history.pushState({ work }, '', link.href);
+        history.pushState({ work }, '', `${home}${link.hash}`);
         show(home, work);
       });
     }
@@ -164,10 +176,10 @@ export default function PortfolioPreview() {
   const visitedFromWork = Boolean((history.state as PreviewHistory | null)?.fromWork);
   return (
     <div ref={wrapper} onClick={navigate} style={paletteStyle}>
-      <CursorReticle />
+      <CursorReticle routeKey={path} />
       {path === stratum ? <StratumStory initialSnapshot={visitedFromWork ? 1 : 0} />
         : path === planning ? <PlanningStory />
-        : path === optitriage ? <OptiTriageStory />
+        : path === optitriage ? <OptiTriageStory homeHref="/#project-index" />
         : <HomepagePreview />}
     </div>
   );

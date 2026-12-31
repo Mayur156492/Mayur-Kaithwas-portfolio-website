@@ -106,7 +106,7 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
     <div className={`${common.page} ${styles.page}`}>
       <a className={common.skip} href="#question" onClick={openChapter}>Skip to the story</a>
       <header className={styles.header}>
-        <a href="/__portfolio-v2#work">← Selected work</a>
+        <a href="/#work">← Selected work</a>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '18px' }}>
           <SoundToggle />
           <a href="https://github.com/aradhyags7/TechFiesta/pull/3">Contribution on GitHub ↗</a>
@@ -214,7 +214,7 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
         </div>
       </main>
       <footer className={styles.footer}>
-        <a href="/__portfolio-v2#work">← Back to selected work</a>
+        <a href="/#work">← Back to selected work</a>
       </footer>
     </div>
   );

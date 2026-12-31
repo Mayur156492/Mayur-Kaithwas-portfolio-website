@@ -223,7 +223,7 @@ export default function HomepagePreview() {
               <div className={styles.chapter} ref={stratumChapter} data-feature-chapter data-scroll-reveal>
                 <a
                   className={styles.feature}
-                  href="/__portfolio-v2/stratum"
+                  href="/stratum"
                   data-cursor="explore"
                   aria-labelledby="featured-stratum"
                   aria-describedby="stratum-summary"
@@ -255,7 +255,7 @@ export default function HomepagePreview() {
               <div className={styles.chapter} ref={planningChapter} data-feature-chapter data-scroll-reveal>
                 <a
                   className={styles.feature}
-                  href="/__portfolio-v2/punarnirman"
+                  href="/punarnirman"
                   data-cursor="explore"
                   aria-labelledby="featured-planning"
                   aria-describedby="planning-summary"

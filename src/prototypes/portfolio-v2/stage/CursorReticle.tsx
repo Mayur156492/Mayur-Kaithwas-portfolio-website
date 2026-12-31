@@ -15,7 +15,7 @@ const LABELS: Record<CursorMode, string> = {
  * Runs entirely in RAF via direct transform mutations (zero React re-renders per frame)
  * and only mounts on fine-pointer desktop devices with motion enabled.
  */
-export function CursorReticle() {
+export function CursorReticle({ routeKey }: { routeKey?: string }) {
   const [enabled, setEnabled] = useState(false);
   const ringRef = useRef<HTMLDivElement>(null);
   const pipRef = useRef<HTMLDivElement>(null);
@@ -33,6 +33,16 @@ export function CursorReticle() {
       reduced.removeEventListener('change', sync);
     };
   }, []);
+
+  useEffect(() => {
+    const ring = ringRef.current;
+    const label = labelRef.current;
+    if (ring) {
+      ring.dataset.mode = 'default';
+      delete ring.dataset.pressing;
+    }
+    if (label) label.textContent = '';
+  }, [routeKey]);
 
   useEffect(() => {
     if (!enabled) return;

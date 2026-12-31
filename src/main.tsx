@@ -1,23 +1,19 @@
 import { lazy, StrictMode, Suspense } from 'react';
 import { createRoot } from 'react-dom/client';
-import App from './App.tsx';
 import './index.css';
 
-const normalizedPathname = location.pathname.replace(/\/+$/, '') || '/';
-const Preview = [
-  '/__portfolio-v2',
-  '/__portfolio-v2/stratum',
-  '/__portfolio-v2/punarnirman',
-  '/__portfolio-v2/optitriage',
-].includes(normalizedPathname)
-  ? lazy(() => import('./prototypes/portfolio-v2/PortfolioPreview'))
-  : null;
+const PortfolioV2 = lazy(() => import('./prototypes/portfolio-v2/PortfolioPreview'));
+const LegacyApp = lazy(() => import('./App.tsx'));
 
-const previewFallback = (
+const rawPath = location.pathname.replace(/\/+$/, '') || '/';
+const isLegacyProjectRoute =
+  rawPath.startsWith('/projects/') && rawPath !== '/projects/optitriage';
+
+const bootFallback = (
   <div
     style={{
       minHeight: '100vh',
-      background: '#101010',
+      background: '#090908',
       color: '#ded7c9',
       display: 'grid',
       placeItems: 'center',
@@ -33,6 +29,8 @@ const previewFallback = (
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    {Preview ? <Suspense fallback={previewFallback}><Preview /></Suspense> : <App />}
+    <Suspense fallback={bootFallback}>
+      {isLegacyProjectRoute ? <LegacyApp /> : <PortfolioV2 />}
+    </Suspense>
   </StrictMode>,
 );

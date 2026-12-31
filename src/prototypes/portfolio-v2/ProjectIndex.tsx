@@ -26,7 +26,7 @@ const projects = [
     name: 'OptiTriage',
     metric: 'CHROM rPPG · 72 BPM · SQI 0.94',
     contribution: 'Built zero-cloud webcam signal processing for a clinical triage prototype.',
-    url: '/__portfolio-v2/optitriage',
+    url: '/optitriage',
   },
 ] as const;
 

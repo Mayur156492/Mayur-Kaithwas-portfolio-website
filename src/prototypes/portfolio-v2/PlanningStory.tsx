@@ -32,7 +32,7 @@ export default function PlanningStory() {
   return (
     <main className={s.page}>
       <nav>
-        <a href="/__portfolio-v2#work"><ArrowLeft size={16} /> Selected work</a>
+        <a href="/#work"><ArrowLeft size={16} /> Selected work</a>
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: '16px' }}>
           <SoundToggle />
           <span>PUNARNIRMAN / Site study</span>
