@@ -550,6 +550,26 @@
   overflow: clip;
   isolation: isolate;
   border: 1px solid var(--line);
+  background: #11100e;
+}
+.stageVeil {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  display: grid;
+  place-items: center;
+  background:
+    linear-gradient(90deg, rgb(222 215 201 / .05) 1px, transparent 1px) 50% 50% / 28px 28px,
+    linear-gradient(0deg, rgb(222 215 201 / .05) 1px, transparent 1px) 50% 50% / 28px 28px,
+    #11100e;
+  font: 400 .66rem / 1.2 var(--mono);
+  letter-spacing: .16em;
+  color: color-mix(in srgb, var(--stone) 45%, transparent);
+  pointer-events: none;
+  transition: opacity 340ms ease-out;
+}
+.stageVeil[data-ready='true'] {
+  opacity: 0;
 }
 .visualLabel {
   position: absolute;

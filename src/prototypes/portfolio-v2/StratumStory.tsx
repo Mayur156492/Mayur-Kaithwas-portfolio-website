@@ -128,20 +128,25 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
               ))}
             </nav>
             <figure className={styles.figure}>
-              <div className={styles.canvas} data-stratum-panel data-cursor="drag" data-stratum-renderer={ready ? '3d' : 'diagram'}>
-                {!ready && <Diagram snapshot={snapshot} inspected={inInspection ? inspected : null} />}
+              <div className={styles.canvas} data-stratum-panel data-cursor="drag" data-stratum-renderer={use3D ? '3d' : 'diagram'}>
+                {!use3D && <Diagram snapshot={snapshot} inspected={inInspection ? inspected : null} />}
                 {use3D && (
-                  <Suspense fallback={null}>
-                    <StratumScene3D
-                      snapshot={snapshot}
-                      scrollProgress={chapters[chapter].camera}
-                      inspected={inInspection ? inspected : null}
-                      interactive
-                      onInspect={setInspected}
-                      onReady={() => setReady(true)}
-                      fallback={<Diagram snapshot={snapshot} inspected={inInspection ? inspected : null} />}
-                    />
-                  </Suspense>
+                  <>
+                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true">
+                      <span>CALIBRATING 3D STAGE //</span>
+                    </div>
+                    <Suspense fallback={null}>
+                      <StratumScene3D
+                        snapshot={snapshot}
+                        scrollProgress={chapters[chapter].camera}
+                        inspected={inInspection ? inspected : null}
+                        interactive
+                        onInspect={setInspected}
+                        onReady={() => setReady(true)}
+                        fallback={<Diagram snapshot={snapshot} inspected={inInspection ? inspected : null} />}
+                      />
+                    </Suspense>
+                  </>
                 )}
               </div>
               <figcaption className={styles.caption}>

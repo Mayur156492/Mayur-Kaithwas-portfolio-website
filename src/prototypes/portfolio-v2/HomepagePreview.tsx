@@ -83,6 +83,16 @@ export default function HomepagePreview() {
     return () => media.revert();
   }, []);
 
+  // Eagerly warm up 3D exhibit chunks in the background once homepage mounts
+  useEffect(() => {
+    if (!use3D) return;
+    const id = window.setTimeout(() => {
+      void import('./scenes/StratumScene3D');
+      void import('./scenes/PunarnirmanScene3D');
+    }, 350);
+    return () => window.clearTimeout(id);
+  }, [use3D]);
+
   useEffect(() => {
     const chapter = stratumChapter.current;
     if (!chapter || !use3D) return;
@@ -93,7 +103,7 @@ export default function HomepagePreview() {
           obs.disconnect();
         }
       },
-      { rootMargin: '420px' },
+      { rootMargin: '1100px' },
     );
     obs.observe(chapter);
 
@@ -120,7 +130,7 @@ export default function HomepagePreview() {
           obs.disconnect();
         }
       },
-      { rootMargin: '420px' },
+      { rootMargin: '1100px' },
     );
     obs.observe(chapter);
     return () => obs.disconnect();
@@ -221,19 +231,26 @@ export default function HomepagePreview() {
                   onPointerLeave={() => { scrollStore.hoveredProject = null; }}
                   onClick={() => soundEngine.playConfirm()}
                 >
-                  <div className={`${styles.featureVisual} ${styles.networkPanel}`} data-stratum-panel data-scroll-item data-network-renderer={networkReady ? '3d' : 'diagram'}>
+                  <div className={`${styles.featureVisual} ${styles.networkPanel}`} data-stratum-panel data-scroll-item data-network-renderer={use3D ? '3d' : 'diagram'}>
                     <span className={styles.visualLabel}>Network analysis</span>
-                    {!networkReady && <Diagram snapshot={1} />}
-                    {use3D && stratumVisible && (
-                      <Suspense fallback={null}>
-                        <StratumScene3D
-                          snapshot={1}
-                          scrollProgress={stratumScrollRef}
-                          closeUp
-                          onReady={() => setNetworkReady(true)}
-                          fallback={<Diagram snapshot={1} />}
-                        />
-                      </Suspense>
+                    {!use3D && <Diagram snapshot={1} />}
+                    {use3D && (
+                      <>
+                        <div className={styles.stageVeil} data-ready={networkReady ? 'true' : undefined} aria-hidden="true">
+                          <span>CALIBRATING 3D STAGE //</span>
+                        </div>
+                        {stratumVisible && (
+                          <Suspense fallback={null}>
+                            <StratumScene3D
+                              snapshot={1}
+                              scrollProgress={stratumScrollRef}
+                              closeUp
+                              onReady={() => setNetworkReady(true)}
+                              fallback={<Diagram snapshot={1} />}
+                            />
+                          </Suspense>
+                        )}
+                      </>
                     )}
                   </div>
                   <div className={styles.featureCopy} data-scroll-item>
@@ -255,17 +272,24 @@ export default function HomepagePreview() {
                 >
                   <div id="planning-origin" data-planning-panel className={`${styles.featureVisual} ${styles.planningPanel}`} data-scroll-item>
                     <span className={styles.visualLabel}>Planning simulation</span>
-                    {!planningReady && <PlanningSite delayed={false} angle={-35} />}
-                    {use3D && planningVisible && (
-                      <Suspense fallback={null}>
-                        <PunarnirmanScene3D
-                          delayed={false}
-                          angle={-35}
-                          closeUp
-                          onReady={() => setPlanningReady(true)}
-                          fallback={<PlanningSite delayed={false} angle={-35} />}
-                        />
-                      </Suspense>
+                    {!use3D && <PlanningSite delayed={false} angle={-35} />}
+                    {use3D && (
+                      <>
+                        <div className={styles.stageVeil} data-ready={planningReady ? 'true' : undefined} aria-hidden="true">
+                          <span>CALIBRATING 3D STAGE //</span>
+                        </div>
+                        {planningVisible && (
+                          <Suspense fallback={null}>
+                            <PunarnirmanScene3D
+                              delayed={false}
+                              angle={-35}
+                              closeUp
+                              onReady={() => setPlanningReady(true)}
+                              fallback={<PlanningSite delayed={false} angle={-35} />}
+                            />
+                          </Suspense>
+                        )}
+                      </>
                     )}
                   </div>
                   <div className={styles.featureCopy} data-scroll-item>

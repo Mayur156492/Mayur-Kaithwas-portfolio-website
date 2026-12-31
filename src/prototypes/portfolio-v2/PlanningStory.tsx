@@ -3,6 +3,7 @@ import { ArrowLeft, ArrowUpRight, RotateCcw, RotateCw } from 'lucide-react';
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { SoundToggle } from './audio/SoundToggle';
 import { soundEngine } from './audio/soundEngine';
+import common from './homepage.module.css';
 import s from './planningStory.module.css';
 
 import { PlanningSite } from './PlanningSite';
@@ -51,17 +52,22 @@ export default function PlanningStory() {
             <span>Architectural site model</span>
           </figcaption>
           <div className={s.canvasStage} data-cursor="drag">
-            {!ready && <PlanningSite delayed={delayed} angle={angle} />}
+            {!use3D && <PlanningSite delayed={delayed} angle={angle} />}
             {use3D && (
-              <Suspense fallback={null}>
-                <PunarnirmanScene3D
-                  delayed={delayed}
-                  angle={angle}
-                  interactive
-                  onReady={() => setReady(true)}
-                  fallback={<PlanningSite delayed={delayed} angle={angle} />}
-                />
-              </Suspense>
+              <>
+                <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true">
+                  <span>CALIBRATING 3D STAGE //</span>
+                </div>
+                <Suspense fallback={null}>
+                  <PunarnirmanScene3D
+                    delayed={delayed}
+                    angle={angle}
+                    interactive
+                    onReady={() => setReady(true)}
+                    fallback={<PlanningSite delayed={delayed} angle={angle} />}
+                  />
+                </Suspense>
+              </>
             )}
           </div>
           <div className={s.modelFoot}>
