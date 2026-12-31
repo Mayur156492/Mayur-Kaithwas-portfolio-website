@@ -1,36 +1,27 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
-import { ArrowLeft } from 'lucide-react';
+import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { SoundToggle } from './audio/SoundToggle';
 import { soundEngine } from './audio/soundEngine';
-import s from './optiTriageStory.module.css';
+import { getLenis } from './useSmoothScroll';
+import {
+  FEED_MODES,
+  OPTICAL_ROIS,
+  type OpticalFeedMode,
+  type OpticalRoiId,
+} from './optiTriageData';
+import common from './homepage.module.css';
+import styles from './stratumStory.module.css';
 
 const OptiTriageScene3D = lazy(() => import('./scenes/OptiTriageScene3D'));
 
-const PIPELINE = [
-  {
-    code: '01',
-    title: '468-Point Facial Mesh & ROI Isolation',
-    detail: 'MediaPipe Face Landmarker locks onto high-microvascular forehead and cheek regions directly in client Web Workers.',
-  },
-  {
-    code: '02',
-    title: 'CHROM Orthogonal Projection',
-    detail: 'Combines RGB spatial averages (Xs = 3R − 2G, Ys = 1.5R + G − 1.5B) to separate blood volume pulse from specular skin reflection.',
-  },
-  {
-    code: '03',
-    title: 'Butterworth Bandpass & FFT Spectrum',
-    detail: 'Filters 0.7–3.5 Hz cardiac frequencies and extracts dominant harmonic peaks for HR, HRV, and respiratory modulation.',
-  },
-  {
-    code: '04',
-    title: 'Signal Quality Index (SQI) Gate',
-    detail: 'Rejects unstable readings when SNR drops under motion or poor lighting rather than surfacing false clinical vitals.',
-  },
+const CHAPTERS = [
+  { id: 'optical', nav: 'Optical', title: 'Extract pulse without touching the patient.', camera: 0 },
+  { id: 'perturb', nav: 'Stress Test', title: 'When should a signal be withheld?', camera: 0.34 },
+  { id: 'rois', nav: 'Inspect ROIs', title: 'Not every pixel on a face carries pulse.', camera: 0.68 },
+  { id: 'privacy', nav: 'Edge Privacy', title: 'Zero raw video leaves the browser.', camera: 1 },
 ] as const;
 
-function SignalOscilloscope({ noisy, activeStage }: { noisy: boolean; activeStage: number }) {
+function CompactOscilloscope({ feedMode }: { feedMode: OpticalFeedMode }) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
 
   useEffect(() => {
@@ -58,103 +49,50 @@ function SignalOscilloscope({ noisy, activeStage }: { noisy: boolean; activeStag
       const w = canvas.clientWidth;
       const h = canvas.clientHeight;
       if (!w || !h) return;
-
-      const t = reduced ? 2.4 : now / 1000;
+      const t = reduced ? 2.2 : now / 1000;
       ctx.clearRect(0, 0, w, h);
 
-      // Architectural oscilloscope grid
-      ctx.strokeStyle = 'rgba(222, 215, 201, 0.06)';
-      ctx.lineWidth = 1;
-      for (let x = 24; x < w; x += 32) {
-        ctx.beginPath();
-        ctx.moveTo(x, 0);
-        ctx.lineTo(x, h);
-        ctx.stroke();
-      }
-      for (let y = 24; y < h; y += 32) {
-        ctx.beginPath();
-        ctx.moveTo(0, y);
-        ctx.lineTo(w, y);
-        ctx.stroke();
-      }
-
-      const pad = 26;
+      const pad = 16;
       const plotW = w - pad * 2;
-      const waveY = h * 0.36;
+      const midY = h * 0.52;
 
-      // Top label
-      ctx.font = '10px "IBM Plex Mono", monospace';
-      ctx.fillStyle = 'rgba(222, 215, 201, 0.56)';
-      ctx.fillText(
-        noisy ? 'CHROM BVP // MOTION ARTIFACT DETECTED' : 'CHROM BVP // 0.7–3.5 HZ BANDPASS',
-        pad,
-        22,
-      );
-
-      // Baseline hairline
-      ctx.strokeStyle = 'rgba(222, 215, 201, 0.14)';
+      ctx.strokeStyle = 'rgba(222, 215, 201, 0.12)';
       ctx.beginPath();
-      ctx.moveTo(pad, waveY);
-      ctx.lineTo(pad + plotW, waveY);
+      ctx.moveTo(pad, midY);
+      ctx.lineTo(pad + plotW, midY);
       ctx.stroke();
 
-      // Primary CHROM BVP waveform
       ctx.beginPath();
-      for (let i = 0; i <= 200; i++) {
-        const u = i / 200;
-        const phase = (u * 3.6 - t * 1.18) * Math.PI * 2;
-        const cleanBeat =
-          Math.exp(-((Math.sin(phase * 0.5) ** 2) * 20)) * 1.0 +
+      for (let i = 0; i <= 160; i++) {
+        const u = i / 160;
+        const phase = (u * 3.2 - t * 1.2) * Math.PI * 2;
+        const clean =
+          Math.exp(-((Math.sin(phase * 0.5) ** 2) * 20)) +
           Math.exp(-((Math.sin((phase - 0.92) * 0.5) ** 2) * 30)) * 0.44 -
           0.16 * Math.sin(phase);
-
-        const artifact =
+        const lowNoise = Math.sin(u * 44 + t * 9) * 0.16;
+        const motion =
           Math.sin(u * 29 + t * 8.4) * 0.52 +
           Math.cos(u * 13 - t * 5.2) * 0.44 +
-          Math.sin(u * 61 + t * 13.0) * 0.28;
+          Math.sin(u * 61 + t * 13) * 0.26;
 
-        const val = noisy ? cleanBeat * 0.35 + artifact : cleanBeat;
+        const val =
+          feedMode === 'motion'
+            ? clean * 0.28 + motion
+            : feedMode === 'low-light'
+              ? clean * 0.72 + lowNoise
+              : clean;
+
         const x = pad + u * plotW;
-        const y = waveY - val * 56;
+        const y = midY - val * (h * 0.34);
         if (i === 0) ctx.moveTo(x, y);
         else ctx.lineTo(x, y);
       }
-      ctx.strokeStyle = noisy ? 'rgba(222, 215, 201, 0.46)' : '#c49a5d';
-      ctx.lineWidth = 2;
+      ctx.strokeStyle = feedMode === 'motion' ? 'rgba(222, 215, 201, 0.45)' : '#c49a5d';
+      ctx.lineWidth = 1.8;
       ctx.stroke();
 
-      // FFT Spectral Density pane (bottom half)
-      const specTop = h * 0.64;
-      const specH = h - specTop - 26;
-      ctx.fillStyle = 'rgba(222, 215, 201, 0.56)';
-      ctx.fillText(
-        noisy ? 'FFT SPECTRUM // NO DOMINANT CARDIAC PEAK' : 'FFT SPECTRUM // PEAK 1.20 HZ (72 BPM)',
-        pad,
-        specTop - 10,
-      );
-
-      const bins = 42;
-      const bw = (plotW - (bins - 1) * 3) / bins;
-      for (let b = 0; b < bins; b++) {
-        const cleanPeak = Math.exp(-(((b - 15) / 2.1) ** 2));
-        const cleanHarmonic = Math.exp(-(((b - 30) / 2.6) ** 2)) * 0.32;
-        const jitter = Math.abs(Math.sin(t * 4.5 + b * 1.7)) * 0.14;
-        const noisyFloor = 0.24 + Math.abs(Math.sin(t * 6.2 + b * 2.3)) * 0.48;
-        const mag = noisy ? noisyFloor : Math.min(1, cleanPeak * 0.92 + cleanHarmonic + 0.08 + jitter * 0.4);
-        const bh = mag * specH;
-        const bx = pad + b * (bw + 3);
-        const isPeakBin = !noisy && Math.abs(b - 15) <= 1;
-        ctx.fillStyle = isPeakBin
-          ? '#c49a5d'
-          : activeStage === 2 && !noisy
-            ? 'rgba(196, 154, 93, 0.48)'
-            : 'rgba(222, 215, 201, 0.22)';
-        ctx.fillRect(bx, h - 22 - bh, bw, bh);
-      }
-
-      if (!reduced) {
-        raf = requestAnimationFrame(draw);
-      }
+      if (!reduced) raf = requestAnimationFrame(draw);
     };
 
     raf = requestAnimationFrame(draw);
@@ -162,155 +100,253 @@ function SignalOscilloscope({ noisy, activeStage }: { noisy: boolean; activeStag
       cancelAnimationFrame(raf);
       ro.disconnect();
     };
-  }, [noisy, activeStage]);
+  }, [feedMode]);
 
-  return <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />;
+  return <canvas ref={canvasRef} style={{ width: '100%', height: '92px', display: 'block' }} />;
 }
 
-export default function OptiTriageStory({ homeHref = '/#project-index' }: { homeHref?: string }) {
+export default function OptiTriageStory({ homeHref = '/#work' }: { homeHref?: string }) {
   usePortfolioFonts();
-  const [noisy, setNoisy] = useState(false);
-  const [stage, setStage] = useState(3);
+  const [chapter, setChapter] = useState(0);
+  const [feedMode, setFeedMode] = useState<OpticalFeedMode>('clean');
+  const [selectedRoi, setSelectedRoi] = useState<OpticalRoiId | null>('forehead');
+  const [ready, setReady] = useState(false);
   const [use3D, setUse3D] = useState(true);
+  const container = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const sync = () => setUse3D(!motion.matches);
+    const schematic = new URLSearchParams(location.search).has('schematic');
+    const sync = () => {
+      const enabled = !motion.matches && !schematic;
+      setUse3D(enabled);
+      if (!enabled) setReady(false);
+    };
     sync();
     motion.addEventListener('change', sync);
     return () => motion.removeEventListener('change', sync);
   }, []);
 
+  useEffect(() => {
+    const panel = container.current;
+    if (!panel) return;
+    const sections = [...panel.querySelectorAll<HTMLElement>('[data-story-chapter]')];
+    let frame = 0;
+    function sync() {
+      frame = 0;
+      const line = innerHeight * (innerWidth <= 780 ? 0.72 : 0.42);
+      let current = 0;
+      sections.forEach((section, index) => {
+        if (section.getBoundingClientRect().top <= line) current = index;
+      });
+      if (Math.ceil(scrollY + innerHeight) >= document.documentElement.scrollHeight - 2) {
+        current = sections.length - 1;
+      }
+      setChapter(current);
+    }
+    function schedule() {
+      if (!frame) frame = requestAnimationFrame(sync);
+    }
+    sync();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule);
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      cancelAnimationFrame(frame);
+    };
+  }, []);
+
+  function openChapter(event: MouseEvent<HTMLAnchorElement>) {
+    if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
+    const hash = event.currentTarget.hash;
+    const target = document.getElementById(hash.slice(1));
+    if (!target) return;
+    event.preventDefault();
+    if (location.hash !== hash) history.pushState(history.state, '', hash);
+    target.focus({ preventScroll: true });
+    const lenis = getLenis();
+    if (lenis) {
+      lenis.scrollTo(target, { offset: -90, duration: 1.05 });
+    } else {
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ block: 'start', behavior: reduced ? 'instant' : 'smooth' });
+    }
+  }
+
+  const activeFeed = FEED_MODES.find((f) => f.id === feedMode) ?? FEED_MODES[0];
+  const activeRoi = OPTICAL_ROIS.find((r) => r.id === selectedRoi) ?? OPTICAL_ROIS[0];
+
   return (
-    <main className={s.page}>
-      <nav className={s.nav}>
-        <a href={homeHref}><ArrowLeft size={16} /> Project index</a>
-        <div className={s.navRight}>
+    <div className={`${common.page} ${styles.page}`}>
+      <a className={common.skip} href="#optical" onClick={openChapter}>Skip to case study</a>
+      <header className={styles.header}>
+        <a href={homeHref}>← Selected work</a>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '18px' }}>
           <SoundToggle />
           <span>OPTITRIAGE / Edge rPPG prototype</span>
         </div>
-      </nav>
+      </header>
 
-      <section className={s.spread}>
-        <div className={s.left}>
-          <p className={s.label}>Zero-cloud edge signal processing</p>
-          <h1 tabIndex={-1}>When should a signal<br /><em>be withheld?</em></h1>
-          <p className={s.intro}>
-            OptiTriage extracts cardiovascular pulse trends from a standard webcam using MediaPipe landmarks, CHROM projection, and client-side FFT—never sending raw patient video to a server. The hardest engineering problem is knowing when the reading cannot be trusted.
-          </p>
+      <main className={styles.shell}>
+        <section className={styles.intro} aria-labelledby="optitriage-title">
+          <h1 id="optitriage-title" tabIndex={-1}>OptiTriage</h1>
+          <div>
+            <p>Browser-native rPPG vital sign derivation and Signal Quality Index gating with zero raw video transmission.</p>
+            <a href="#optical" className={styles.accentLink} onClick={openChapter}>Enter the optical stage ↓</a>
+          </div>
+        </section>
 
-          <div className={s.controls}>
-            <p className={s.label}>Test the SQI quality gate</p>
-            <h2>Perturb the optical feed.</h2>
-            <div className={s.switches} role="group" aria-label="Signal condition">
-              {['Clean signal', 'Inject motion noise'].map((label, idx) => (
-                <button
-                  key={label}
-                  type="button"
-                  aria-pressed={noisy === Boolean(idx)}
-                  data-cursor="magnetic"
-                  onClick={() => {
-                    setNoisy(Boolean(idx));
-                    soundEngine.playToggle(Boolean(idx));
-                  }}
+        <dl className={styles.specStrip} aria-label="Technical specifications">
+          <div><dt>Role</dt><dd>Systems &amp; Signal Processing Engineer</dd></div>
+          <div><dt>Pipeline</dt><dd>MediaPipe 468-pt · CHROM · Butterworth / FFT</dd></div>
+          <div><dt>Runtime</dt><dd>Web Workers · WebAssembly · WebGPU</dd></div>
+          <div><dt>Safety Gate</dt><dd>Continuous SQI Rejection + NEWS2 Stratification</dd></div>
+        </dl>
+
+        <div className={styles.journey} ref={container}>
+          <div className={styles.world}>
+            <nav className={styles.chapters} aria-label="OptiTriage chapters">
+              {CHAPTERS.map((item, index) => (
+                <a
+                  key={item.id}
+                  href={`#${item.id}`}
+                  onClick={openChapter}
+                  aria-current={chapter === index ? 'location' : undefined}
                 >
-                  {label}
-                </button>
+                  {item.nav}
+                </a>
               ))}
-            </div>
-            <p aria-live="polite" className={s.statusNote}>
-              {noisy
-                ? 'Signal-to-noise ratio fell below threshold (SQI 0.28). The triage engine withholds the pulse estimate instead of reporting motion noise.'
-                : 'Dominant cardiac harmonic locked at 1.20 Hz (SQI 0.94). Derived vitals pass into NEWS2-aligned triage stratification.'}
-            </p>
+            </nav>
+
+            <figure className={styles.figure} data-optitriage-panel>
+              <div className={styles.canvas} data-cursor="drag">
+                {use3D && (
+                  <>
+                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true">
+                      <span>CALIBRATING 3D STAGE //</span>
+                    </div>
+                    <Suspense fallback={null}>
+                      <OptiTriageScene3D
+                        feedMode={feedMode}
+                        chapterProgress={CHAPTERS[chapter].camera}
+                        selectedRoi={chapter === 2 ? selectedRoi : null}
+                        interactive
+                        onSelectRoi={(id) => {
+                          setSelectedRoi(id);
+                          soundEngine.playTick();
+                        }}
+                        onReady={() => setReady(true)}
+                      />
+                    </Suspense>
+                  </>
+                )}
+              </div>
+              <div style={{ borderTop: '1px solid var(--line)', background: '#11100e' }}>
+                <CompactOscilloscope feedMode={feedMode} />
+              </div>
+              <figcaption className={styles.caption}>
+                <span>
+                  {activeFeed.bpm} · SQI {activeFeed.sqi} · GATE {activeFeed.gate}
+                </span>
+                <span>DRAG FACE TO ORBIT</span>
+              </figcaption>
+            </figure>
           </div>
 
-          <ul className={s.stages} aria-label="Processing pipeline stages">
-            {PIPELINE.map((item, idx) => (
-              <li key={item.code}>
-                <button
-                  type="button"
-                  className={s.stageBtn}
-                  aria-pressed={stage === idx}
-                  onClick={() => {
-                    setStage(idx);
-                    soundEngine.playTick();
-                  }}
-                >
-                  <span className={s.stageCode}>{item.code}</span>
-                  <span>
-                    <span className={s.stageTitle}>{item.title}</span>
-                    <span className={s.stageDetail}>{item.detail}</span>
-                  </span>
-                </button>
-              </li>
+          <div className={styles.story}>
+            {CHAPTERS.map((item, index) => (
+              <section key={item.id} id={item.id} tabIndex={-1} data-story-chapter aria-labelledby={`heading-${item.id}`}>
+                <h2 id={`heading-${item.id}`}>{item.title}</h2>
+
+                {index === 0 && (
+                  <>
+                    <p>
+                      OptiTriage is an edge-native clinical triage support prototype that extracts cardiovascular and respiratory signal trends from standard RGB webcam frames.
+                    </p>
+                    <p>
+                      Every frame stays inside the browser: a 468-point facial mesh tracks micro-head motion and isolates high-microvascular skin surfaces while excluding blinking eyes and mouth movement.
+                    </p>
+                    <a href="#perturb" className={styles.accentLink} onClick={openChapter}>Perturb the optical feed ↓</a>
+                  </>
+                )}
+
+                {index === 1 && (
+                  <>
+                    <p>
+                      Chrominance-based projection (<code>Xs = 3R − 2G</code>, <code>Ys = 1.5R + G − 1.5B</code>) followed by a 0.7–3.5 Hz Butterworth bandpass filter isolates cardiac peaks—until motion or dark lighting overwhelms SNR.
+                    </p>
+                    <div className={styles.controls} role="group" aria-label="Optical feed condition">
+                      {FEED_MODES.map((m) => (
+                        <button
+                          key={m.id}
+                          type="button"
+                          aria-pressed={feedMode === m.id}
+                          data-cursor="magnetic"
+                          onClick={() => {
+                            setFeedMode(m.id);
+                            soundEngine.playToggle(m.id === 'clean');
+                          }}
+                        >
+                          {m.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p role="status" className={styles.note}>
+                      <strong>{activeFeed.bpm} · SQI {activeFeed.sqi} ({activeFeed.triage})</strong> — {activeFeed.note}
+                    </p>
+                  </>
+                )}
+
+                {index === 2 && (
+                  <>
+                    <p>
+                      Averaging across the entire bounding box mixes skin pulse with specular glare, blinks, and jaw motion. OptiTriage weights specific anatomical regions and masks unstable zones.
+                    </p>
+                    <p>
+                      Click any highlighted region directly on the 3D sculpted face—or select a zone below—to inspect its SNR contribution.
+                    </p>
+                    <div className={styles.controls} role="group" aria-label="Inspect optical ROIs">
+                      {OPTICAL_ROIS.map((roi) => (
+                        <button
+                          key={roi.id}
+                          type="button"
+                          aria-pressed={selectedRoi === roi.id}
+                          data-cursor="magnetic"
+                          onClick={() => {
+                            setSelectedRoi(roi.id);
+                            soundEngine.playTick();
+                          }}
+                        >
+                          {roi.label}
+                        </button>
+                      ))}
+                    </div>
+                    <p role="status" className={styles.note}>
+                      <strong>{activeRoi.code} — {activeRoi.label}</strong> ({activeRoi.weight}). {activeRoi.detail}
+                    </p>
+                  </>
+                )}
+
+                {index === 3 && (
+                  <>
+                    <p>
+                      Running MediaPipe, CHROM projection, and FFT spectral analysis inside client Web Workers and WebAssembly eliminates cloud video upload latency while protecting patient privacy.
+                    </p>
+                    <p>
+                      Only derived HR/HRV/RR metrics, SQI confidence scores, and NEWS2-aligned triage tiers stream over WebSockets to the clinician dashboard. <em>Research engineering prototype—not a certified medical diagnostic device.</em>
+                    </p>
+                  </>
+                )}
+              </section>
             ))}
-          </ul>
+          </div>
         </div>
+      </main>
 
-        <figure className={s.chamber}>
-          <figcaption className={s.chamberHeader}>
-            <span>3D FACIAL ROI MESH &amp; LIVE CHROM TELEMETRY</span>
-            <span style={{ color: 'var(--brass)' }}>{noisy ? 'SQI GATE // WITHHELD' : 'SQI GATE // LOCKED'}</span>
-          </figcaption>
-          {use3D && (
-            <div className={s.meshWrap}>
-              <span
-                style={{
-                  position: 'absolute',
-                  top: '12px',
-                  right: '14px',
-                  zIndex: 2,
-                  padding: '4px 8px',
-                  background: 'rgba(12, 12, 11, 0.88)',
-                  border: `1px solid ${noisy ? 'rgba(222,215,201,0.32)' : '#c49a5d'}`,
-                  color: noisy ? '#a69b88' : '#ded7c9',
-                  fontFamily: "'IBM Plex Mono', monospace",
-                  fontSize: '10px',
-                  letterSpacing: '0.1em',
-                  pointerEvents: 'none',
-                }}
-              >
-                {noisy ? 'ROI LOCK // UNSTABLE' : stage === 0 ? '468-PT MESH // LOCKED' : 'ROI FOREHEAD // 72 BPM'}
-              </span>
-              <Suspense fallback={null}>
-                <OptiTriageScene3D noisy={noisy} activeStage={stage} />
-              </Suspense>
-            </div>
-          )}
-          <div className={s.canvasWrap}>
-            <SignalOscilloscope noisy={noisy} activeStage={stage} />
-          </div>
-          <div className={s.metricsRow}>
-            <div className={s.metricCell}>
-              <span className={s.metricLabel}>Derived Pulse</span>
-              <span className={`${s.metricVal} ${noisy ? s.metricWarn : ''}`}>
-                {noisy ? '— BPM' : '72 BPM'}
-              </span>
-            </div>
-            <div className={s.metricCell}>
-              <span className={s.metricLabel}>Signal Quality (SQI)</span>
-              <span className={`${s.metricVal} ${noisy ? s.metricWarn : ''}`}>
-                {noisy ? '0.28' : '0.94'}
-              </span>
-            </div>
-            <div className={s.metricCell}>
-              <span className={s.metricLabel}>Triage Output</span>
-              <span className={`${s.metricVal} ${noisy ? s.metricWarn : ''}`}>
-                {noisy ? 'Withheld' : 'Usable'}
-              </span>
-            </div>
-          </div>
-          <div className={s.chamberFoot}>
-            <span>WEB WORKERS · WASM · ZERO VIDEO UPLOAD</span>
-            <span>RESEARCH PROTOTYPE</span>
-          </div>
-        </figure>
-      </section>
-
-      <footer className={s.footer}>
-        OptiTriage is an edge research engineering prototype and not a certified medical diagnostic device. Simulated waveforms above illustrate CHROM bandpass extraction and SQI gating behavior.
+      <footer className={styles.footer}>
+        <a href={homeHref}>← Back to selected work</a>
       </footer>
-    </main>
+    </div>
   );
 }
