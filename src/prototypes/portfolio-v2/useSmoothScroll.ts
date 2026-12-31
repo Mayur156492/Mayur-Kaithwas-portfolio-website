@@ -3,6 +3,7 @@ import Lenis from 'lenis';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { computeChamber, scrollStore } from './scrollStore';
+import { soundEngine } from './audio/soundEngine';
 
 gsap.registerPlugin(ScrollTrigger);
 
@@ -96,11 +97,17 @@ export function useSmoothScroll(routeKey: string) {
 
       lenis.on('scroll', ({ scroll, limit, velocity }: { scroll: number; limit: number; velocity: number }) => {
         const progress = limit > 0 ? Math.min(1, Math.max(0, scroll / limit)) : 0;
+        const prevChamber = scrollStore.chamber;
         scrollStore.scrollY = scroll;
         scrollStore.progress = progress;
         scrollStore.velocity = velocity;
         scrollStore.smoothVelocity += (Math.max(-1, Math.min(1, velocity / 45)) - scrollStore.smoothVelocity) * 0.14;
-        scrollStore.chamber = computeChamber(progress);
+        const nextChamber = computeChamber(progress);
+        scrollStore.chamber = nextChamber;
+        if (nextChamber !== prevChamber) {
+          soundEngine.playTick();
+        }
+        soundEngine.updateScrollHum(scrollStore.smoothVelocity);
         ScrollTrigger.update();
       });
 
@@ -110,6 +117,7 @@ export function useSmoothScroll(routeKey: string) {
         scrollStore.pointerEnergy *= 0.92;
         if (Math.abs(scrollStore.velocity) < 0.01) {
           scrollStore.smoothVelocity *= 0.9;
+          soundEngine.updateScrollHum(scrollStore.smoothVelocity);
         }
       };
 

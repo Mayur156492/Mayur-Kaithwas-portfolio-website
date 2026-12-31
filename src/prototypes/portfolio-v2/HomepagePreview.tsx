@@ -10,6 +10,8 @@ import { usePortfolioFonts } from './usePortfolioFonts';
 import { PlanningSite } from './PlanningSite';
 import { HudTelemetry } from './stage/HudTelemetry';
 import { CinematicPreloader } from './stage/CinematicPreloader';
+import { SoundToggle } from './audio/SoundToggle';
+import { soundEngine } from './audio/soundEngine';
 import { scrollStore } from './scrollStore';
 import { CONTACT_LINKS } from '../../config/contact';
 import styles from './homepage.module.css';
@@ -139,9 +141,10 @@ export default function HomepagePreview() {
           <header className={styles.header}>
             <a href="#top" className={styles.signature}>Mayur Kaithwas</a>
             <nav aria-label="Main navigation">
-              <a className={styles.textLink} href="#about">About</a>
-              <a className={styles.textLink} href="#work">Work</a>
-              <a className={styles.textLink} href="#contact">Contact</a>
+              <a className={styles.textLink} href="#about" onPointerEnter={() => soundEngine.playTick()}>About</a>
+              <a className={styles.textLink} href="#work" onPointerEnter={() => soundEngine.playTick()}>Work</a>
+              <a className={styles.textLink} href="#contact" onPointerEnter={() => soundEngine.playTick()}>Contact</a>
+              <SoundToggle />
             </nav>
           </header>
           <div className={styles.hero}>
@@ -153,8 +156,8 @@ export default function HomepagePreview() {
             <div className={styles.heroIntro}>
               <p>I engineer deterministic simulations, browser-edge signal pipelines, and spatial interfaces that make complex systems inspectable.</p>
               <div className={styles.heroActions}>
-                <a className={styles.action} href="#work">Explore selected work <ArrowDown aria-hidden="true" size={17} /></a>
-                <a className={styles.textLink} href={CONTACT_LINKS.github.url} target="_blank" rel="noopener noreferrer">
+                <a className={styles.action} href="#work" onClick={() => soundEngine.playConfirm()}>Explore selected work <ArrowDown aria-hidden="true" size={17} /></a>
+                <a className={styles.textLink} href={CONTACT_LINKS.github.url} target="_blank" rel="noopener noreferrer" onPointerEnter={() => soundEngine.playTick()}>
                   GitHub <ArrowUpRight aria-hidden="true" size={16} />
                 </a>
               </div>
@@ -223,8 +226,9 @@ export default function HomepagePreview() {
                   href="/__portfolio-v2/stratum"
                   aria-labelledby="featured-stratum"
                   aria-describedby="stratum-summary"
-                  onPointerEnter={() => { scrollStore.hoveredProject = 'stratum'; }}
+                  onPointerEnter={() => { scrollStore.hoveredProject = 'stratum'; soundEngine.playTick(); }}
                   onPointerLeave={() => { scrollStore.hoveredProject = null; }}
+                  onClick={() => soundEngine.playConfirm()}
                 >
                   <div className={`${styles.featureVisual} ${styles.networkPanel}`} data-stratum-panel data-scroll-item data-network-renderer={networkReady ? '3d' : 'diagram'}>
                     <span className={styles.visualLabel}>Network analysis</span>
@@ -253,8 +257,9 @@ export default function HomepagePreview() {
                   href="/__portfolio-v2/punarnirman"
                   aria-labelledby="featured-planning"
                   aria-describedby="planning-summary"
-                  onPointerEnter={() => { scrollStore.hoveredProject = 'punarnirman'; }}
+                  onPointerEnter={() => { scrollStore.hoveredProject = 'punarnirman'; soundEngine.playTick(); }}
                   onPointerLeave={() => { scrollStore.hoveredProject = null; }}
+                  onClick={() => soundEngine.playConfirm()}
                 >
                   <div id="planning-origin" data-planning-panel className={`${styles.featureVisual} ${styles.planningPanel}`} data-scroll-item>
                     <span className={styles.visualLabel}>Planning simulation</span>

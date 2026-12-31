@@ -220,7 +220,51 @@
   inset: auto var(--rail) 0;
   border-bottom: 1px solid var(--light-line);
 }
-.header nav, .contactLinks { display: flex; flex-wrap: wrap; gap: 4px clamp(18px, 3vw, 36px); }
+.header nav, .contactLinks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px clamp(16px, 2.8vw, 32px); }
+.soundToggle {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 34px;
+  padding: 5px 10px;
+  border: 1px solid color-mix(in srgb, var(--stone) 22%, transparent);
+  background: rgb(14 13 12 / .65);
+  color: color-mix(in srgb, var(--stone) 78%, transparent);
+  font: 400 .66rem / 1 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: border-color 160ms ease-out, color 160ms ease-out, background-color 160ms ease-out;
+}
+.soundToggle:hover {
+  border-color: var(--brass);
+  color: var(--stone);
+}
+.soundToggle[aria-pressed='true'] {
+  border-color: var(--brass);
+  color: var(--brass);
+  background: color-mix(in srgb, var(--brass) 10%, rgb(14 13 12 / .8));
+}
+.soundBars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 10px;
+}
+.soundBars i {
+  display: block;
+  width: 1.5px;
+  height: 3px;
+  background: currentColor;
+  transition: height 180ms ease-out;
+}
+.soundBars[data-active='true'] i:nth-child(1) { animation: eqPulse 0.72s ease-in-out infinite alternate; }
+.soundBars[data-active='true'] i:nth-child(2) { animation: eqPulse 0.56s ease-in-out 0.14s infinite alternate; }
+.soundBars[data-active='true'] i:nth-child(3) { animation: eqPulse 0.84s ease-in-out 0.28s infinite alternate; }
+@keyframes eqPulse {
+  from { height: 2px; }
+  to { height: 10px; }
+}
 .signature {
   display: inline-flex;
   align-items: center;

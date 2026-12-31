@@ -3,6 +3,8 @@ import { Diagram } from './StratumDiagram';
 import { changedNodes, connections, newConnection } from './network';
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { getLenis } from './useSmoothScroll';
+import { SoundToggle } from './audio/SoundToggle';
+import { soundEngine } from './audio/soundEngine';
 import common from './homepage.module.css';
 import styles from './stratumStory.module.css';
 
@@ -105,7 +107,10 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
       <a className={common.skip} href="#question" onClick={openChapter}>Skip to the story</a>
       <header className={styles.header}>
         <a href="/__portfolio-v2#work">← Selected work</a>
-        <a href="https://github.com/aradhyags7/TechFiesta/pull/3">Contribution on GitHub ↗</a>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '18px' }}>
+          <SoundToggle />
+          <a href="https://github.com/aradhyags7/TechFiesta/pull/3">Contribution on GitHub ↗</a>
+        </div>
       </header>
       <main className={styles.shell}>
         <section className={styles.intro} aria-labelledby="stratum-title">
@@ -158,7 +163,15 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
                   <p>This simplified scenario adds exactly one connection, between accounts I and K.</p>
                   <div className={styles.controls} role="group" aria-label="Transaction snapshots">
                     {[0, 1].map(value => (
-                      <button key={value} type="button" aria-pressed={snapshot === value} onClick={() => setSnapshot(value)}>
+                      <button
+                        key={value}
+                        type="button"
+                        aria-pressed={snapshot === value}
+                        onClick={() => {
+                          setSnapshot(value);
+                          soundEngine.playToggle(value === 1);
+                        }}
+                      >
                         Snapshot 0{value + 1}
                       </button>
                     ))}
@@ -170,7 +183,15 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
                   <p>{ready ? 'Hover or click any node in the 3D scene—or drag to orbit—to inspect its connections.' : 'Select an account below to inspect its connections in the diagram.'}</p>
                   <div className={styles.controls} role="group" aria-label="Inspect a fictional account">
                     {inspectable.map(node => (
-                      <button key={node} type="button" aria-pressed={inspected === node} onClick={() => setInspected(node)}>
+                      <button
+                        key={node}
+                        type="button"
+                        aria-pressed={inspected === node}
+                        onClick={() => {
+                          setInspected(node);
+                          soundEngine.playToggle(true);
+                        }}
+                      >
                         Account {account(node)}
                       </button>
                     ))}

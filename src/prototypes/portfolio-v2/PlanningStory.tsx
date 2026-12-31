@@ -1,6 +1,8 @@
 import { lazy, Suspense, useEffect, useState } from 'react';
 import { ArrowLeft, ArrowUpRight, RotateCcw, RotateCw } from 'lucide-react';
 import { usePortfolioFonts } from './usePortfolioFonts';
+import { SoundToggle } from './audio/SoundToggle';
+import { soundEngine } from './audio/soundEngine';
 import s from './planningStory.module.css';
 
 import { PlanningSite } from './PlanningSite';
@@ -31,7 +33,10 @@ export default function PlanningStory() {
     <main className={s.page}>
       <nav>
         <a href="/__portfolio-v2#work"><ArrowLeft size={16} /> Selected work</a>
-        <span>PUNARNIRMAN / Site study</span>
+        <div style={{ display: 'inline-flex', alignItems: 'center', gap: '16px' }}>
+          <SoundToggle />
+          <span>PUNARNIRMAN / Site study</span>
+        </div>
       </nav>
       <section className={s.spread}>
         <header>
@@ -62,8 +67,8 @@ export default function PlanningStory() {
           <div className={s.modelFoot}>
             <span><i /> {delayed ? 'Deferred footprints' : 'Proposed additions'}</span>
             <div>
-              <button type="button" aria-label="Rotate site left" onClick={() => setAngle((a) => a - 45)}><RotateCcw size={16} /></button>
-              <button type="button" aria-label="Rotate site right" onClick={() => setAngle((a) => a + 45)}><RotateCw size={16} /></button>
+              <button type="button" aria-label="Rotate site left" onClick={() => { setAngle((a) => a - 45); soundEngine.playTick(); }}><RotateCcw size={16} /></button>
+              <button type="button" aria-label="Rotate site right" onClick={() => { setAngle((a) => a + 45); soundEngine.playTick(); }}><RotateCw size={16} /></button>
             </div>
           </div>
         </figure>
@@ -72,7 +77,17 @@ export default function PlanningStory() {
           <h2>Raise the cost of construction.</h2>
           <div className={s.switches}>
             {['Original plan', '+25% cost'].map((name, i) => (
-              <button key={name} type="button" aria-pressed={delayed === Boolean(i)} onClick={() => setDelayed(Boolean(i))}>{name}</button>
+              <button
+                key={name}
+                type="button"
+                aria-pressed={delayed === Boolean(i)}
+                onClick={() => {
+                  setDelayed(Boolean(i));
+                  soundEngine.playToggle(Boolean(i));
+                }}
+              >
+                {name}
+              </button>
             ))}
           </div>
           <p aria-live="polite" className={s.result}>
