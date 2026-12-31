@@ -1,7 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { ArrowDown, ArrowRight } from 'lucide-react';
+import { ArrowDown, ArrowRight, ArrowUpRight } from 'lucide-react';
 import { Diagram } from './StratumDiagram';
 import MotionFooter from './MotionFooter';
 import ParticleHeading from './ParticleHeading';
@@ -10,13 +10,36 @@ import { usePortfolioFonts } from './usePortfolioFonts';
 import { PlanningSite } from './PlanningSite';
 import { HudTelemetry } from './stage/HudTelemetry';
 import { scrollStore } from './scrollStore';
+import { CONTACT_LINKS } from '../../config/contact';
 import styles from './homepage.module.css';
 
 gsap.registerPlugin(ScrollTrigger);
 
 const PortfolioStage = lazy(() => import('./stage/PortfolioStage'));
+const ParticlePortrait3D = lazy(() => import('./scenes/ParticlePortrait3D'));
 const StratumScene3D = lazy(() => import('./scenes/StratumScene3D'));
 const PunarnirmanScene3D = lazy(() => import('./scenes/PunarnirmanScene3D'));
+
+const DISCIPLINES = [
+  {
+    code: '01',
+    title: 'Simulation & Graph Systems',
+    detail: 'Seeded financial network evolution, role fingerprinting, and phased cost-shock replanning.',
+    stack: 'Python · TypeScript · NetworkX',
+  },
+  {
+    code: '02',
+    title: 'Edge Signal Processing & AI',
+    detail: 'Zero-cloud webcam rPPG (MediaPipe 468-pt, CHROM, Butterworth/FFT) and anomaly isolation.',
+    stack: 'WASM · Web Workers · DSP',
+  },
+  {
+    code: '03',
+    title: 'Spatial Interfaces & Hardware',
+    detail: 'Real-time WebGL telemetry, deterministic state machines, and ESP32 sensor-to-actuator control.',
+    stack: 'Three.js · R3F · C++',
+  },
+] as const;
 
 export default function HomepagePreview() {
   usePortfolioFonts();
@@ -119,22 +142,71 @@ export default function HomepagePreview() {
             </nav>
           </header>
           <div className={styles.hero}>
-            <p className={styles.welcome}>Welcome, I’m</p>
+            <p className={styles.heroEyebrow}>
+              <span className={styles.eyebrowDot} aria-hidden="true" />
+              Systems &amp; Interactive Engineering · Pune, IN
+            </p>
             <ParticleHeading id="profile-name" name="Mayur Kaithwas" />
             <div className={styles.heroIntro}>
-              <p>Computer engineering student building tools for exploring data and complex systems.</p>
-              <a className={styles.action} href="#work">Explore my work <ArrowDown aria-hidden="true" size={17} /></a>
+              <p>I engineer deterministic simulations, browser-edge signal pipelines, and spatial interfaces that make complex systems inspectable.</p>
+              <div className={styles.heroActions}>
+                <a className={styles.action} href="#work">Explore selected work <ArrowDown aria-hidden="true" size={17} /></a>
+                <a className={styles.textLink} href={CONTACT_LINKS.github.url} target="_blank" rel="noopener noreferrer">
+                  GitHub <ArrowUpRight aria-hidden="true" size={16} />
+                </a>
+              </div>
             </div>
+            <dl className={styles.heroSpecs}>
+              <div>
+                <dt>Focus</dt>
+                <dd>Simulations · Edge DSP · WebGL</dd>
+              </div>
+              <div>
+                <dt>Education</dt>
+                <dd>B.Tech Computer Eng. · VIT Pune</dd>
+              </div>
+              <div>
+                <dt>Status</dt>
+                <dd>Open to Systems &amp; Frontend Roles</dd>
+              </div>
+            </dl>
           </div>
         </section>
         <main className={styles.content}>
           <section id="about" className={styles.about} aria-labelledby="about-heading" data-scroll-reveal>
             <div className={styles.aboutCopy} data-scroll-item>
-              <h2 id="about-heading">About me</h2>
-              <p>I study computer engineering at VIT Pune. I build software that makes complex systems easier to inspect and understand.</p>
-              <p>My projects span transaction network simulation, construction planning, and browser-based signal processing.</p>
+              <p className={styles.sectionEyebrow}>02 // About &amp; Approach</p>
+              <h2 id="about-heading">Built for failure modes, not just happy paths.</h2>
+              <p>I study computer engineering at VIT Pune, working at the seam between algorithmic software, physical constraints, and interactive visualization.</p>
+              <p>Whether tracing how a single transaction reshapes a financial graph, extracting cardiac pulse signals from a browser webcam with zero cloud round-trips, or replanning urban construction under a 25% cost shock—I build systems whose behavior you can inspect and verify.</p>
+              <ul className={styles.disciplines} aria-label="Core engineering disciplines">
+                {DISCIPLINES.map((item) => (
+                  <li key={item.code} className={styles.disciplineRow}>
+                    <span className={styles.disciplineCode}>{item.code}</span>
+                    <div>
+                      <h3>{item.title}</h3>
+                      <p>{item.detail}</p>
+                    </div>
+                    <span className={styles.disciplineStack}>{item.stack}</span>
+                  </li>
+                ))}
+              </ul>
             </div>
-            <img className={styles.portrait} src="/portrait.jpg" alt="Mayur Kaithwas" loading="lazy" data-scroll-item />
+            <figure className={styles.portraitSpecimen} data-scroll-item>
+              <div className={styles.specimenHeader}>
+                <span>SUBJECT // MAYUR.K</span>
+                <span>3D PARTICLE RELIEF</span>
+              </div>
+              <div className={styles.specimenViewport}>
+                <Suspense fallback={null}>
+                  <ParticlePortrait3D src="/portrait.jpg" />
+                </Suspense>
+              </div>
+              <figcaption className={styles.specimenFooter}>
+                <span>HOVER TO DISPLACE · DRAG TO ORBIT</span>
+                <span>18.46°N 73.86°E</span>
+              </figcaption>
+            </figure>
           </section>
           <section id="work" className={styles.work} aria-labelledby="work-heading">
             <div className={styles.sectionHeader} data-scroll-reveal>

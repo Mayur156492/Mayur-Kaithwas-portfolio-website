@@ -178,15 +178,29 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: clamp(18px, 2.6vw, 32px);
-  min-height: clamp(520px, 82svh, 820px);
-  padding-block: clamp(46px, 7vw, 96px) clamp(70px, 9vw, 118px);
+  gap: clamp(16px, 2.2vw, 28px);
+  min-height: clamp(540px, 84svh, 840px);
+  padding-block: clamp(38px, 6vw, 84px) clamp(68px, 8.5vw, 112px);
 }
-.welcome { color: var(--stone-inset); font-size: clamp(15px, 1.4vw, 20px); letter-spacing: .02em; }
+.heroEyebrow {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  font: 400 .74rem / 1.3 var(--mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--stone-inset);
+}
+.eyebrowDot {
+  width: 6px;
+  height: 6px;
+  background: var(--brass);
+  box-shadow: 0 0 10px color-mix(in srgb, var(--brass) 75%, transparent);
+}
 .heroTitle {
   position: relative;
   max-width: 9.2ch;
-  font: 400 clamp(62px, 8.8vw, 134px) / .88 var(--display);
+  font: 400 clamp(62px, 8.6vw, 130px) / .88 var(--display);
   letter-spacing: -.058em;
 }
 .heroName { display: block; padding-block: .04em; }
@@ -204,14 +218,42 @@
   display: flex;
   flex-direction: column;
   align-items: flex-start;
-  gap: clamp(20px, 2.6vw, 30px);
-  max-width: min(100%, 480px);
+  gap: clamp(20px, 2.4vw, 28px);
+  max-width: min(100%, 500px);
 }
 .heroIntro p {
-  max-width: 36ch;
-  font-size: clamp(16px, 1.55vw, 21px);
-  line-height: 1.48;
+  max-width: 39ch;
+  font-size: clamp(16px, 1.48vw, 20px);
+  line-height: 1.5;
   color: color-mix(in srgb, var(--stone) 88%, transparent);
+}
+.heroActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 14px 28px;
+}
+.heroSpecs {
+  margin: clamp(8px, 1.8vw, 20px) 0 0;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, auto));
+  gap: 14px clamp(20px, 3vw, 38px);
+  max-width: min(100%, 660px);
+}
+.heroSpecs dt {
+  font: 400 .66rem / 1.2 var(--mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--brass);
+  margin-bottom: 4px;
+}
+.heroSpecs dd {
+  margin: 0;
+  font-size: .86rem;
+  line-height: 1.35;
+  color: color-mix(in srgb, var(--stone) 84%, transparent);
 }
 .page .action {
   display: inline-flex;
@@ -450,22 +492,115 @@
 .about {
   display: grid;
   grid-template-columns: minmax(0, 1.18fr) minmax(0, 0.82fr);
-  align-items: center;
-  gap: clamp(24px, 6vw, 90px);
-  padding-block-end: clamp(42px, 7vw, 96px);
-  margin-block-end: clamp(40px, 6vw, 86px);
+  align-items: start;
+  gap: clamp(32px, 5.5vw, 84px);
+  padding-block-end: clamp(52px, 7.5vw, 108px);
+  margin-block-end: clamp(44px, 6.5vw, 92px);
   border-block-end: 1px solid var(--line);
 }
-.portrait {
-  width: min(100%, 410px);
-  justify-self: end;
-  aspect-ratio: 4 / 4.6;
-  object-fit: cover;
-  object-position: 50% 39%;
-  background: var(--ink);
+.sectionEyebrow {
+  font: 400 .72rem / 1.3 var(--mono);
+  letter-spacing: .14em;
+  text-transform: uppercase;
+  color: var(--brass);
+  margin-bottom: 14px;
 }
-.content .about h2 { font-size: clamp(52px, 7.7vw, 111px); }
-.aboutCopy p { max-width: 45ch; margin-top: 1em; font-size: clamp(17px, 1.75vw, 24px); }
+.content .about h2 {
+  font-size: clamp(42px, 5.2vw, 76px);
+  line-height: .96;
+  letter-spacing: -.05em;
+  max-width: 14ch;
+}
+.aboutCopy > p:not(.sectionEyebrow) {
+  max-width: 52ch;
+  margin-top: 1.05em;
+  font-size: clamp(16px, 1.35vw, 19px);
+  line-height: 1.62;
+  color: color-mix(in srgb, var(--stone) 88%, transparent);
+}
+.disciplines {
+  list-style: none;
+  padding: 0;
+  margin: clamp(26px, 3.2vw, 42px) 0 0;
+  border-top: 1px solid var(--line);
+}
+.disciplineRow {
+  display: grid;
+  grid-template-columns: 34px minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 8px 18px;
+  padding-block: 16px;
+  border-bottom: 1px solid var(--line);
+}
+.disciplineCode {
+  font: 400 .74rem / 1.2 var(--mono);
+  color: var(--brass);
+  letter-spacing: .08em;
+}
+.disciplineRow h3 {
+  font: 500 1.02rem / 1.25 var(--body);
+  letter-spacing: -.015em;
+  color: var(--stone);
+}
+.disciplineRow p {
+  margin-top: 4px;
+  font-size: .9rem;
+  line-height: 1.48;
+  color: var(--metal);
+  max-width: 48ch;
+}
+.disciplineStack {
+  font: 400 .7rem / 1.3 var(--mono);
+  letter-spacing: .06em;
+  color: color-mix(in srgb, var(--stone) 66%, transparent);
+  text-align: right;
+  white-space: nowrap;
+}
+.portraitSpecimen {
+  position: relative;
+  width: min(100%, 440px);
+  justify-self: end;
+  display: flex;
+  flex-direction: column;
+  border: 1px solid var(--line);
+  background: rgb(14 13 12 / .86);
+  box-shadow: 0 28px 64px rgb(0 0 0 / .55);
+}
+.portraitSpecimen::before,
+.portraitSpecimen::after {
+  content: '';
+  position: absolute;
+  width: 11px;
+  height: 11px;
+  border-color: var(--brass);
+  border-style: solid;
+  pointer-events: none;
+  z-index: 2;
+}
+.portraitSpecimen::before { inset: -1px auto auto -1px; border-width: 1px 0 0 1px; }
+.portraitSpecimen::after { inset: auto -1px -1px auto; border-width: 0 1px 1px 0; }
+.specimenHeader,
+.specimenFooter {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 13px;
+  font: 400 .66rem / 1.25 var(--mono);
+  letter-spacing: .11em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--stone) 72%, transparent);
+}
+.specimenHeader { border-bottom: 1px solid var(--line); }
+.specimenFooter { border-top: 1px solid var(--line); }
+.specimenHeader span:last-child,
+.specimenFooter span:last-child { color: var(--brass); }
+.specimenViewport {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 4.65;
+  overflow: hidden;
+}
 .contactHeader, .contactBar {
   display: flex;
   flex-wrap: wrap;
@@ -517,7 +652,10 @@
   .heroTitle { font-size: clamp(52px, 13.5vw, 88px); max-width: 100%; }
   .footerInner { min-height: auto; padding-block-end: 66px; }
   .about { grid-template-columns: minmax(0, 1fr); }
-  .portrait { width: min(100%, 330px); justify-self: start; }
+  .heroSpecs { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .disciplineRow { grid-template-columns: 28px minmax(0, 1fr); }
+  .disciplineStack { grid-column: 2; text-align: left; white-space: normal; }
+  .portraitSpecimen { width: min(100%, 380px); justify-self: start; }
   .features, .indexLayout { grid-template-columns: minmax(0, 1fr); }
   .features { gap: 26px; }
   .chapter:nth-child(2) { margin: 0; }
