@@ -67,7 +67,7 @@ export default function HomepagePreview() {
           obs.disconnect();
         }
       },
-      { rootMargin: '220px' },
+      { rootMargin: '420px' },
     );
     obs.observe(chapter);
 
@@ -94,7 +94,7 @@ export default function HomepagePreview() {
           obs.disconnect();
         }
       },
-      { rootMargin: '220px' },
+      { rootMargin: '420px' },
     );
     obs.observe(chapter);
     return () => obs.disconnect();

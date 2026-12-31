@@ -24,13 +24,13 @@
 .hudTelemetry {
   position: fixed;
   z-index: 4;
-  inset: auto var(--rail) clamp(14px, 2.2vw, 26px);
+  inset: auto var(--rail) clamp(10px, 1.5vw, 18px);
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 16px;
+  gap: 14px;
   pointer-events: none;
-  font: 400 .68rem / 1.2 var(--mono);
+  font: 400 .64rem / 1.2 var(--mono);
   letter-spacing: .12em;
   text-transform: uppercase;
   color: color-mix(in srgb, var(--stone) 72%, transparent);
@@ -38,10 +38,10 @@
 .hudCluster {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 6px 10px;
-  background: rgb(12 12 11 / .62);
-  border: 1px solid color-mix(in srgb, var(--stone) 18%, transparent);
+  gap: 9px;
+  padding: 5px 9px;
+  background: rgb(12 12 11 / .68);
+  border: 1px solid color-mix(in srgb, var(--stone) 16%, transparent);
   backdrop-filter: blur(8px);
 }
 .hudCrosshair {
@@ -120,8 +120,8 @@
   inset: 0;
   pointer-events: none;
   background:
-    linear-gradient(100deg, rgb(12 12 11 / .82) 0%, rgb(12 12 11 / .46) 44%, rgb(12 12 11 / .08) 78%, transparent 100%),
-    linear-gradient(180deg, rgb(12 12 11 / .32) 0%, transparent 22%, transparent 82%, rgb(12 12 11 / .62) 100%);
+    linear-gradient(96deg, rgb(12 12 11 / .86) 0%, rgb(12 12 11 / .58) 38%, rgb(12 12 11 / .12) 66%, transparent 100%),
+    linear-gradient(180deg, rgb(12 12 11 / .36) 0%, transparent 20%, transparent 80%, rgb(12 12 11 / .74) 100%);
 }
 .header, .hero, .content, .footerInner {
   width: min(100%, var(--measure));
@@ -178,18 +178,18 @@
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
-  gap: clamp(15px, 2.5vw, 32px);
+  gap: clamp(18px, 2.6vw, 32px);
   min-height: clamp(520px, 82svh, 820px);
-  padding-block: clamp(50px, 8vw, 110px);
+  padding-block: clamp(46px, 7vw, 96px) clamp(70px, 9vw, 118px);
 }
-.welcome { color: var(--stone-inset); font-size: clamp(16px, 1.6vw, 22px); }
+.welcome { color: var(--stone-inset); font-size: clamp(15px, 1.4vw, 20px); letter-spacing: .02em; }
 .heroTitle {
   position: relative;
-  width: 100%;
-  font: 400 clamp(69px, 12vw, 169px) / .9 var(--display);
-  letter-spacing: -.065em;
+  max-width: 9.2ch;
+  font: 400 clamp(62px, 8.8vw, 134px) / .88 var(--display);
+  letter-spacing: -.058em;
 }
-.heroName { display: block; padding-block: .06em; }
+.heroName { display: block; padding-block: .04em; }
 .heroName > span { display: inline-block; }
 .heroParticles {
   position: absolute;
@@ -202,14 +202,16 @@
 .heroTitle[data-particle-phase='assembling'] .heroName { opacity: 0; }
 .heroIntro {
   display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 18px clamp(26px, 6vw, 88px);
+  flex-direction: column;
+  align-items: flex-start;
+  gap: clamp(20px, 2.6vw, 30px);
+  max-width: min(100%, 480px);
 }
 .heroIntro p {
-  max-width: 42ch;
-  font-size: clamp(17px, 1.8vw, 24px);
-  line-height: 1.42;
+  max-width: 36ch;
+  font-size: clamp(16px, 1.55vw, 21px);
+  line-height: 1.48;
+  color: color-mix(in srgb, var(--stone) 88%, transparent);
 }
 .page .action {
   display: inline-flex;
@@ -252,19 +254,28 @@
 .content {
   padding-block: clamp(56px, 8.5vw, 120px);
   position: relative;
+  isolation: isolate;
 }
 .content::before {
   content: '';
-  position: fixed;
-  inset: 0;
+  position: absolute;
+  inset: 0 calc(50% - 50vw);
   z-index: -1;
   pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgb(12 12 11 / .58) 0%,
+    rgb(12 12 11 / .78) 12%,
+    rgb(12 12 11 / .82) 86%,
+    rgb(12 12 11 / .72) 100%
+  );
+  backdrop-filter: blur(2.5px);
 }
 .about, .work, .indexSection {
   position: relative;
 }
 .aboutCopy, .featureCopy, .indexLayout {
-  text-shadow: 0 1px 18px rgb(12 12 11 / .65);
+  text-shadow: 0 2px 22px rgb(12 12 11 / .85);
 }
 :is(.content, .contactFooter) h2 {
   font: 400 clamp(43px, 6.4vw, 94px) / .97 var(--display);
@@ -433,8 +444,8 @@
   display: grid;
   align-content: end;
   gap: clamp(22px, 4vw, 56px);
-  min-height: clamp(510px, 76svh, 720px);
-  padding-block: clamp(40px, 6vw, 80px) clamp(18px, 4vw, 54px);
+  min-height: clamp(520px, 78svh, 740px);
+  padding-block: clamp(40px, 6vw, 80px) clamp(58px, 6.5vw, 92px);
 }
 .about {
   display: grid;
@@ -494,10 +505,17 @@
 
 @media (max-width: 760px) {
   .hudCoords { display: none; }
-  .hudTelemetry { inset: auto var(--rail) 12px; }
+  .hudTelemetry { inset: auto var(--rail) 10px; }
   .header { min-height: 60px; }
-  .hero { min-height: clamp(440px, 69svh, 650px); padding-block: 56px; }
-  .heroTitle { font-size: clamp(54px, 13vw, 100px); }
+  .opening::before {
+    background: linear-gradient(180deg, rgb(12 12 11 / .62) 0%, rgb(12 12 11 / .76) 58%, rgb(12 12 11 / .88) 100%);
+  }
+  .content::before {
+    background: linear-gradient(180deg, rgb(12 12 11 / .78) 0%, rgb(12 12 11 / .88) 16%, rgb(12 12 11 / .9) 88%, rgb(12 12 11 / .84) 100%);
+  }
+  .hero { min-height: clamp(440px, 72svh, 650px); padding-block: 44px 72px; }
+  .heroTitle { font-size: clamp(52px, 13.5vw, 88px); max-width: 100%; }
+  .footerInner { min-height: auto; padding-block-end: 66px; }
   .about { grid-template-columns: minmax(0, 1fr); }
   .portrait { width: min(100%, 330px); justify-self: start; }
   .features, .indexLayout { grid-template-columns: minmax(0, 1fr); }

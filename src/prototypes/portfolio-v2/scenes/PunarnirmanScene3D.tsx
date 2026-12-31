@@ -54,17 +54,17 @@ const hatchedFragment = /* glsl */ `
   varying vec2 vUv;
 
   void main() {
-    float diag = fract((vUv.x + vUv.y) * 9.0 - uTime * 0.12);
-    float stripe = smoothstep(0.42, 0.48, diag) - smoothstep(0.76, 0.82, diag);
-    float borderX = step(vUv.x, 0.055) + step(0.945, vUv.x);
-    float borderY = step(vUv.y, 0.055) + step(0.945, vUv.y);
+    float diag = fract((vUv.x + vUv.y) * 8.0 - uTime * 0.14);
+    float stripe = smoothstep(0.32, 0.38, diag) - smoothstep(0.72, 0.78, diag);
+    float borderX = step(vUv.x, 0.08) + step(0.92, vUv.x);
+    float borderY = step(vUv.y, 0.08) + step(0.92, vUv.y);
     float border = clamp(borderX + borderY, 0.0, 1.0);
 
-    vec3 darkBrass = vec3(0.28, 0.20, 0.09);
-    vec3 brightBrass = vec3(0.96, 0.76, 0.44);
-    vec3 col = mix(darkBrass, brightBrass, clamp(stripe * 0.72 + border, 0.0, 1.0));
-    float alpha = (0.28 + 0.65 * clamp(stripe + border, 0.0, 1.0)) * uReveal;
-    gl_FragColor = vec4(col * (1.1 + 0.35 * border), alpha);
+    vec3 basePad = vec3(0.42, 0.29, 0.12);
+    vec3 glowBrass = vec3(1.55, 1.18, 0.62);
+    vec3 col = mix(basePad, glowBrass, clamp(stripe * 0.88 + border, 0.0, 1.0));
+    float alpha = (0.45 + 0.55 * clamp(stripe + border, 0.0, 1.0)) * uReveal;
+    gl_FragColor = vec4(col, alpha);
   }
 `;
 
@@ -191,16 +191,16 @@ function MaquetteWorld({
       boardRef.current.position.y = Math.sin(t * 0.72) * 0.03;
     }
 
-    // Subtle camera focus shift toward the deferred parcels when +25% cost shock is active
-    const baseDist = closeUp ? 8.1 : 8.9;
+    // Subtle camera focus shift toward the deferred parcels with generous top headroom
+    const baseDist = closeUp ? 8.8 : 9.8;
     const dist = THREE.MathUtils.lerp(baseDist, baseDist - 0.55, clampedDelay);
-    const elevation = THREE.MathUtils.clamp(0.68 + smoothPitch.current, 0.34, 1.15);
+    const elevation = THREE.MathUtils.clamp(0.72 + smoothPitch.current, 0.36, 1.15);
     camera.position.set(
       0,
       Math.sin(elevation) * dist,
       Math.cos(elevation) * dist,
     );
-    camera.lookAt(0, THREE.MathUtils.lerp(0.18, 0.02, clampedDelay), THREE.MathUtils.lerp(0, 0.24, clampedDelay));
+    camera.lookAt(0, THREE.MathUtils.lerp(0.12, -0.02, clampedDelay), THREE.MathUtils.lerp(0.08, 0.28, clampedDelay));
 
     // Animate the two Phase-One brass towers retracting smoothly into the basalt plinth
     const riseFactor = Math.max(0.001, 1 - clampedDelay);
@@ -278,24 +278,58 @@ function MaquetteWorld({
 
           return (
             <group key={lot.id}>
-              {/* Glowing Recessed Hatched Footprint Beneath Phase-One Additions */}
+              {/* Glowing Recessed Hatched Footprint + Architectural Brass Curb Beneath Phase-One Additions */}
               {isAddition && (
-                <mesh
-                  position={[lot.cx, 0.139, lot.cz]}
-                  rotation={[-Math.PI / 2, 0, 0]}
-                  onPointerOver={interactive ? (e) => { e.stopPropagation(); setHoveredLot(lot.id); } : undefined}
-                  onPointerOut={interactive ? () => setHoveredLot((p) => (p === lot.id ? null : p)) : undefined}
-                >
-                  <planeGeometry args={[lot.w * 1.02, lot.d * 1.02]} />
-                  <shaderMaterial
-                    vertexShader={hatchedVertex}
-                    fragmentShader={hatchedFragment}
-                    uniforms={hatchedUniforms}
-                    transparent
-                    depthWrite={false}
-                    toneMapped={false}
-                  />
-                </mesh>
+                <group position={[lot.cx, 0.146, lot.cz]}>
+                  <mesh
+                    rotation={[-Math.PI / 2, 0, 0]}
+                    onPointerOver={interactive ? (e) => { e.stopPropagation(); setHoveredLot(lot.id); } : undefined}
+                    onPointerOut={interactive ? () => setHoveredLot((p) => (p === lot.id ? null : p)) : undefined}
+                  >
+                    <planeGeometry args={[lot.w * 1.04, lot.d * 1.04]} />
+                    <shaderMaterial
+                      vertexShader={hatchedVertex}
+                      fragmentShader={hatchedFragment}
+                      uniforms={hatchedUniforms}
+                      transparent
+                      side={THREE.DoubleSide}
+                      depthWrite={false}
+                      toneMapped={false}
+                    />
+                  </mesh>
+                  {delayed && (
+                    <group position={[0, 0.012, 0]}>
+                      {/* Raised glowing brass perimeter foundation curb */}
+                      <mesh position={[0, 0, lot.d * 0.52]}>
+                        <boxGeometry args={[lot.w * 1.06, 0.026, 0.032]} />
+                        <meshStandardMaterial color={palette.brass} emissive={palette.brass} emissiveIntensity={1.35} toneMapped={false} />
+                      </mesh>
+                      <mesh position={[0, 0, -lot.d * 0.52]}>
+                        <boxGeometry args={[lot.w * 1.06, 0.026, 0.032]} />
+                        <meshStandardMaterial color={palette.brass} emissive={palette.brass} emissiveIntensity={1.35} toneMapped={false} />
+                      </mesh>
+                      <mesh position={[lot.w * 0.52, 0, 0]}>
+                        <boxGeometry args={[0.032, 0.026, lot.d * 1.06]} />
+                        <meshStandardMaterial color={palette.brass} emissive={palette.brass} emissiveIntensity={1.35} toneMapped={false} />
+                      </mesh>
+                      <mesh position={[-lot.w * 0.52, 0, 0]}>
+                        <boxGeometry args={[0.032, 0.026, lot.d * 1.06]} />
+                        <meshStandardMaterial color={palette.brass} emissive={palette.brass} emissiveIntensity={1.35} toneMapped={false} />
+                      </mesh>
+                      {/* Crisp physical diagonal architectural hatch bars inside the deferred footprint */}
+                      {[-0.28, -0.09, 0.09, 0.28].map((offset, hIdx) => (
+                        <mesh
+                          key={hIdx}
+                          position={[offset * lot.w, 0.002, 0]}
+                          rotation={[0, Math.PI / 4, 0]}
+                        >
+                          <boxGeometry args={[0.024, 0.014, Math.min(lot.w, lot.d) * (1 - Math.abs(offset) * 1.25)]} />
+                          <meshStandardMaterial color={palette.brass} emissive={palette.brass} emissiveIntensity={0.95} toneMapped={false} />
+                        </mesh>
+                      ))}
+                    </group>
+                  )}
+                </group>
               )}
 
               {/* Building Volume (Phase-One Additions Pivot From Base For Spring Extrusion) */}

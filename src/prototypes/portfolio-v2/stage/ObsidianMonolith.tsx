@@ -232,10 +232,12 @@ export function ObsidianMonolith() {
       // Gentle vertical levitation
       root.position.y = Math.sin(t * 0.65) * 0.09 - smoothScroll.current * 0.28;
 
-      // Recede gracefully during dense Selected Work / Index reading bands
-      const midRecede = Math.sin(THREE.MathUtils.clamp((smoothScroll.current - 0.18) / 0.7, 0, 1) * Math.PI);
-      const targetScale = 1.0 - midRecede * 0.16;
+      // Recede gracefully in depth & scale during dense reading sections so text never fights brass glints
+      const midRecede = Math.sin(THREE.MathUtils.clamp((smoothScroll.current - 0.16) / 0.72, 0, 1) * Math.PI);
+      const targetScale = 1.0 - midRecede * 0.22;
+      const targetZ = -midRecede * 1.45;
       root.scale.setScalar(THREE.MathUtils.damp(root.scale.x, targetScale, 4.5, delta));
+      root.position.z = THREE.MathUtils.damp(root.position.z, targetZ, 4.5, delta);
     }
 
     // Animate each stratum independently for layered parallax depth
@@ -250,13 +252,14 @@ export function ObsidianMonolith() {
       group.rotation.y = THREE.MathUtils.damp(group.rotation.y, twistTarget, 5.0, delta);
     });
 
-    // Subtle breathing on internal glowing brass spine (triggers selective bloom cleanly)
-    const emissiveLevel = 1.55 + Math.sin(t * 1.3) * 0.22 + smoothExplode.current * 0.65 + smoothHover.current * 0.55;
+    // Subtle breathing on internal glowing brass spine (dims slightly during mid-page text bands)
+    const midDim = Math.sin(THREE.MathUtils.clamp((smoothScroll.current - 0.18) / 0.68, 0, 1) * Math.PI);
+    const emissiveLevel = (1.58 + Math.sin(t * 1.3) * 0.2 + smoothExplode.current * 0.48 + smoothHover.current * 0.55) * (1 - midDim * 0.32);
     if (coreGlowRef.current) {
       coreGlowRef.current.emissiveIntensity = emissiveLevel;
     }
     if (coreLightRef.current) {
-      coreLightRef.current.intensity = 3.2 + smoothExplode.current * 2.2 + smoothHover.current * 1.4;
+      coreLightRef.current.intensity = (3.4 + smoothExplode.current * 1.8 + smoothHover.current * 1.4) * (1 - midDim * 0.35);
     }
   });
 

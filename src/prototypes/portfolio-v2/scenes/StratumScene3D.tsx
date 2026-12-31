@@ -146,23 +146,23 @@ function StratumWorld({
     smoothYaw.current = THREE.MathUtils.damp(smoothYaw.current, dragOrbit.current.yaw, 6.0, delta);
     smoothPitch.current = THREE.MathUtils.damp(smoothPitch.current, dragOrbit.current.pitch, 6.0, delta);
 
-    // Camera choreography + damped drag orbit
+    // Camera choreography + damped drag orbit (framed with breathing room for right-side cluster I <-> K)
     const p = smoothScroll.current;
-    const framing = closeUp ? THREE.MathUtils.lerp(0.76, 1.0, THREE.MathUtils.smoothstep(p, 0, 0.65)) : 1.0;
-    const baseRadius = THREE.MathUtils.lerp(8.9, 7.6, p) * framing;
-    const baseTheta = THREE.MathUtils.lerp(0.48, 0.02, p) + smoothYaw.current;
+    const framing = closeUp ? THREE.MathUtils.lerp(0.92, 1.08, THREE.MathUtils.smoothstep(p, 0, 0.65)) : 1.0;
+    const baseRadius = THREE.MathUtils.lerp(10.3, 8.7, p) * framing;
+    const baseTheta = THREE.MathUtils.lerp(0.42, 0.04, p) + smoothYaw.current;
     const basePhi = THREE.MathUtils.clamp(
-      THREE.MathUtils.lerp(0.92, 0.34, p) + smoothPitch.current,
-      0.18,
+      THREE.MathUtils.lerp(0.94, 0.36, p) + smoothPitch.current,
+      0.2,
       1.32,
     );
 
     camera.position.set(
-      Math.sin(baseTheta) * Math.sin(basePhi) * baseRadius,
-      Math.cos(basePhi) * baseRadius + 0.4,
+      Math.sin(baseTheta) * Math.sin(basePhi) * baseRadius + 0.18,
+      Math.cos(basePhi) * baseRadius + 0.45,
       Math.cos(baseTheta) * Math.sin(basePhi) * baseRadius,
     );
-    camera.lookAt(0, -0.05, 0);
+    camera.lookAt(0.22, -0.05, 0.05);
 
     // Gentle levitation of the entire two-deck slab
     if (worldRef.current) {
@@ -405,26 +405,30 @@ function StratumWorld({
       {/* 3D-Projected Monospace Telemetry Pin (Interactive Case Study Mode) */}
       {interactive && focusMetrics && (
         <Html
-          position={[focusMetrics.position.x, focusMetrics.position.y + 0.42, focusMetrics.position.z]}
+          position={[
+            focusMetrics.position.x > 1.7 ? focusMetrics.position.x - 0.52 : focusMetrics.position.x,
+            focusMetrics.position.y + 0.46,
+            focusMetrics.position.z,
+          ]}
           center
-          distanceFactor={8.5}
+          distanceFactor={7.2}
           style={{ pointerEvents: 'none' }}
         >
           <div
             style={{
               display: 'inline-flex',
               alignItems: 'center',
-              gap: '7px',
-              padding: '4px 9px',
-              background: 'rgba(12, 12, 11, 0.88)',
+              gap: '6px',
+              padding: '3px 8px',
+              background: 'rgba(12, 12, 11, 0.92)',
               border: `1px solid ${focusMetrics.isNewEndpoint ? '#c49a5d' : 'rgba(222,215,201,0.36)'}`,
               color: '#ded7c9',
               fontFamily: "'IBM Plex Mono', monospace",
-              fontSize: '11px',
-              letterSpacing: '0.09em',
+              fontSize: '10px',
+              letterSpacing: '0.08em',
               whiteSpace: 'nowrap',
               backdropFilter: 'blur(6px)',
-              boxShadow: '0 8px 24px rgba(0,0,0,0.55)',
+              boxShadow: '0 8px 20px rgba(0,0,0,0.6)',
             }}
           >
             <span

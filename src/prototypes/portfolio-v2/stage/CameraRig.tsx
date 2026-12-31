@@ -22,11 +22,11 @@ export function CameraRig() {
             new THREE.Vector3(0.0, 0.2, 11.4),
           ]
         : [
-            new THREE.Vector3(-0.35, 0.35, 8.3),   // Hero: monolith framed heroically on right-center
-            new THREE.Vector3(-2.1, 1.65, 7.1),    // About: oblique elevated exploded view
-            new THREE.Vector3(1.5, 0.55, 8.6),     // Selected Work: deep architectural backdrop
-            new THREE.Vector3(-1.1, -0.55, 9.6),   // Project Index: low monumental angle
-            new THREE.Vector3(0.0, 0.15, 10.4),    // Contact Footer: calm centered distance
+            new THREE.Vector3(-0.65, 0.32, 8.6),   // Hero: monolith cleanly framed on right stage
+            new THREE.Vector3(-1.95, 1.55, 8.2),   // About: elevated exploded axonometric view
+            new THREE.Vector3(1.4, 0.45, 9.6),     // Selected Work: deep architectural backdrop
+            new THREE.Vector3(-0.95, -0.45, 10.4), // Project Index: quiet monumental depth
+            new THREE.Vector3(0.0, 0.18, 10.6),    // Contact Footer: calm centered distance
           ],
       false,
       'catmullrom',
@@ -43,11 +43,11 @@ export function CameraRig() {
             new THREE.Vector3(0.0, 0.0, 0),
           ]
         : [
-            new THREE.Vector3(-0.95, 0.05, 0),     // Offsets monolith right so left H1 breathes
-            new THREE.Vector3(0.45, 0.15, 0),      // Shifts monolith subtly behind about layout
-            new THREE.Vector3(0.0, -0.15, -0.4),
-            new THREE.Vector3(0.2, -0.2, -0.4),
-            new THREE.Vector3(0.0, 0.15, 0),
+            new THREE.Vector3(-1.72, 0.02, 0),     // Offsets monolith decisively right so left H1 + CTA stay clear
+            new THREE.Vector3(0.55, 0.15, 0),      // Shifts monolith into center-right gap during About
+            new THREE.Vector3(0.0, -0.15, -0.6),
+            new THREE.Vector3(0.3, -0.18, -0.6),
+            new THREE.Vector3(0.0, 0.18, 0),
           ],
       false,
       'catmullrom',
@@ -58,7 +58,7 @@ export function CameraRig() {
   }, [isNarrow]);
 
   const smoothProgress = useRef(0);
-  const smoothLook = useRef(new THREE.Vector3(-0.95, 0.05, 0));
+  const smoothLook = useRef(new THREE.Vector3(isNarrow ? 0 : -1.72, 0.02, 0));
   const targetPos = useRef(new THREE.Vector3());
   const targetLook = useRef(new THREE.Vector3());
   const pointerSmooth = useRef(new THREE.Vector2());
