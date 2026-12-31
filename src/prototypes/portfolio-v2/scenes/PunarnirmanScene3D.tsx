@@ -5,40 +5,28 @@ import { Bloom, EffectComposer, Noise, Vignette } from '@react-three/postprocess
 import * as THREE from 'three';
 import { palette } from '../palette';
 import { usePbrTextures } from '../stage/usePbrTextures';
+import {
+  isParcelDeferred,
+  PARCELS,
+  type CostShockLevel,
+  type LightingMode,
+} from '../planningData';
 
 export interface PunarnirmanScene3DProps {
-  delayed: boolean;
+  delayed?: boolean;
+  costShock?: CostShockLevel;
   angle: number;
+  chapterProgress?: number;
+  selectedParcel?: string | null;
+  lightingMode?: LightingMode;
   interactive?: boolean;
   closeUp?: boolean;
+  onSelectParcel?: (id: string) => void;
   onReady?: () => void;
   fallback?: ReactNode;
 }
 
-interface LotSpec {
-  id: string;
-  x: number;
-  y: number;
-  w: number;
-  d: number;
-  h: number;
-  addition?: boolean;
-  label?: string;
-}
-
-// Preserves the exact parcel proportions from PlanningSite.tsx
-const LOTS: LotSpec[] = [
-  { id: 'n1', x: 13, y: 13, w: 36, d: 24, h: 24 },
-  { id: 'n2', x: 64, y: 14, w: 26, d: 23, h: 34 },
-  { id: 'n3', x: 114, y: 13, w: 33, d: 25, h: 17 },
-  { id: 'm1', x: 14, y: 65, w: 32, d: 26, h: 16 },
-  { id: 'add-a', x: 64, y: 64, w: 29, d: 25, h: 29, addition: true, label: 'PARCEL B2' },
-  { id: 'm3', x: 116, y: 65, w: 26, d: 28, h: 20 },
-  { id: 's1', x: 14, y: 116, w: 33, d: 24, h: 22 },
-  { id: 'add-b', x: 65, y: 115, w: 29, d: 25, h: 21, addition: true, label: 'PARCEL B3' },
-];
-
-const SCALE = 5.4 / 160; // Maps 0..160 site units onto a 5.4-unit architectural plinth
+const SCALE = 5.4 / 160;
 
 const hatchedVertex = /* glsl */ `
   varying vec2 vUv;
@@ -82,20 +70,28 @@ class CanvasErrorBoundary extends Component<
 }
 
 interface InternalProps {
-  delayed: boolean;
+  costShock: CostShockLevel;
   angle: number;
+  chapterProgress: number;
+  selectedParcel: string | null;
+  lightingMode: LightingMode;
   interactive: boolean;
   closeUp: boolean;
   dragOrbit: React.MutableRefObject<{ yaw: number; pitch: number }>;
+  onSelectParcel?: (id: string) => void;
   onReady?: () => void;
 }
 
 function MaquetteWorld({
-  delayed,
+  costShock,
   angle,
+  chapterProgress,
+  selectedParcel,
+  lightingMode,
   interactive,
   closeUp,
   dragOrbit,
+  onSelectParcel,
   onReady,
 }: InternalProps) {
   const { camera } = useThree();
@@ -104,24 +100,31 @@ function MaquetteWorld({
   const readySent = useRef(false);
 
   const boardRef = useRef<THREE.Group>(null);
-  const additionTowerRefs = useRef<Record<string, THREE.Group | null>>({});
-  const hatchedUniforms = useMemo(
+  const sunLightRef = useRef<THREE.DirectionalLight>(null);
+  const towerRefs = useRef<Record<string, THREE.Group | null>>({});
+
+  // Independent spring animation state for each Phase-1 addition (B2 & C2)
+  const springStates = useRef<Record<string, { val: number; vel: number }>>({
+    b2: { val: isParcelDeferred(PARCELS[4], costShock) ? 1 : 0, vel: 0 },
+    c2: { val: isParcelDeferred(PARCELS[7], costShock) ? 1 : 0, vel: 0 },
+  });
+
+  const hatchUniforms = useMemo<Record<string, { uReveal: { value: number }; uTime: { value: number } }>>(
     () => ({
-      uReveal: { value: delayed ? 1 : 0 },
-      uTime: { value: 0 },
+      b2: { uReveal: { value: 0 }, uTime: { value: 0 } },
+      c2: { uReveal: { value: 0 }, uTime: { value: 0 } },
     }),
     [],
   );
 
-  // Spring/damped animation values
   const smoothYaw = useRef(THREE.MathUtils.degToRad(angle));
   const smoothPitch = useRef(0);
-  const smoothDelay = useRef(delayed ? 1 : 0);
-  const delayVel = useRef(0);
+  const smoothChapter = useRef(chapterProgress);
+  const smoothSun = useRef(lightingMode === 'low-sun' ? 1 : 0);
 
   const mappedLots = useMemo(
     () =>
-      LOTS.map((lot) => {
+      PARCELS.map((lot) => {
         const w = lot.w * SCALE;
         const d = lot.d * SCALE;
         const h = lot.h * SCALE * 1.18;
@@ -155,10 +158,14 @@ function MaquetteWorld({
     };
   }, [hoveredLot, interactive]);
 
-  const hoveredParcel = useMemo(
-    () => mappedLots.find((l) => l.id === hoveredLot) ?? null,
-    [hoveredLot, mappedLots],
+  const activeParcelId = hoveredLot ?? selectedParcel;
+  const activeParcel = useMemo(
+    () => mappedLots.find((l) => l.id === activeParcelId) ?? null,
+    [activeParcelId, mappedLots],
   );
+
+  const studioSunColor = useMemo(() => new THREE.Color('#f6e7ce'), []);
+  const lowSunColor = useMemo(() => new THREE.Color('#f4b466'), []);
 
   useFrame(({ clock }, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
@@ -169,57 +176,109 @@ function MaquetteWorld({
       onReady?.();
     }
 
-    // Spring-damper physics for building extrusion/retraction on phase toggle
-    const targetDelay = delayed ? 1 : 0;
-    const stiffness = 135;
-    const damping = 16;
-    const force = (targetDelay - smoothDelay.current) * stiffness;
-    delayVel.current += (force - delayVel.current * damping) * delta;
-    smoothDelay.current = THREE.MathUtils.clamp(smoothDelay.current + delayVel.current * delta, -0.08, 1.08);
-    const clampedDelay = THREE.MathUtils.clamp(smoothDelay.current, 0, 1);
+    // Independent spring-damper physics per addition tower
+    const stiffness = 140;
+    const damping = 16.5;
+    let totalDeferred = 0;
 
-    hatchedUniforms.uReveal.value = THREE.MathUtils.smoothstep(clampedDelay, 0.25, 0.95);
-    hatchedUniforms.uTime.value = t;
+    mappedLots.forEach((lot) => {
+      if (lot.kind !== 'addition') return;
+      const target = isParcelDeferred(lot, costShock) ? 1 : 0;
+      const st = springStates.current[lot.id];
+      const force = (target - st.val) * stiffness;
+      st.vel += (force - st.vel * damping) * delta;
+      st.val = THREE.MathUtils.clamp(st.val + st.vel * delta, -0.06, 1.06);
+      const clamped = THREE.MathUtils.clamp(st.val, 0, 1);
+      totalDeferred += clamped * 0.5;
 
-    // Smooth board rotation (combines button angle + pointer drag inertia)
-    const targetYaw = THREE.MathUtils.degToRad(angle) + dragOrbit.current.yaw;
+      const u = hatchUniforms[lot.id];
+      if (u) {
+        u.uReveal.value = THREE.MathUtils.smoothstep(clamped, 0.2, 0.92);
+        u.uTime.value = t;
+      }
+
+      const grp = towerRefs.current[lot.id];
+      if (grp) {
+        const rise = Math.max(0.001, 1 - clamped);
+        const focusLift = activeParcelId === lot.id && rise > 0.5 ? 0.06 : 0;
+        grp.scale.y = rise;
+        grp.position.y = 0.14 + focusLift;
+        grp.visible = rise > 0.015;
+      }
+    });
+
+    // Subtle lift on hovered/selected existing buildings too
+    mappedLots.forEach((lot) => {
+      if (lot.kind === 'addition') return;
+      const grp = towerRefs.current[lot.id];
+      if (!grp) return;
+      const focusLift = activeParcelId === lot.id ? 0.065 : 0;
+      grp.position.y = THREE.MathUtils.damp(grp.position.y, 0.14 + focusLift, 10, delta);
+    });
+
+    // Smooth sun-angle sweep between Studio & dramatic Low Sun shadows
+    smoothSun.current = THREE.MathUtils.damp(
+      smoothSun.current,
+      lightingMode === 'low-sun' ? 1 : 0,
+      4.2,
+      delta,
+    );
+    if (sunLightRef.current) {
+      const s = smoothSun.current;
+      sunLightRef.current.position.set(
+        THREE.MathUtils.lerp(6.5, 10.5, s),
+        THREE.MathUtils.lerp(9.5, 3.8, s),
+        THREE.MathUtils.lerp(5.5, -2.8, s),
+      );
+      sunLightRef.current.intensity = THREE.MathUtils.lerp(2.4, 3.2, s);
+      sunLightRef.current.color.copy(studioSunColor).lerp(lowSunColor, s);
+    }
+
+    // Chapter-synced camera choreography + drag-orbit inertia
+    smoothChapter.current = THREE.MathUtils.damp(smoothChapter.current, chapterProgress, 4.8, delta);
+    const chapterYawOffset = smoothChapter.current * 0.55;
+    const targetYaw = THREE.MathUtils.degToRad(angle) + chapterYawOffset + dragOrbit.current.yaw;
     smoothYaw.current = THREE.MathUtils.damp(smoothYaw.current, targetYaw, 6.2, delta);
     smoothPitch.current = THREE.MathUtils.damp(smoothPitch.current, dragOrbit.current.pitch, 6.2, delta);
 
     if (boardRef.current) {
       boardRef.current.rotation.y = smoothYaw.current + (interactive ? 0 : Math.sin(t * 0.42) * 0.045);
-      boardRef.current.position.y = Math.sin(t * 0.72) * 0.03;
+      boardRef.current.position.y = Math.sin(t * 0.72) * 0.028;
     }
 
-    // Subtle camera focus shift toward the deferred parcels with generous top headroom
-    const baseDist = closeUp ? 8.8 : 9.8;
-    const dist = THREE.MathUtils.lerp(baseDist, baseDist - 0.55, clampedDelay);
-    const elevation = THREE.MathUtils.clamp(0.72 + smoothPitch.current, 0.36, 1.15);
-    camera.position.set(
-      0,
-      Math.sin(elevation) * dist,
-      Math.cos(elevation) * dist,
+    const baseDist = closeUp ? 8.8 : THREE.MathUtils.lerp(10.5, 9.6, Math.sin(smoothChapter.current * Math.PI));
+    const dist = THREE.MathUtils.lerp(baseDist, baseDist - 0.35, totalDeferred);
+    const elevation = THREE.MathUtils.clamp(
+      THREE.MathUtils.lerp(0.72, 0.62, smoothChapter.current) + smoothPitch.current,
+      0.34,
+      1.15,
     );
-    camera.lookAt(0, THREE.MathUtils.lerp(0.12, -0.02, clampedDelay), THREE.MathUtils.lerp(0.08, 0.28, clampedDelay));
-
-    // Animate the two Phase-One brass towers retracting smoothly into the basalt plinth
-    const riseFactor = Math.max(0.001, 1 - clampedDelay);
-    mappedLots.forEach((lot) => {
-      if (!lot.addition) return;
-      const grp = additionTowerRefs.current[lot.id];
-      if (!grp) return;
-      const hoverLift = hoveredLot === lot.id && !delayed ? 0.05 : 0;
-      grp.scale.y = riseFactor;
-      grp.position.y = 0.14 + hoverLift;
-      grp.visible = riseFactor > 0.015;
-    });
+    camera.position.set(0, Math.sin(elevation) * dist, Math.cos(elevation) * dist);
+    camera.lookAt(0, THREE.MathUtils.lerp(0.24, 0.08, totalDeferred), THREE.MathUtils.lerp(0.04, 0.16, totalDeferred));
   });
 
   return (
     <group>
+      <directionalLight
+        ref={sunLightRef}
+        position={[6.5, 9.5, 5.5]}
+        intensity={2.4}
+        color="#f6e7ce"
+        castShadow
+        shadow-mapSize-width={1024}
+        shadow-mapSize-height={1024}
+        shadow-camera-near={1}
+        shadow-camera-far={26}
+        shadow-camera-left={-4.8}
+        shadow-camera-right={4.8}
+        shadow-camera-top={4.8}
+        shadow-camera-bottom={-4.8}
+        shadow-bias={-0.0005}
+      />
+
       <group ref={boardRef}>
         {/* Chamfered Dark Basalt Architectural Plinth */}
-        <RoundedBox args={[5.64, 0.26, 5.64]} radius={0.035} smoothness={3} position={[0, 0.0, 0]} receiveShadow>
+        <RoundedBox args={[5.64, 0.26, 5.64]} radius={0.035} smoothness={3} position={[0, 0, 0]} receiveShadow>
           <meshStandardMaterial
             color="#1c1a17"
             bumpMap={basaltBump}
@@ -230,7 +289,6 @@ function MaquetteWorld({
           />
         </RoundedBox>
 
-        {/* Precision Brass Trim Perimeter */}
         <lineSegments geometry={plinthEdgeGeo} position={[0, 0, 0]}>
           <lineBasicMaterial color={palette.brass} transparent opacity={0.42} />
         </lineSegments>
@@ -258,7 +316,6 @@ function MaquetteWorld({
             <ringGeometry args={[0.34, 0.37, 32]} />
             <meshStandardMaterial color={palette.metal} roughness={0.65} />
           </mesh>
-          {/* Minimalist Architectural Tree Canopies */}
           {[
             [-0.28, -0.22, 0.14],
             [0.24, -0.26, 0.11],
@@ -271,35 +328,44 @@ function MaquetteWorld({
           ))}
         </group>
 
-        {/* Neighborhood Buildings */}
+        {/* All 8 Interactive Neighborhood Parcels */}
         {mappedLots.map((lot) => {
-          const isAddition = Boolean(lot.addition);
-          const isHovered = hoveredLot === lot.id;
+          const isAddition = lot.kind === 'addition';
+          const deferred = isParcelDeferred(lot, costShock);
+          const isSelected = activeParcelId === lot.id;
 
           return (
             <group key={lot.id}>
-              {/* Glowing Recessed Hatched Footprint + Architectural Brass Curb Beneath Phase-One Additions */}
+              {/* Selection Perimeter Highlight Under Active Parcel */}
+              {interactive && isSelected && !deferred && (
+                <mesh position={[lot.cx, 0.141, lot.cz]} rotation={[-Math.PI / 2, 0, 0]}>
+                  <ringGeometry args={[Math.max(lot.w, lot.d) * 0.62, Math.max(lot.w, lot.d) * 0.68, 4]} />
+                  <meshBasicMaterial color={palette.brass} transparent opacity={0.75} side={THREE.DoubleSide} toneMapped={false} />
+                </mesh>
+              )}
+
+              {/* Glowing Recessed Hatched Footprint + Physical Diagonal Brass Ribs Beneath Deferred Additions */}
               {isAddition && (
                 <group position={[lot.cx, 0.146, lot.cz]}>
                   <mesh
                     rotation={[-Math.PI / 2, 0, 0]}
                     onPointerOver={interactive ? (e) => { e.stopPropagation(); setHoveredLot(lot.id); } : undefined}
                     onPointerOut={interactive ? () => setHoveredLot((p) => (p === lot.id ? null : p)) : undefined}
+                    onClick={interactive ? (e) => { e.stopPropagation(); onSelectParcel?.(lot.id); } : undefined}
                   >
                     <planeGeometry args={[lot.w * 1.04, lot.d * 1.04]} />
                     <shaderMaterial
                       vertexShader={hatchedVertex}
                       fragmentShader={hatchedFragment}
-                      uniforms={hatchedUniforms}
+                      uniforms={hatchUniforms[lot.id]}
                       transparent
                       side={THREE.DoubleSide}
                       depthWrite={false}
                       toneMapped={false}
                     />
                   </mesh>
-                  {delayed && (
+                  {deferred && (
                     <group position={[0, 0.012, 0]}>
-                      {/* Raised glowing brass perimeter foundation curb */}
                       <mesh position={[0, 0, lot.d * 0.52]}>
                         <boxGeometry args={[lot.w * 1.06, 0.026, 0.032]} />
                         <meshStandardMaterial color={palette.brass} emissive={palette.brass} emissiveIntensity={1.35} toneMapped={false} />
@@ -316,13 +382,8 @@ function MaquetteWorld({
                         <boxGeometry args={[0.032, 0.026, lot.d * 1.06]} />
                         <meshStandardMaterial color={palette.brass} emissive={palette.brass} emissiveIntensity={1.35} toneMapped={false} />
                       </mesh>
-                      {/* Crisp physical diagonal architectural hatch bars inside the deferred footprint */}
                       {[-0.28, -0.09, 0.09, 0.28].map((offset, hIdx) => (
-                        <mesh
-                          key={hIdx}
-                          position={[offset * lot.w, 0.002, 0]}
-                          rotation={[0, Math.PI / 4, 0]}
-                        >
+                        <mesh key={hIdx} position={[offset * lot.w, 0.002, 0]} rotation={[0, Math.PI / 4, 0]}>
                           <boxGeometry args={[0.024, 0.014, Math.min(lot.w, lot.d) * (1 - Math.abs(offset) * 1.25)]} />
                           <meshStandardMaterial color={palette.brass} emissive={palette.brass} emissiveIntensity={0.95} toneMapped={false} />
                         </mesh>
@@ -332,14 +393,14 @@ function MaquetteWorld({
                 </group>
               )}
 
-              {/* Building Volume (Phase-One Additions Pivot From Base For Spring Extrusion) */}
+              {/* Building Volume (All 8 Clickable & Hoverable in Interactive Mode) */}
               <group
                 ref={(el) => {
-                  if (isAddition) additionTowerRefs.current[lot.id] = el;
+                  towerRefs.current[lot.id] = el;
                 }}
                 position={[lot.cx, 0.14, lot.cz]}
                 onPointerOver={
-                  interactive && isAddition
+                  interactive
                     ? (e) => {
                         e.stopPropagation();
                         setHoveredLot(lot.id);
@@ -347,12 +408,19 @@ function MaquetteWorld({
                     : undefined
                 }
                 onPointerOut={
-                  interactive && isAddition
+                  interactive
                     ? () => setHoveredLot((prev) => (prev === lot.id ? null : prev))
                     : undefined
                 }
+                onClick={
+                  interactive
+                    ? (e) => {
+                        e.stopPropagation();
+                        onSelectParcel?.(lot.id);
+                      }
+                    : undefined
+                }
               >
-                {/* Main Massing Tower */}
                 <RoundedBox
                   args={[lot.w, lot.h, lot.d]}
                   radius={0.022}
@@ -365,7 +433,7 @@ function MaquetteWorld({
                     <meshStandardMaterial
                       color={palette.brass}
                       emissive={palette.brass}
-                      emissiveIntensity={isHovered ? 0.55 : 0.16}
+                      emissiveIntensity={isSelected ? 0.65 : 0.18}
                       roughnessMap={brassRoughness}
                       bumpMap={brassRoughness}
                       bumpScale={0.005}
@@ -375,7 +443,9 @@ function MaquetteWorld({
                     />
                   ) : (
                     <meshStandardMaterial
-                      color="#5e574c"
+                      color={isSelected ? '#807667' : '#5e574c'}
+                      emissive={isSelected ? '#ded7c9' : '#000000'}
+                      emissiveIntensity={isSelected ? 0.16 : 0}
                       bumpMap={basaltBump}
                       bumpScale={0.012}
                       roughness={0.78}
@@ -384,7 +454,6 @@ function MaquetteWorld({
                   )}
                 </RoundedBox>
 
-                {/* Architectural Floor-Slab Grooves / Brass Cornice Bands */}
                 {Array.from({ length: lot.floors - 1 }).map((_, fIdx) => {
                   const yPos = ((fIdx + 1) / lot.floors) * lot.h;
                   return (
@@ -399,7 +468,6 @@ function MaquetteWorld({
                   );
                 })}
 
-                {/* Recessed Architectural Roof Parapet Cap */}
                 <RoundedBox
                   args={[lot.w * 0.88, 0.028, lot.d * 0.88]}
                   radius={0.008}
@@ -408,9 +476,9 @@ function MaquetteWorld({
                   castShadow
                 >
                   <meshStandardMaterial
-                    color={isAddition ? '#e7c285' : palette.stone}
-                    emissive={isAddition ? palette.brass : '#000000'}
-                    emissiveIntensity={isAddition ? (isHovered ? 0.75 : 0.22) : 0}
+                    color={isAddition ? '#e7c285' : isSelected ? '#f4ecde' : palette.stone}
+                    emissive={isAddition ? palette.brass : isSelected ? '#ded7c9' : '#000000'}
+                    emissiveIntensity={isAddition ? (isSelected ? 0.8 : 0.22) : isSelected ? 0.22 : 0}
                     roughness={isAddition ? 0.26 : 0.65}
                     metalness={isAddition ? 0.88 : 0.12}
                   />
@@ -420,46 +488,55 @@ function MaquetteWorld({
           );
         })}
 
-        {/* 3D-Projected Telemetry Tag on Hover (Interactive Mode) */}
-        {interactive && hoveredParcel && (
+        {/* 3D-Projected Telemetry Tag for Any Hovered or Selected Parcel */}
+        {interactive && activeParcel && (
           <Html
             position={[
-              hoveredParcel.cx,
-              delayed ? 0.45 : hoveredParcel.h + 0.48,
-              hoveredParcel.cz,
+              activeParcel.cx,
+              isParcelDeferred(activeParcel, costShock) ? 0.48 : Math.min(activeParcel.h + 0.34, 1.32),
+              activeParcel.cz,
             ]}
             center
-            distanceFactor={8.5}
+            distanceFactor={7.8}
             style={{ pointerEvents: 'none' }}
           >
             <div
               style={{
                 display: 'inline-flex',
                 alignItems: 'center',
-                gap: '7px',
-                padding: '4px 9px',
-                background: 'rgba(12, 12, 11, 0.9)',
-                border: '1px solid #c49a5d',
+                gap: '6px',
+                padding: '3px 8px',
+                background: 'rgba(12, 12, 11, 0.92)',
+                border: `1px solid ${activeParcel.kind === 'addition' ? '#c49a5d' : 'rgba(222,215,201,0.42)'}`,
                 color: '#ded7c9',
                 fontFamily: "'IBM Plex Mono', monospace",
-                fontSize: '11px',
-                letterSpacing: '0.09em',
+                fontSize: '10px',
+                letterSpacing: '0.08em',
                 whiteSpace: 'nowrap',
                 backdropFilter: 'blur(6px)',
-                boxShadow: '0 8px 22px rgba(0,0,0,0.55)',
+                boxShadow: '0 8px 22px rgba(0,0,0,0.6)',
               }}
             >
-              <span style={{ width: '6px', height: '6px', background: '#c49a5d' }} />
-              <span>{hoveredParcel.label}</span>
-              <span style={{ color: '#c49a5d' }}>
-                {delayed ? '// DEFERRED PH.02' : '// PHASE 01'}
+              <span
+                style={{
+                  width: '5px',
+                  height: '5px',
+                  background: activeParcel.kind === 'addition' ? '#c49a5d' : '#ded7c9',
+                }}
+              />
+              <span>PARCEL {activeParcel.code} · {activeParcel.stories}F</span>
+              <span style={{ color: activeParcel.kind === 'addition' ? '#c49a5d' : 'rgba(222,215,201,0.65)' }}>
+                {isParcelDeferred(activeParcel, costShock)
+                  ? '// DEFERRED PH.02'
+                  : activeParcel.kind === 'addition'
+                    ? '// PHASE 01'
+                    : '// EXISTING'}
               </span>
             </div>
           </Html>
         )}
       </group>
 
-      {/* Soft Contact Shadows Grounding the Architectural Plinth */}
       <ContactShadows
         position={[0, -0.15, 0]}
         opacity={0.62}
@@ -469,23 +546,29 @@ function MaquetteWorld({
         color="#050504"
       />
 
-      {/* Subtle Datum Grid Beneath Plinth */}
       <gridHelper args={[28, 28, '#463f35', '#1d1a16']} position={[0, -0.85, 0]} />
     </group>
   );
 }
 
 export default function PunarnirmanScene3D({
-  delayed,
+  delayed = false,
+  costShock,
   angle,
+  chapterProgress = 0,
+  selectedParcel = null,
+  lightingMode = 'studio',
   interactive = false,
   closeUp = false,
+  onSelectParcel,
   onReady,
   fallback = null,
 }: PunarnirmanScene3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
   const [contextLost, setContextLost] = useState(false);
+
+  const effectiveShock: CostShockLevel = costShock ?? (delayed ? 25 : 0);
 
   const dragOrbit = useRef({ yaw: 0, pitch: 0 });
   const dragging = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 });
@@ -570,24 +653,9 @@ export default function PunarnirmanScene3D({
           }}
         >
           <color attach="background" args={['#11100e']} />
-          <fogExp2 attach="fog" args={['#11100e', 0.045]} />
+          <fogExp2 attach="fog" args={['#11100e', 0.044]} />
 
-          <ambientLight intensity={0.26} color="#ded7c9" />
-          <directionalLight
-            position={[6.5, 9.5, 5.5]}
-            intensity={2.4}
-            color="#f6e7ce"
-            castShadow
-            shadow-mapSize-width={1024}
-            shadow-mapSize-height={1024}
-            shadow-camera-near={1}
-            shadow-camera-far={24}
-            shadow-camera-left={-4.5}
-            shadow-camera-right={4.5}
-            shadow-camera-top={4.5}
-            shadow-camera-bottom={-4.5}
-            shadow-bias={-0.0005}
-          />
+          <ambientLight intensity={0.25} color="#ded7c9" />
           <directionalLight position={[-6, 4, -5]} intensity={0.95} color="#a8b4c4" />
 
           <Environment resolution={256} frames={1}>
@@ -598,11 +666,15 @@ export default function PunarnirmanScene3D({
 
           <Suspense fallback={null}>
             <MaquetteWorld
-              delayed={delayed}
+              costShock={effectiveShock}
               angle={angle}
+              chapterProgress={chapterProgress}
+              selectedParcel={selectedParcel}
+              lightingMode={lightingMode}
               interactive={interactive}
               closeUp={closeUp}
               dragOrbit={dragOrbit}
+              onSelectParcel={onSelectParcel}
               onReady={onReady}
             />
           </Suspense>

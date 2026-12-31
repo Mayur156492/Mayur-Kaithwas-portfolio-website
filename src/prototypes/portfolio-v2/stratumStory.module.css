@@ -11,12 +11,12 @@
 .header a:hover, .footer a:hover, .evidence a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .intro {
   display: grid;
-  grid-template-columns: 1fr minmax(220px, .42fr);
-  gap: 24px;
+  grid-template-columns: minmax(0, 1fr) minmax(260px, .46fr);
+  gap: 24px clamp(24px, 4vw, 56px);
   align-items: end;
   padding-block: clamp(42px, 7vw, 100px) clamp(28px, 5vw, 70px);
 }
-.intro h1 { font: 400 clamp(90px, 15vw, 238px) / .75 var(--display); letter-spacing: -.075em; }
+.intro h1 { font: 400 clamp(68px, 10.6vw, 188px) / .82 var(--display); letter-spacing: -.065em; }
 .intro p { max-width: 29ch; font-size: clamp(18px, 2vw, 25px); }
 .page .accentLink {
   color: var(--brass);
