@@ -16,7 +16,7 @@ import styles from './homepage.module.css';
 gsap.registerPlugin(ScrollTrigger);
 
 const PortfolioStage = lazy(() => import('./stage/PortfolioStage'));
-const ParticlePortrait3D = lazy(() => import('./scenes/ParticlePortrait3D'));
+const PortraitVitrine3D = lazy(() => import('./scenes/PortraitVitrine3D'));
 const StratumScene3D = lazy(() => import('./scenes/StratumScene3D'));
 const PunarnirmanScene3D = lazy(() => import('./scenes/PunarnirmanScene3D'));
 
@@ -195,15 +195,15 @@ export default function HomepagePreview() {
             <figure className={styles.portraitSpecimen} data-scroll-item>
               <div className={styles.specimenHeader}>
                 <span>SUBJECT // MAYUR.K</span>
-                <span>3D PARTICLE RELIEF</span>
+                <span>SMOKED-GLASS VITRINE</span>
               </div>
               <div className={styles.specimenViewport}>
                 <Suspense fallback={null}>
-                  <ParticlePortrait3D src="/portrait.jpg" />
+                  <PortraitVitrine3D src="/portrait.jpg" />
                 </Suspense>
               </div>
               <figcaption className={styles.specimenFooter}>
-                <span>HOVER TO DISPLACE · DRAG TO ORBIT</span>
+                <span>HOVER TO ILLUMINATE · DRAG TO TILT</span>
                 <span>18.46°N 73.86°E</span>
               </figcaption>
             </figure>
