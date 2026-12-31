@@ -21,6 +21,69 @@
   z-index: 1;
 }
 
+.cursorLayer {
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
+}
+.cursorRing {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 28px;
+  height: 28px;
+  border-radius: 999px;
+  border: 1px solid color-mix(in srgb, var(--brass) 58%, transparent);
+  display: grid;
+  place-items: center;
+  opacity: 0;
+  transition:
+    width 220ms var(--ease),
+    height 220ms var(--ease),
+    border-radius 220ms var(--ease),
+    background-color 220ms var(--ease),
+    border-color 220ms var(--ease),
+    opacity 200ms ease-out;
+  will-change: transform;
+}
+.cursorRing[data-visible='true'] { opacity: 1; }
+.cursorRing[data-mode='drag'],
+.cursorRing[data-mode='explore'] {
+  width: 84px;
+  height: 28px;
+  border-radius: 2px;
+  background: rgb(12 12 11 / .86);
+  border-color: var(--brass);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 8px 24px rgb(0 0 0 / .45);
+}
+.cursorRing[data-mode='magnetic'] {
+  width: 40px;
+  height: 40px;
+  border-color: var(--brass);
+  background: color-mix(in srgb, var(--brass) 10%, transparent);
+}
+.cursorLabel {
+  font: 400 .6rem / 1 var(--mono);
+  letter-spacing: .12em;
+  color: var(--stone);
+  white-space: nowrap;
+}
+.cursorPip {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: var(--brass);
+  opacity: 0;
+  transition: opacity 180ms ease-out;
+  will-change: transform;
+}
+.cursorPip[data-visible='true'] { opacity: .9; }
+
 .preloader {
   position: fixed;
   inset: 0;

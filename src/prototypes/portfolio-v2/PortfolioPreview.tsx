@@ -6,6 +6,7 @@ import StratumStory from './StratumStory';
 import { paletteStyle } from './palette';
 import { getLenis, useSmoothScroll } from './useSmoothScroll';
 import { resetScrollStore } from './scrollStore';
+import { CursorReticle } from './stage/CursorReticle';
 import './projectTransition.css';
 
 const home = '/__portfolio-v2';
@@ -160,6 +161,7 @@ export default function PortfolioPreview() {
   const visitedFromWork = Boolean((history.state as PreviewHistory | null)?.fromWork);
   return (
     <div ref={wrapper} onClick={navigate} style={paletteStyle}>
+      <CursorReticle />
       {path === stratum ? <StratumStory initialSnapshot={visitedFromWork ? 1 : 0} />
         : path === planning ? <PlanningStory />
         : <HomepagePreview />}

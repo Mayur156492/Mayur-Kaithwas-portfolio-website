@@ -50,7 +50,7 @@ export default function PlanningStory() {
             <span>{delayed ? 'Phase two (deferred)' : 'Phase one'} · Drag to orbit</span>
             <span>Architectural site model</span>
           </figcaption>
-          <div className={s.canvasStage}>
+          <div className={s.canvasStage} data-cursor="drag">
             {!ready && <PlanningSite delayed={delayed} angle={angle} />}
             {use3D && (
               <Suspense fallback={null}>

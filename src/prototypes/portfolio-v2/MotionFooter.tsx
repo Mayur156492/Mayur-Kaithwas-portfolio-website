@@ -55,7 +55,7 @@ export default function MotionFooter() {
         <div className={styles.footerInner}>
           <div className={styles.contactHeader} data-footer-item>
             <h2 id="contact-heading">Contact</h2>
-            <a className={styles.action} href={`mailto:${CONTACT_EMAIL}`}>
+            <a className={styles.action} href={`mailto:${CONTACT_EMAIL}`} data-cursor="magnetic">
               Email me <ArrowUpRight aria-hidden="true" size={17} />
             </a>
           </div>

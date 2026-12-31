@@ -156,7 +156,7 @@ export default function HomepagePreview() {
             <div className={styles.heroIntro}>
               <p>I engineer deterministic simulations, browser-edge signal pipelines, and spatial interfaces that make complex systems inspectable.</p>
               <div className={styles.heroActions}>
-                <a className={styles.action} href="#work" onClick={() => soundEngine.playConfirm()}>Explore selected work <ArrowDown aria-hidden="true" size={17} /></a>
+                <a className={styles.action} href="#work" data-cursor="magnetic" onClick={() => soundEngine.playConfirm()}>Explore selected work <ArrowDown aria-hidden="true" size={17} /></a>
                 <a className={styles.textLink} href={CONTACT_LINKS.github.url} target="_blank" rel="noopener noreferrer" onPointerEnter={() => soundEngine.playTick()}>
                   GitHub <ArrowUpRight aria-hidden="true" size={16} />
                 </a>
@@ -203,7 +203,7 @@ export default function HomepagePreview() {
                 <span>SUBJECT // MAYUR.K</span>
                 <span>SMOKED-GLASS VITRINE</span>
               </div>
-              <div className={styles.specimenViewport}>
+              <div className={styles.specimenViewport} data-cursor="drag">
                 <Suspense fallback={null}>
                   <PortraitVitrine3D src="/portrait.jpg" />
                 </Suspense>
@@ -224,6 +224,7 @@ export default function HomepagePreview() {
                 <a
                   className={styles.feature}
                   href="/__portfolio-v2/stratum"
+                  data-cursor="explore"
                   aria-labelledby="featured-stratum"
                   aria-describedby="stratum-summary"
                   onPointerEnter={() => { scrollStore.hoveredProject = 'stratum'; soundEngine.playTick(); }}
@@ -255,6 +256,7 @@ export default function HomepagePreview() {
                 <a
                   className={styles.feature}
                   href="/__portfolio-v2/punarnirman"
+                  data-cursor="explore"
                   aria-labelledby="featured-planning"
                   aria-describedby="planning-summary"
                   onPointerEnter={() => { scrollStore.hoveredProject = 'punarnirman'; soundEngine.playTick(); }}

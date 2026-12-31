@@ -128,7 +128,7 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
               ))}
             </nav>
             <figure className={styles.figure}>
-              <div className={styles.canvas} data-stratum-panel data-stratum-renderer={ready ? '3d' : 'diagram'}>
+              <div className={styles.canvas} data-stratum-panel data-cursor="drag" data-stratum-renderer={ready ? '3d' : 'diagram'}>
                 {!ready && <Diagram snapshot={snapshot} inspected={inInspection ? inspected : null} />}
                 {use3D && (
                   <Suspense fallback={null}>
