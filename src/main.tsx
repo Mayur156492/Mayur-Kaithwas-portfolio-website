@@ -7,7 +7,9 @@ const LegacyApp = lazy(() => import('./App.tsx'));
 
 const rawPath = location.pathname.replace(/\/+$/, '') || '/';
 const isLegacyProjectRoute =
-  rawPath.startsWith('/projects/') && rawPath !== '/projects/optitriage';
+  rawPath.startsWith('/projects/') &&
+  rawPath !== '/projects/optitriage' &&
+  rawPath !== '/projects/cityflow-command';
 
 const bootFallback = (
   <div

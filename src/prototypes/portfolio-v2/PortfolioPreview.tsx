@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
+import CityFlowStory from './CityFlowStory';
 import HomepagePreview from './HomepagePreview';
 import OptiTriageStory from './OptiTriageStory';
 import PlanningStory from './PlanningStory';
@@ -14,12 +15,14 @@ const home = '/';
 const stratum = '/stratum';
 const planning = '/punarnirman';
 const optitriage = '/optitriage';
+const cityflow = '/cityflow';
 
 const ROUTE_TITLES: Record<string, string> = {
   [home]: 'Mayur Kaithwas — Intelligent Systems & Interactive Engineering',
   [stratum]: 'Stratum — Financial Network Evolution | Mayur Kaithwas',
   [planning]: 'Punarnirman — Phased Redevelopment Simulation | Mayur Kaithwas',
   [optitriage]: 'OptiTriage — Edge rPPG & Clinical Triage | Mayur Kaithwas',
+  [cityflow]: 'CityFlow Command — AI Traffic & Emergency Routing | Mayur Kaithwas',
 };
 
 type WorkPosition = { scroll: number; project: string };
@@ -32,6 +35,7 @@ function normalizeRoutePath(raw: string): string {
     return trimmed.slice('/__portfolio-v2'.length) || home;
   }
   if (trimmed === '/projects/optitriage') return optitriage;
+  if (trimmed === '/projects/cityflow-command') return cityflow;
   return trimmed;
 }
 
@@ -152,7 +156,7 @@ export default function PortfolioPreview() {
       }
     }
 
-    if (path === home && (next === stratum || next === planning || next === optitriage)) {
+    if (path === home && (next === stratum || next === planning || next === optitriage || next === cityflow)) {
       event.preventDefault();
       if (changingPage.current) return;
       const work = { scroll: window.scrollY, project: next };
@@ -179,7 +183,8 @@ export default function PortfolioPreview() {
       <CursorReticle routeKey={path} />
       {path === stratum ? <StratumStory initialSnapshot={visitedFromWork ? 1 : 0} />
         : path === planning ? <PlanningStory />
-        : path === optitriage ? <OptiTriageStory homeHref="/#project-index" />
+        : path === optitriage ? <OptiTriageStory homeHref="/#work" />
+        : path === cityflow ? <CityFlowStory />
         : <HomepagePreview />}
     </div>
   );
