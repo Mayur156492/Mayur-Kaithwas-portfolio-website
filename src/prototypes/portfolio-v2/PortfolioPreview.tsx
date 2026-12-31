@@ -4,6 +4,7 @@ import CityFlowStory from './CityFlowStory';
 import HomepagePreview from './HomepagePreview';
 import OptiTriageStory from './OptiTriageStory';
 import PlanningStory from './PlanningStory';
+import PulseFlowStory from './PulseFlowStory';
 import SmartClassroomStory from './SmartClassroomStory';
 import StratumStory from './StratumStory';
 import { paletteStyle } from './palette';
@@ -18,6 +19,7 @@ const planning = '/punarnirman';
 const optitriage = '/optitriage';
 const cityflow = '/cityflow';
 const smartClassroom = '/smart-classroom';
+const pulseflow = '/pulseflow';
 
 const ROUTE_TITLES: Record<string, string> = {
   [home]: 'Mayur Kaithwas — Intelligent Systems & Interactive Engineering',
@@ -26,6 +28,7 @@ const ROUTE_TITLES: Record<string, string> = {
   [optitriage]: 'OptiTriage — Edge rPPG & Clinical Triage | Mayur Kaithwas',
   [cityflow]: 'CityFlow Command — AI Traffic & Emergency Routing | Mayur Kaithwas',
   [smartClassroom]: 'ESP32 Smart Classroom — Embedded Safety Hardware | Mayur Kaithwas',
+  [pulseflow]: 'PulseFlow — Adaptive Priority Queue Benchmark | Mayur Kaithwas',
 };
 
 type WorkPosition = { scroll: number; project: string };
@@ -162,7 +165,12 @@ export default function PortfolioPreview() {
 
     if (
       path === home &&
-      (next === stratum || next === planning || next === optitriage || next === cityflow || next === smartClassroom)
+      (next === stratum ||
+        next === planning ||
+        next === optitriage ||
+        next === cityflow ||
+        next === smartClassroom ||
+        next === pulseflow)
     ) {
       event.preventDefault();
       if (changingPage.current) return;
@@ -193,6 +201,7 @@ export default function PortfolioPreview() {
         : path === optitriage ? <OptiTriageStory homeHref="/#work" />
         : path === cityflow ? <CityFlowStory />
         : path === smartClassroom ? <SmartClassroomStory />
+        : path === pulseflow ? <PulseFlowStory />
         : <HomepagePreview />}
     </div>
   );
