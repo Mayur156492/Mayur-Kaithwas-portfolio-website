@@ -4,6 +4,7 @@ import CityFlowStory from './CityFlowStory';
 import HomepagePreview from './HomepagePreview';
 import OptiTriageStory from './OptiTriageStory';
 import PlanningStory from './PlanningStory';
+import SmartClassroomStory from './SmartClassroomStory';
 import StratumStory from './StratumStory';
 import { paletteStyle } from './palette';
 import { getLenis, useSmoothScroll } from './useSmoothScroll';
@@ -16,6 +17,7 @@ const stratum = '/stratum';
 const planning = '/punarnirman';
 const optitriage = '/optitriage';
 const cityflow = '/cityflow';
+const smartClassroom = '/smart-classroom';
 
 const ROUTE_TITLES: Record<string, string> = {
   [home]: 'Mayur Kaithwas — Intelligent Systems & Interactive Engineering',
@@ -23,6 +25,7 @@ const ROUTE_TITLES: Record<string, string> = {
   [planning]: 'Punarnirman — Phased Redevelopment Simulation | Mayur Kaithwas',
   [optitriage]: 'OptiTriage — Edge rPPG & Clinical Triage | Mayur Kaithwas',
   [cityflow]: 'CityFlow Command — AI Traffic & Emergency Routing | Mayur Kaithwas',
+  [smartClassroom]: 'ESP32 Smart Classroom — Embedded Safety Hardware | Mayur Kaithwas',
 };
 
 type WorkPosition = { scroll: number; project: string };
@@ -36,6 +39,7 @@ function normalizeRoutePath(raw: string): string {
   }
   if (trimmed === '/projects/optitriage') return optitriage;
   if (trimmed === '/projects/cityflow-command') return cityflow;
+  if (trimmed === '/projects/smart-classroom') return smartClassroom;
   return trimmed;
 }
 
@@ -156,7 +160,10 @@ export default function PortfolioPreview() {
       }
     }
 
-    if (path === home && (next === stratum || next === planning || next === optitriage || next === cityflow)) {
+    if (
+      path === home &&
+      (next === stratum || next === planning || next === optitriage || next === cityflow || next === smartClassroom)
+    ) {
       event.preventDefault();
       if (changingPage.current) return;
       const work = { scroll: window.scrollY, project: next };
@@ -185,6 +192,7 @@ export default function PortfolioPreview() {
         : path === planning ? <PlanningStory />
         : path === optitriage ? <OptiTriageStory homeHref="/#work" />
         : path === cityflow ? <CityFlowStory />
+        : path === smartClassroom ? <SmartClassroomStory />
         : <HomepagePreview />}
     </div>
   );

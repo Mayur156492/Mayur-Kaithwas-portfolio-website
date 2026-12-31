@@ -9,7 +9,8 @@ const rawPath = location.pathname.replace(/\/+$/, '') || '/';
 const isLegacyProjectRoute =
   rawPath.startsWith('/projects/') &&
   rawPath !== '/projects/optitriage' &&
-  rawPath !== '/projects/cityflow-command';
+  rawPath !== '/projects/cityflow-command' &&
+  rawPath !== '/projects/smart-classroom';
 
 const bootFallback = (
   <div
