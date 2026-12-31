@@ -62,7 +62,8 @@ export default function ParticleHeading({ id, name }: { id: string; name: string
     const words = text.current;
     const surface = canvas.current;
     const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    if (!heading || !words || !surface || motion.matches || introPlayed || document.hidden ||
+    const narrow = matchMedia('(max-width: 760px)');
+    if (!heading || !words || !surface || motion.matches || narrow.matches || introPlayed || document.hidden ||
         (location.hash && location.hash !== '#top')) return;
 
     const ctx = surface.getContext('2d', { willReadFrequently: true });

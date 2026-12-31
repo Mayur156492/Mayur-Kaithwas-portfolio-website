@@ -8,11 +8,77 @@
   --rail: clamp(20px, 5.5vw, 90px);
   --measure: 1440px;
   --ease: cubic-bezier(.22, .72, .16, 1);
-  background: var(--black);
+  background: #0c0c0b;
   color: var(--stone);
   color-scheme: dark;
   font: 400 17px / 1.55 var(--body);
   min-height: 100vh;
+  position: relative;
+}
+
+.stageForeground {
+  position: relative;
+  z-index: 1;
+}
+
+.hudTelemetry {
+  position: fixed;
+  z-index: 4;
+  inset: auto var(--rail) clamp(14px, 2.2vw, 26px);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  pointer-events: none;
+  font: 400 .68rem / 1.2 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--stone) 72%, transparent);
+}
+.hudCluster {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 10px;
+  background: rgb(12 12 11 / .62);
+  border: 1px solid color-mix(in srgb, var(--stone) 18%, transparent);
+  backdrop-filter: blur(8px);
+}
+.hudCrosshair {
+  width: 7px;
+  height: 7px;
+  position: relative;
+}
+.hudCrosshair::before,
+.hudCrosshair::after {
+  content: '';
+  position: absolute;
+  background: var(--brass);
+}
+.hudCrosshair::before { inset: 3px 0; }
+.hudCrosshair::after { inset: 0 3px; }
+.hudChamber { color: var(--stone); }
+.hudTrack {
+  width: 58px;
+  height: 1px;
+  background: color-mix(in srgb, var(--stone) 24%, transparent);
+  position: relative;
+  overflow: hidden;
+}
+.hudFill {
+  position: absolute;
+  inset: 0;
+  background: var(--brass);
+  transform-origin: left;
+  transform: scaleX(.02);
+}
+.hudMetric { color: var(--brass); }
+.hudCoords {
+  padding: 6px 10px;
+  background: rgb(12 12 11 / .58);
+  border: 1px solid color-mix(in srgb, var(--stone) 16%, transparent);
+  backdrop-filter: blur(8px);
+  color: color-mix(in srgb, var(--stone) 62%, transparent);
 }
 
 .page a { color: inherit; text-decoration: none; }
@@ -30,28 +96,32 @@
 }
 .skip:focus { transform: none; }
 
-.opening {
-  position: relative;
-  isolation: isolate;
-}
 .waveSheet {
   position: absolute;
   z-index: -2;
   inset: 0;
   pointer-events: none;
-  background:
-    radial-gradient(ellipse at 65% 25%, #3a3a3a, transparent 73%),
-    linear-gradient(145deg, var(--black), #252525 65%, var(--black));
+  background: radial-gradient(ellipse at 65% 25%, #2a2620, transparent 73%), #0c0c0b;
 }
 .waveSheet canvas { display: none; }
 .waveSheet canvas[data-ready] { display: block; width: 100%; height: 100%; }
+
+.opening {
+  position: relative;
+  isolation: isolate;
+  min-height: 100svh;
+  display: flex;
+  flex-direction: column;
+}
 .opening::before {
   content: '';
   position: absolute;
   z-index: -1;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(105deg, rgb(0 0 0 / .76), rgb(0 0 0 / .34) 65%, rgb(0 0 0 / .15));
+  background:
+    linear-gradient(100deg, rgb(12 12 11 / .82) 0%, rgb(12 12 11 / .46) 44%, rgb(12 12 11 / .08) 78%, transparent 100%),
+    linear-gradient(180deg, rgb(12 12 11 / .32) 0%, transparent 22%, transparent 82%, rgb(12 12 11 / .62) 100%);
 }
 .header, .hero, .content, .footerInner {
   width: min(100%, var(--measure));
@@ -103,12 +173,13 @@
 }
 
 .hero {
+  flex: 1;
   display: flex;
   flex-direction: column;
   align-items: flex-start;
   justify-content: center;
   gap: clamp(15px, 2.5vw, 32px);
-  min-height: clamp(490px, 74svh, 740px);
+  min-height: clamp(520px, 82svh, 820px);
   padding-block: clamp(50px, 8vw, 110px);
 }
 .welcome { color: var(--stone-inset); font-size: clamp(16px, 1.6vw, 22px); }
@@ -178,7 +249,23 @@
 .diagram { display: block; width: 100%; height: auto; }
 .networkPanel > .diagram { position: absolute; inset: 0; height: 100%; object-fit: contain; }
 
-.content { padding-block: clamp(48px, 8vw, 108px); }
+.content {
+  padding-block: clamp(56px, 8.5vw, 120px);
+  position: relative;
+}
+.content::before {
+  content: '';
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+}
+.about, .work, .indexSection {
+  position: relative;
+}
+.aboutCopy, .featureCopy, .indexLayout {
+  text-shadow: 0 1px 18px rgb(12 12 11 / .65);
+}
 :is(.content, .contactFooter) h2 {
   font: 400 clamp(43px, 6.4vw, 94px) / .97 var(--display);
   letter-spacing: -.06em;
@@ -338,7 +425,8 @@
 .footerCurtain {
   overflow: clip;
   border-block-start: 1px solid var(--line);
-  background: var(--black);
+  background: linear-gradient(180deg, rgb(12 12 11 / .74) 0%, rgb(12 12 11 / .92) 100%);
+  backdrop-filter: blur(4px);
 }
 .footerCurtain:focus-within .contactFooter { transform: none !important; }
 .footerInner {
@@ -405,6 +493,8 @@
 }
 
 @media (max-width: 760px) {
+  .hudCoords { display: none; }
+  .hudTelemetry { inset: auto var(--rail) 12px; }
   .header { min-height: 60px; }
   .hero { min-height: clamp(440px, 69svh, 650px); padding-block: 56px; }
   .heroTitle { font-size: clamp(54px, 13vw, 100px); }
