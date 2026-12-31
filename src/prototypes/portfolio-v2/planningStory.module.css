@@ -9,7 +9,9 @@
 .page h1 em {font-style:italic}
 .intro,.result {font-size:1rem;line-height:1.55;max-width:44ch}
 .source {font-size:.9rem;margin-top:14px;text-decoration:underline;text-underline-offset:4px}
-.page figure {position:relative;grid-column:2;grid-row:1 / 3;display:flex;flex-direction:column;justify-content:space-between;min-height:400px;overflow:hidden;margin:0;background:radial-gradient(ellipse at center,var(--charcoal),var(--ink) 74%);color:var(--stone);padding:clamp(14px,2vw,32px)}
+.page figure {position:relative;grid-column:2;grid-row:1 / 3;display:flex;flex-direction:column;justify-content:space-between;min-height:460px;overflow:hidden;margin:0;background:#11100e;border:1px solid var(--line);color:var(--stone);padding:clamp(14px,2vw,24px)}
+.page figure figcaption,.modelFoot {position:relative;z-index:2}
+.canvasStage {position:relative;display:grid;place-items:center;min-height:360px;flex:1;margin:10px -10px}
 .stage {position:relative;display:grid;place-items:center;min-height:260px;flex:1}
 .board {width:var(--site-size,min(65%,415px));aspect-ratio:1;position:relative;container-type:inline-size;transform-style:preserve-3d;transform:rotateX(var(--site-pitch, 55deg)) rotateZ(calc(var(--bearing) + var(--site-yaw, 0deg)));transition:transform .65s ease;background-color:var(--metal);background-image:repeating-linear-gradient(90deg,transparent 0 30%,var(--muted-ink) 30% 33%,transparent 33% 33.333%),repeating-linear-gradient(0deg,transparent 0 30%,var(--muted-ink) 30% 33%,transparent 33% 33.333%);border:3px solid var(--stone-inset);box-shadow:0 2px color-mix(in srgb, var(--metal) 88%, var(--ink)),0 5px color-mix(in srgb, var(--metal) 72%, var(--ink)),0 9px var(--muted-ink),0 20px 24px color-mix(in srgb, var(--black) 40%, transparent)}
 .building {position:absolute;transform-style:preserve-3d;--rise:var(--height);--roof:var(--stone);--wall:var(--metal)}

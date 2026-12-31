@@ -16,13 +16,17 @@ gsap.registerPlugin(ScrollTrigger);
 
 const PortfolioStage = lazy(() => import('./stage/PortfolioStage'));
 const StratumScene3D = lazy(() => import('./scenes/StratumScene3D'));
+const PunarnirmanScene3D = lazy(() => import('./scenes/PunarnirmanScene3D'));
 
 export default function HomepagePreview() {
   usePortfolioFonts();
   const page = useRef<HTMLDivElement>(null);
   const stratumChapter = useRef<HTMLDivElement>(null);
+  const planningChapter = useRef<HTMLDivElement>(null);
   const [networkReady, setNetworkReady] = useState(false);
+  const [planningReady, setPlanningReady] = useState(false);
   const [stratumVisible, setStratumVisible] = useState(false);
+  const [planningVisible, setPlanningVisible] = useState(false);
   const stratumScrollRef = useRef(0);
   const [use3D, setUse3D] = useState(true);
 
@@ -78,6 +82,22 @@ export default function HomepagePreview() {
       obs.disconnect();
       trigger.kill();
     };
+  }, [use3D]);
+
+  useEffect(() => {
+    const chapter = planningChapter.current;
+    if (!chapter || !use3D) return;
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setPlanningVisible(true);
+          obs.disconnect();
+        }
+      },
+      { rootMargin: '220px' },
+    );
+    obs.observe(chapter);
+    return () => obs.disconnect();
   }, [use3D]);
 
   return (
@@ -152,7 +172,7 @@ export default function HomepagePreview() {
                   </div>
                 </a>
               </div>
-              <div className={styles.chapter} data-feature-chapter data-scroll-reveal>
+              <div className={styles.chapter} ref={planningChapter} data-feature-chapter data-scroll-reveal>
                 <a
                   className={styles.feature}
                   href="/__portfolio-v2/punarnirman"
@@ -163,7 +183,18 @@ export default function HomepagePreview() {
                 >
                   <div id="planning-origin" data-planning-panel className={`${styles.featureVisual} ${styles.planningPanel}`} data-scroll-item>
                     <span className={styles.visualLabel}>Planning simulation</span>
-                    <PlanningSite delayed={false} angle={-35} />
+                    {!planningReady && <PlanningSite delayed={false} angle={-35} />}
+                    {use3D && planningVisible && (
+                      <Suspense fallback={null}>
+                        <PunarnirmanScene3D
+                          delayed={false}
+                          angle={-35}
+                          closeUp
+                          onReady={() => setPlanningReady(true)}
+                          fallback={<PlanningSite delayed={false} angle={-35} />}
+                        />
+                      </Suspense>
+                    )}
                   </div>
                   <div className={styles.featureCopy} data-scroll-item>
                     <div><h3 id="featured-planning">Punarnirman</h3><p id="planning-summary">What gets built first?</p></div>
