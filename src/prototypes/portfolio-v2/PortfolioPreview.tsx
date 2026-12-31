@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import CityFlowStory from './CityFlowStory';
+import CppDiagnosticStory from './CppDiagnosticStory';
 import HomepagePreview from './HomepagePreview';
 import OptiTriageStory from './OptiTriageStory';
 import PlanningStory from './PlanningStory';
@@ -20,6 +21,17 @@ const optitriage = '/optitriage';
 const cityflow = '/cityflow';
 const smartClassroom = '/smart-classroom';
 const pulseflow = '/pulseflow';
+const cppDiagnostic = '/cpp-diagnostic';
+
+const PROJECT_TRANSITION_KEYS: Record<string, string> = {
+  [stratum]: 'stratum',
+  [planning]: 'planning',
+  [optitriage]: 'optitriage',
+  [cityflow]: 'cityflow',
+  [smartClassroom]: 'smart-classroom',
+  [pulseflow]: 'pulseflow',
+  [cppDiagnostic]: 'cpp-diagnostic',
+};
 
 const ROUTE_TITLES: Record<string, string> = {
   [home]: 'Mayur Kaithwas — Intelligent Systems & Interactive Engineering',
@@ -29,6 +41,7 @@ const ROUTE_TITLES: Record<string, string> = {
   [cityflow]: 'CityFlow Command — AI Traffic & Emergency Routing | Mayur Kaithwas',
   [smartClassroom]: 'ESP32 Smart Classroom — Embedded Safety Hardware | Mayur Kaithwas',
   [pulseflow]: 'PulseFlow — Adaptive Priority Queue Benchmark | Mayur Kaithwas',
+  [cppDiagnostic]: 'C++ Diagnostic — Compiler AST Error Explanation | Mayur Kaithwas',
 };
 
 type WorkPosition = { scroll: number; project: string };
@@ -101,7 +114,7 @@ export default function PortfolioPreview() {
       return;
     }
     activeTransition.current?.skipTransition();
-    host.dataset.projectTransition = project === stratum ? 'stratum' : project === planning ? 'planning' : 'optitriage';
+    host.dataset.projectTransition = PROJECT_TRANSITION_KEYS[project] ?? 'stratum';
     changingPage.current = true;
     const transition = document.startViewTransition(() => {
       try {
@@ -163,15 +176,7 @@ export default function PortfolioPreview() {
       }
     }
 
-    if (
-      path === home &&
-      (next === stratum ||
-        next === planning ||
-        next === optitriage ||
-        next === cityflow ||
-        next === smartClassroom ||
-        next === pulseflow)
-    ) {
+    if (path === home && next in PROJECT_TRANSITION_KEYS) {
       event.preventDefault();
       if (changingPage.current) return;
       const work = { scroll: window.scrollY, project: next };
@@ -202,6 +207,7 @@ export default function PortfolioPreview() {
         : path === cityflow ? <CityFlowStory />
         : path === smartClassroom ? <SmartClassroomStory />
         : path === pulseflow ? <PulseFlowStory />
+        : path === cppDiagnostic ? <CppDiagnosticStory />
         : <HomepagePreview />}
     </div>
   );
