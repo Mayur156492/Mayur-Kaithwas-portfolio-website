@@ -8,6 +8,7 @@ const Preview = [
   '/__portfolio-v2',
   '/__portfolio-v2/stratum',
   '/__portfolio-v2/punarnirman',
+  '/__portfolio-v2/optitriage',
 ].includes(normalizedPathname)
   ? lazy(() => import('./prototypes/portfolio-v2/PortfolioPreview'))
   : null;

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type MouseEvent } from 'react';
 import { flushSync } from 'react-dom';
 import HomepagePreview from './HomepagePreview';
+import OptiTriageStory from './OptiTriageStory';
 import PlanningStory from './PlanningStory';
 import StratumStory from './StratumStory';
 import { paletteStyle } from './palette';
@@ -12,11 +13,13 @@ import './projectTransition.css';
 const home = '/__portfolio-v2';
 const stratum = home + '/stratum';
 const planning = home + '/punarnirman';
+const optitriage = home + '/optitriage';
 
 const ROUTE_TITLES: Record<string, string> = {
   [home]: 'Mayur Kaithwas — Intelligent Systems & Interactive Engineering',
   [stratum]: 'Stratum — Financial Network Evolution | Mayur Kaithwas',
   [planning]: 'Punarnirman — Phased Redevelopment Simulation | Mayur Kaithwas',
+  [optitriage]: 'OptiTriage — Edge rPPG & Clinical Triage | Mayur Kaithwas',
 };
 
 type WorkPosition = { scroll: number; project: string };
@@ -137,7 +140,7 @@ export default function PortfolioPreview() {
       }
     }
 
-    if (path === home && (next === stratum || next === planning)) {
+    if (path === home && (next === stratum || next === planning || next === optitriage)) {
       event.preventDefault();
       if (changingPage.current) return;
       const work = { scroll: window.scrollY, project: next };
@@ -146,7 +149,7 @@ export default function PortfolioPreview() {
         history.pushState({ fromWork: work }, '', link.href);
         show(next);
       });
-    } else if (path !== home && next === home && link.hash === '#work') {
+    } else if (path !== home && next === home && (link.hash === '#work' || link.hash === '#project-index')) {
       event.preventDefault();
       if (changingPage.current) return;
       const saved: PreviewHistory | null = history.state;
@@ -164,6 +167,7 @@ export default function PortfolioPreview() {
       <CursorReticle />
       {path === stratum ? <StratumStory initialSnapshot={visitedFromWork ? 1 : 0} />
         : path === planning ? <PlanningStory />
+        : path === optitriage ? <OptiTriageStory />
         : <HomepagePreview />}
     </div>
   );
