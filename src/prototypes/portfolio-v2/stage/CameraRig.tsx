@@ -23,7 +23,7 @@ export function CameraRig() {
           ]
         : [
             new THREE.Vector3(-0.65, 0.32, 8.6),   // Hero: monolith cleanly framed on right stage
-            new THREE.Vector3(-1.95, 1.55, 8.2),   // About: elevated exploded axonometric view
+            new THREE.Vector3(-1.35, 1.48, 7.6),   // About: heroically framed exploded view in open right window
             new THREE.Vector3(1.4, 0.45, 9.6),     // Selected Work: deep architectural backdrop
             new THREE.Vector3(-0.95, -0.45, 10.4), // Project Index: quiet monumental depth
             new THREE.Vector3(0.0, 0.18, 10.6),    // Contact Footer: calm centered distance
@@ -44,7 +44,7 @@ export function CameraRig() {
           ]
         : [
             new THREE.Vector3(-1.72, 0.02, 0),     // Offsets monolith decisively right so left H1 + CTA stay clear
-            new THREE.Vector3(0.55, 0.15, 0),      // Shifts monolith into center-right gap during About
+            new THREE.Vector3(-1.58, 0.12, 0),     // Keeps exploded monolith squarely in the unobstructed right stage of About
             new THREE.Vector3(0.0, -0.15, -0.6),
             new THREE.Vector3(0.3, -0.18, -0.6),
             new THREE.Vector3(0.0, 0.18, 0),

@@ -19,7 +19,6 @@ import styles from './homepage.module.css';
 gsap.registerPlugin(ScrollTrigger);
 
 const PortfolioStage = lazy(() => import('./stage/PortfolioStage'));
-const PortraitVitrine3D = lazy(() => import('./scenes/PortraitVitrine3D'));
 const StratumScene3D = lazy(() => import('./scenes/StratumScene3D'));
 const PunarnirmanScene3D = lazy(() => import('./scenes/PunarnirmanScene3D'));
 
@@ -198,21 +197,12 @@ export default function HomepagePreview() {
                 ))}
               </ul>
             </div>
-            <figure className={styles.portraitSpecimen} data-scroll-item>
-              <div className={styles.specimenHeader}>
-                <span>SUBJECT // MAYUR.K</span>
-                <span>SMOKED-GLASS VITRINE</span>
+            <div className={styles.aboutStageWindow} aria-hidden="true">
+              <div className={styles.stageCaption}>
+                <span>STRATA // EXPLODED AXONOMETRIC</span>
+                <span>07 LAYERS · REAL-TIME WEBGL</span>
               </div>
-              <div className={styles.specimenViewport} data-cursor="drag">
-                <Suspense fallback={null}>
-                  <PortraitVitrine3D src="/portrait.jpg" />
-                </Suspense>
-              </div>
-              <figcaption className={styles.specimenFooter}>
-                <span>HOVER TO ILLUMINATE · DRAG TO TILT</span>
-                <span>18.46°N 73.86°E</span>
-              </figcaption>
-            </figure>
+            </div>
           </section>
           <section id="work" className={styles.work} aria-labelledby="work-heading">
             <div className={styles.sectionHeader} data-scroll-reveal>
