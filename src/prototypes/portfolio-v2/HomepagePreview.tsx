@@ -9,6 +9,7 @@ import ProjectIndex from './ProjectIndex';
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { PlanningSite } from './PlanningSite';
 import { HudTelemetry } from './stage/HudTelemetry';
+import { CinematicPreloader } from './stage/CinematicPreloader';
 import { scrollStore } from './scrollStore';
 import { CONTACT_LINKS } from '../../config/contact';
 import styles from './homepage.module.css';
@@ -50,6 +51,7 @@ export default function HomepagePreview() {
   const [planningReady, setPlanningReady] = useState(false);
   const [stratumVisible, setStratumVisible] = useState(false);
   const [planningVisible, setPlanningVisible] = useState(false);
+  const [heroRevealed, setHeroRevealed] = useState(() => scrollStore.entered);
   const stratumScrollRef = useRef(0);
   const [use3D, setUse3D] = useState(true);
 
@@ -125,6 +127,7 @@ export default function HomepagePreview() {
 
   return (
     <div className={styles.page} id="top" ref={page}>
+      <CinematicPreloader onComplete={() => setHeroRevealed(true)} />
       <Suspense fallback={null}>
         <PortfolioStage />
       </Suspense>
@@ -146,7 +149,7 @@ export default function HomepagePreview() {
               <span className={styles.eyebrowDot} aria-hidden="true" />
               Systems &amp; Interactive Engineering · Pune, IN
             </p>
-            <ParticleHeading id="profile-name" name="Mayur Kaithwas" />
+            <ParticleHeading id="profile-name" name="Mayur Kaithwas" revealed={heroRevealed} />
             <div className={styles.heroIntro}>
               <p>I engineer deterministic simulations, browser-edge signal pipelines, and spatial interfaces that make complex systems inspectable.</p>
               <div className={styles.heroActions}>

@@ -26,6 +26,8 @@ export interface SpatialScrollState {
   hoveredIndexId: string | null;
   /** Whether the user prefers reduced motion */
   reducedMotion: boolean;
+  /** Whether the cinematic entrance preloader has completed (drives camera fly-in) */
+  entered: boolean;
 }
 
 export const scrollStore: SpatialScrollState = {
@@ -40,6 +42,7 @@ export const scrollStore: SpatialScrollState = {
   hoveredProject: null,
   hoveredIndexId: null,
   reducedMotion: false,
+  entered: false,
 };
 
 export function resetScrollStore() {

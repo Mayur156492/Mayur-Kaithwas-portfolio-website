@@ -62,10 +62,16 @@ export function CameraRig() {
   const targetPos = useRef(new THREE.Vector3());
   const targetLook = useRef(new THREE.Vector3());
   const pointerSmooth = useRef(new THREE.Vector2());
+  const flyIn = useRef(scrollStore.entered ? 1 : 0);
 
   useFrame((_state, rawDelta) => {
     const delta = Math.min(rawDelta, 0.05);
     const t = THREE.MathUtils.clamp(scrollStore.progress, 0, 1);
+
+    // Smooth camera fly-in out of deep obsidian fog when the preloader unlocks
+    const targetFly = scrollStore.entered ? 1 : 0;
+    flyIn.current = THREE.MathUtils.damp(flyIn.current, targetFly, 2.8, delta);
+    const flyOffset = 1 - flyIn.current;
 
     smoothProgress.current = THREE.MathUtils.damp(smoothProgress.current, t, 5.2, delta);
     pointerSmooth.current.x = THREE.MathUtils.damp(pointerSmooth.current.x, scrollStore.pointerX, 4.5, delta);
@@ -74,12 +80,12 @@ export function CameraRig() {
     posCurve.getPointAt(smoothProgress.current, targetPos.current);
     lookCurve.getPointAt(smoothProgress.current, targetLook.current);
 
-    // Subtle pointer parallax + Aristide velocity depth push
+    // Subtle pointer parallax + Aristide velocity depth push + entrance fly-in pullback
     const parallaxScale = isNarrow ? 0.22 : 0.62;
     const velocityPush = scrollStore.smoothVelocity * 0.45;
-    targetPos.current.x += pointerSmooth.current.x * parallaxScale;
-    targetPos.current.y += pointerSmooth.current.y * (parallaxScale * 0.55);
-    targetPos.current.z += Math.abs(velocityPush) * 0.55;
+    targetPos.current.x += pointerSmooth.current.x * parallaxScale - flyOffset * 0.6;
+    targetPos.current.y += pointerSmooth.current.y * (parallaxScale * 0.55) + flyOffset * 0.85;
+    targetPos.current.z += Math.abs(velocityPush) * 0.55 + flyOffset * 4.8;
 
     camera.position.x = THREE.MathUtils.damp(camera.position.x, targetPos.current.x, 5.5, delta);
     camera.position.y = THREE.MathUtils.damp(camera.position.y, targetPos.current.y, 5.5, delta);
