@@ -12,6 +12,7 @@ interface SmartClassroomVisualizationProps {
   onRequestStage?: (index: number) => void;
   interactive?: boolean;
   isReducedMotion?: boolean;
+  compactFooter?: boolean;
 }
 
 type HardwareModuleId = 'dht11' | 'ldr' | 'esp32' | 'buzzer' | 'l293d' | 'motor';

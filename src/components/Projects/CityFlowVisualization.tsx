@@ -12,6 +12,7 @@ interface CityFlowVisualizationProps {
   onRequestStage?: (index: number) => void;
   interactive?: boolean;
   isReducedMotion?: boolean;
+  compactFooter?: boolean;
 }
 
 interface VehicleSpec {

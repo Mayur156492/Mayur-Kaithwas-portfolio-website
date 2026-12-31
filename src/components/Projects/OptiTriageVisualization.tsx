@@ -12,6 +12,7 @@ interface OptiTriageVisualizationProps {
   onRequestStage?: (index: number) => void;
   interactive?: boolean;
   isReducedMotion?: boolean;
+  compactFooter?: boolean;
 }
 
 interface SimulatedCase {
