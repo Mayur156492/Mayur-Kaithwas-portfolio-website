@@ -10,19 +10,30 @@ import { usePortfolioFonts } from './usePortfolioFonts';
 import { PlanningSite } from './PlanningSite';
 import { HudTelemetry } from './stage/HudTelemetry';
 import { scrollStore } from './scrollStore';
-import type { createScene } from './scene';
 import styles from './homepage.module.css';
 
 gsap.registerPlugin(ScrollTrigger);
 
 const PortfolioStage = lazy(() => import('./stage/PortfolioStage'));
+const StratumScene3D = lazy(() => import('./scenes/StratumScene3D'));
 
 export default function HomepagePreview() {
   usePortfolioFonts();
   const page = useRef<HTMLDivElement>(null);
-  const networkViewport = useRef<HTMLDivElement>(null);
-  const networkController = useRef<ReturnType<typeof createScene> | null>(null);
+  const stratumChapter = useRef<HTMLDivElement>(null);
   const [networkReady, setNetworkReady] = useState(false);
+  const [stratumVisible, setStratumVisible] = useState(false);
+  const stratumScrollRef = useRef(0);
+  const [use3D, setUse3D] = useState(true);
+
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const schematic = new URLSearchParams(location.search).has('schematic');
+    const sync = () => setUse3D(!motion.matches && !schematic);
+    sync();
+    motion.addEventListener('change', sync);
+    return () => motion.removeEventListener('change', sync);
+  }, []);
 
   useEffect(() => {
     const root = page.current;
@@ -43,52 +54,31 @@ export default function HomepagePreview() {
   }, []);
 
   useEffect(() => {
-    const host = networkViewport.current;
-    const chapter = host?.closest('[data-feature-chapter]');
-    if (!host || !chapter || new URLSearchParams(location.search).has('schematic')) return;
-    const media = gsap.matchMedia();
-    media.add('(prefers-reduced-motion: no-preference)', () => {
-      let cancelled = false;
-      let scroll: ScrollTrigger | undefined;
-      const dispose = () => {
-        scroll?.kill();
-        networkController.current?.dispose();
-        networkController.current = null;
-      };
-      const observer = new IntersectionObserver(async ([entry]) => {
-        if (!entry.isIntersecting) return;
-        observer.disconnect();
-        try {
-          const { createScene } = await import('./scene');
-          if (cancelled) return;
-          const scene = createScene(host, () => {
-            dispose();
-            setNetworkReady(false);
-          }, undefined, { closeUp: true, onFirstFrame: () => setNetworkReady(true) });
-          networkController.current = scene;
-          scene.snapshot(1);
-          scroll = ScrollTrigger.create({
-            trigger: chapter,
-            start: 'top bottom',
-            end: 'top top',
-            onUpdate: ({ progress }) => scene.scroll(progress * .48),
-            onRefresh: ({ progress }) => scene.scroll(progress * .48),
-          });
-        } catch {
-          dispose();
-          setNetworkReady(false);
+    const chapter = stratumChapter.current;
+    if (!chapter || !use3D) return;
+    const obs = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) {
+          setStratumVisible(true);
+          obs.disconnect();
         }
-      }, { rootMargin: '160px' });
-      observer.observe(host);
-      return () => {
-        cancelled = true;
-        observer.disconnect();
-        dispose();
-        setNetworkReady(false);
-      };
+      },
+      { rootMargin: '220px' },
+    );
+    obs.observe(chapter);
+
+    const trigger = ScrollTrigger.create({
+      trigger: chapter,
+      start: 'top bottom',
+      end: 'bottom top',
+      onUpdate: ({ progress }) => { stratumScrollRef.current = progress * 0.55; },
     });
-    return () => media.revert();
-  }, []);
+
+    return () => {
+      obs.disconnect();
+      trigger.kill();
+    };
+  }, [use3D]);
 
   return (
     <div className={styles.page} id="top" ref={page}>
@@ -132,7 +122,7 @@ export default function HomepagePreview() {
               <a className={styles.textLink} href="#project-index" data-scroll-item>Project index <ArrowDown aria-hidden="true" size={15} /></a>
             </div>
             <div className={styles.features}>
-              <div className={styles.chapter} data-feature-chapter data-scroll-reveal>
+              <div className={styles.chapter} ref={stratumChapter} data-feature-chapter data-scroll-reveal>
                 <a
                   className={styles.feature}
                   href="/__portfolio-v2/stratum"
@@ -144,7 +134,17 @@ export default function HomepagePreview() {
                   <div className={`${styles.featureVisual} ${styles.networkPanel}`} data-stratum-panel data-scroll-item data-network-renderer={networkReady ? '3d' : 'diagram'}>
                     <span className={styles.visualLabel}>Network analysis</span>
                     {!networkReady && <Diagram snapshot={1} />}
-                    <div ref={networkViewport} className={styles.viewport} />
+                    {use3D && stratumVisible && (
+                      <Suspense fallback={null}>
+                        <StratumScene3D
+                          snapshot={1}
+                          scrollProgress={stratumScrollRef}
+                          closeUp
+                          onReady={() => setNetworkReady(true)}
+                          fallback={<Diagram snapshot={1} />}
+                        />
+                      </Suspense>
+                    )}
                   </div>
                   <div className={styles.featureCopy} data-scroll-item>
                     <div><h3 id="featured-stratum">Stratum</h3><p id="stratum-summary">How does one transaction change a network?</p></div>

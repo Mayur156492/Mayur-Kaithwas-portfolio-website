@@ -1,17 +1,17 @@
 import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { Diagram } from './StratumDiagram';
 import { changedNodes, connections, newConnection } from './network';
-import type { createScene } from './scene';
 import { usePortfolioFonts } from './usePortfolioFonts';
+import { getLenis } from './useSmoothScroll';
 import common from './homepage.module.css';
 import styles from './stratumStory.module.css';
 
-const WaveSheetBackground = lazy(() => import('./WaveSheetBackground'));
+const StratumScene3D = lazy(() => import('./scenes/StratumScene3D'));
 
 const chapters = [
   { id: 'question', nav: 'Question', title: 'A network is a moment in time.', camera: 0 },
-  { id: 'simulation', nav: 'Simulate', title: 'Build an example with a known answer.', camera: .28 },
-  { id: 'inspection', nav: 'Inspect', title: 'Follow the new connection.', camera: .64 },
+  { id: 'simulation', nav: 'Simulate', title: 'Build an example with a known answer.', camera: 0.3 },
+  { id: 'inspection', nav: 'Inspect', title: 'Follow the new connection.', camera: 0.66 },
   { id: 'verification', nav: 'Verify', title: 'Make each result checkable.', camera: 1 },
 ] as const;
 
@@ -22,13 +22,24 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
   usePortfolioFonts();
   const [chapter, setChapter] = useState(0);
   const [snapshot, setSnapshot] = useState(initialSnapshot);
-  const selectedSnapshot = useRef(initialSnapshot);
   const [inspected, setInspected] = useState<number | null>(null);
   const [ready, setReady] = useState(false);
+  const [use3D, setUse3D] = useState(true);
   const container = useRef<HTMLDivElement>(null);
-  const viewport = useRef<HTMLDivElement>(null);
-  const controller = useRef<ReturnType<typeof createScene> | null>(null);
   const inInspection = chapter === 2;
+
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const schematic = new URLSearchParams(location.search).has('schematic');
+    const syncMode = () => {
+      const enabled = !motion.matches && !schematic;
+      setUse3D(enabled);
+      if (!enabled) setReady(false);
+    };
+    syncMode();
+    motion.addEventListener('change', syncMode);
+    return () => motion.removeEventListener('change', syncMode);
+  }, []);
 
   useEffect(() => {
     const panel = container.current;
@@ -37,7 +48,7 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
     let frame = 0;
     function sync() {
       frame = 0;
-      const line = innerHeight * (innerWidth <= 780 ? .72 : .42);
+      const line = innerHeight * (innerWidth <= 780 ? 0.72 : 0.42);
       let current = 0;
       sections.forEach((section, index) => {
         if (section.getBoundingClientRect().top <= line) current = index;
@@ -69,49 +80,9 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
     };
   }, []);
 
-  useEffect(() => {
-    const motion = matchMedia('(prefers-reduced-motion: reduce)');
-    let generation = 0;
-    const removeScene = () => {
-      controller.current?.dispose();
-      controller.current = null;
-    };
-    const init = async () => {
-      const current = ++generation;
-      removeScene();
-      setReady(false);
-      if (motion.matches || new URLSearchParams(location.search).has('schematic')) return;
-      try {
-        const factory = await import('./scene');
-        if (generation !== current || !viewport.current) return;
-        controller.current = factory.createScene(viewport.current, () => {
-          removeScene();
-          setReady(false);
-        }, { onInspect: setInspected }, { onFirstFrame: () => setReady(true) });
-        controller.current.snapshot(selectedSnapshot.current);
-      } catch {
-        removeScene();
-        setReady(false);
-      }
-    };
-    void init();
-    motion.addEventListener('change', init);
-    return () => {
-      generation++;
-      motion.removeEventListener('change', init);
-      removeScene();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!ready) return;
-    controller.current?.scroll(chapters[chapter].camera);
-    controller.current?.snapshot(snapshot);
-    controller.current?.inspect(inInspection ? inspected : null);
-  }, [ready, chapter, snapshot, inInspection, inspected]);
-
   const links = connections.filter(([a, b], index) => (a === inspected || b === inspected) && (snapshot || index !== newConnection));
   const newLink = snapshot === 1 && (inspected === 8 || inspected === 10);
+
   function openChapter(event: MouseEvent<HTMLAnchorElement>) {
     if (event.metaKey || event.altKey || event.ctrlKey || event.shiftKey) return;
     const hash = event.currentTarget.hash;
@@ -120,8 +91,13 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
     event.preventDefault();
     if (location.hash !== hash) history.pushState(history.state, '', hash);
     target.focus({ preventScroll: true });
-    const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
-    target.scrollIntoView({ block: 'start', behavior: reduced ? 'instant' : 'smooth' });
+    const lenis = getLenis();
+    if (lenis) {
+      lenis.scrollTo(target, { offset: -90, duration: 1.05 });
+    } else {
+      const reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+      target.scrollIntoView({ block: 'start', behavior: reduced ? 'instant' : 'smooth' });
+    }
   }
 
   return (
@@ -148,14 +124,23 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
             </nav>
             <figure className={styles.figure}>
               <div className={styles.canvas} data-stratum-panel data-stratum-renderer={ready ? '3d' : 'diagram'}>
-                <Suspense fallback={<div className={common.waveSheet} aria-hidden="true" />}>
-                  <WaveSheetBackground className={common.waveSheet} />
-                </Suspense>
                 {!ready && <Diagram snapshot={snapshot} inspected={inInspection ? inspected : null} />}
-                <div ref={viewport} className={common.viewport} />
+                {use3D && (
+                  <Suspense fallback={null}>
+                    <StratumScene3D
+                      snapshot={snapshot}
+                      scrollProgress={chapters[chapter].camera}
+                      inspected={inInspection ? inspected : null}
+                      interactive
+                      onInspect={setInspected}
+                      onReady={() => setReady(true)}
+                      fallback={<Diagram snapshot={snapshot} inspected={inInspection ? inspected : null} />}
+                    />
+                  </Suspense>
+                )}
               </div>
               <figcaption className={styles.caption}>
-                <span>Snapshot 0{snapshot + 1}</span><span>Fictional network</span>
+                <span>Snapshot 0{snapshot + 1} · Drag to orbit</span><span>Fictional network</span>
               </figcaption>
             </figure>
           </div>
@@ -172,18 +157,23 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
                   <p>I built seeded generators for synthetic accounts and transactions. A fixed seed let us replay a scenario and check what the analysis reported against the changes we had deliberately introduced.</p>
                   <p>This simplified scenario adds exactly one connection, between accounts I and K.</p>
                   <div className={styles.controls} role="group" aria-label="Transaction snapshots">
-                    {[0, 1].map(value => <button key={value} type="button" aria-pressed={snapshot === value} onClick={() => {
-                      selectedSnapshot.current = value;
-                      setSnapshot(value);
-                    }}>Snapshot 0{value + 1}</button>)}
+                    {[0, 1].map(value => (
+                      <button key={value} type="button" aria-pressed={snapshot === value} onClick={() => setSnapshot(value)}>
+                        Snapshot 0{value + 1}
+                      </button>
+                    ))}
                   </div>
                   <p role="status" className={styles.note}>{snapshot ? 'I ↔ K added. The surrounding cluster is highlighted.' : 'Baseline shown. I and K have no direct connection.'}</p>
                 </>}
                 {index === 2 && <>
                   <p>A new connection can change the structure around several accounts. My work included account-role assessment, network fingerprints, and analysis of how relationships evolve between snapshots.</p>
-                  <p>{ready ? 'Pick a node in the scene or select an account below to inspect its connections.' : 'Select an account below to inspect its connections in the diagram.'}</p>
+                  <p>{ready ? 'Hover or click any node in the 3D scene—or drag to orbit—to inspect its connections.' : 'Select an account below to inspect its connections in the diagram.'}</p>
                   <div className={styles.controls} role="group" aria-label="Inspect a fictional account">
-                    {inspectable.map(node => <button key={node} type="button" aria-pressed={inspected === node} onClick={() => setInspected(node)}>Account {account(node)}</button>)}
+                    {inspectable.map(node => (
+                      <button key={node} type="button" aria-pressed={inspected === node} onClick={() => setInspected(node)}>
+                        Account {account(node)}
+                      </button>
+                    ))}
                   </div>
                   <p role="status" className={styles.note}>
                     {inspected === null ? 'Choose an account to see its direct connections.' : `Account ${account(inspected)} · ${links.length} direct connections. ${newLink ? 'The new I ↔ K link ends here.' : changedNodes.has(inspected) ? 'This account sits in the surrounding cluster.' : 'Its direct connections stay the same in this example.'}`}
