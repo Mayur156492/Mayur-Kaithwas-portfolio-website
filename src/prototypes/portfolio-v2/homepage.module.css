@@ -184,6 +184,25 @@
   background: rgb(12 12 11 / .68);
   border: 1px solid color-mix(in srgb, var(--stone) 16%, transparent);
   backdrop-filter: blur(8px);
+  pointer-events: auto;
+}
+.hudAction {
+  margin-left: 4px;
+  padding: 3px 7px;
+  border: 1px solid color-mix(in srgb, var(--brass) 52%, transparent);
+  background: transparent;
+  color: var(--brass);
+  font: inherit;
+  font-size: .6rem;
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  cursor: pointer;
+  transition: background-color 150ms ease-out, color 150ms ease-out;
+}
+.hudAction:hover,
+.hudAction[aria-pressed='true'] {
+  background: var(--brass);
+  color: var(--black);
 }
 .hudCrosshair {
   width: 7px;

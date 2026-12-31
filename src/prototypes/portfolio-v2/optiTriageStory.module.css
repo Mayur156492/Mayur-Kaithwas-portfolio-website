@@ -176,9 +176,15 @@
 .chamberHeader { border-bottom: 1px solid var(--line); }
 .chamberFoot { border-top: 1px solid var(--line); }
 
+.meshWrap {
+  position: relative;
+  height: clamp(230px, 31svh, 300px);
+  width: 100%;
+  border-bottom: 1px solid var(--line);
+}
 .canvasWrap {
   position: relative;
-  height: clamp(320px, 46svh, 460px);
+  height: clamp(220px, 28svh, 280px);
   width: 100%;
 }
 

@@ -1,9 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { ArrowLeft } from 'lucide-react';
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { SoundToggle } from './audio/SoundToggle';
 import { soundEngine } from './audio/soundEngine';
 import s from './optiTriageStory.module.css';
+
+const OptiTriageScene3D = lazy(() => import('./scenes/OptiTriageScene3D'));
 
 const PIPELINE = [
   {
@@ -165,10 +167,19 @@ function SignalOscilloscope({ noisy, activeStage }: { noisy: boolean; activeStag
   return <canvas ref={canvasRef} style={{ width: '100%', height: '100%', display: 'block' }} />;
 }
 
-export default function OptiTriageStory({ homeHref = '/__portfolio-v2#project-index' }: { homeHref?: string }) {
+export default function OptiTriageStory({ homeHref = '/#project-index' }: { homeHref?: string }) {
   usePortfolioFonts();
   const [noisy, setNoisy] = useState(false);
   const [stage, setStage] = useState(3);
+  const [use3D, setUse3D] = useState(true);
+
+  useEffect(() => {
+    const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const sync = () => setUse3D(!motion.matches);
+    sync();
+    motion.addEventListener('change', sync);
+    return () => motion.removeEventListener('change', sync);
+  }, []);
 
   return (
     <main className={s.page}>
@@ -239,9 +250,16 @@ export default function OptiTriageStory({ homeHref = '/__portfolio-v2#project-in
 
         <figure className={s.chamber}>
           <figcaption className={s.chamberHeader}>
-            <span>LIVE EDGE TELEMETRY</span>
+            <span>3D FACIAL ROI MESH &amp; LIVE CHROM TELEMETRY</span>
             <span style={{ color: 'var(--brass)' }}>{noisy ? 'SQI GATE // WITHHELD' : 'SQI GATE // LOCKED'}</span>
           </figcaption>
+          {use3D && (
+            <div className={s.meshWrap}>
+              <Suspense fallback={null}>
+                <OptiTriageScene3D noisy={noisy} activeStage={stage} />
+              </Suspense>
+            </div>
+          )}
           <div className={s.canvasWrap}>
             <SignalOscilloscope noisy={noisy} activeStage={stage} />
           </div>

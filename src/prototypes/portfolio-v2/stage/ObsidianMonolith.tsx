@@ -210,9 +210,10 @@ export function ObsidianMonolith() {
     const progress = THREE.MathUtils.clamp(scrollStore.progress, 0, 1);
     smoothScroll.current = THREE.MathUtils.damp(smoothScroll.current, progress, 4.5, delta);
 
-    // Explode the architectural strata during About & Selected Work, plus subtle magnetic pointer breath
+    // Explode the architectural strata during About & Selected Work, manual HUD toggle, or pointer energy
     const scrollExplode = Math.sin(THREE.MathUtils.clamp(smoothScroll.current * 1.45, 0, 1) * Math.PI);
-    const targetExplode = scrollExplode * 0.72 + scrollStore.pointerEnergy * 0.16;
+    const manualBoost = scrollStore.manualExplode ? 0.92 : 0;
+    const targetExplode = Math.max(scrollExplode * 0.72, manualBoost) + scrollStore.pointerEnergy * 0.16;
     smoothExplode.current = THREE.MathUtils.damp(smoothExplode.current, targetExplode, 4.2, delta);
 
     const projectBoost = scrollStore.hoveredProject ? 1 : 0;
@@ -220,9 +221,18 @@ export function ObsidianMonolith() {
 
     const root = rootRef.current;
     if (root) {
-      // Gentle monumental rotation driven by time + scroll progression
-      const targetRotY = t * 0.11 + smoothScroll.current * Math.PI * 1.65 + scrollStore.pointerX * 0.28;
-      const targetRotX = 0.26 + Math.sin(t * 0.35) * 0.045 - scrollStore.pointerY * 0.18 + scrollStore.smoothVelocity * 0.14;
+      // Gentle monumental rotation driven by time + scroll progression + direct hero drag-orbit
+      const targetRotY =
+        t * 0.11 +
+        smoothScroll.current * Math.PI * 1.65 +
+        scrollStore.pointerX * 0.28 +
+        scrollStore.heroOrbitYaw;
+      const targetRotX =
+        0.26 +
+        Math.sin(t * 0.35) * 0.045 -
+        scrollStore.pointerY * 0.18 +
+        scrollStore.smoothVelocity * 0.14 +
+        scrollStore.heroOrbitPitch;
       const targetRotZ = -0.14 + smoothScroll.current * 0.22;
 
       root.rotation.y = THREE.MathUtils.damp(root.rotation.y, targetRotY, 4.5, delta);

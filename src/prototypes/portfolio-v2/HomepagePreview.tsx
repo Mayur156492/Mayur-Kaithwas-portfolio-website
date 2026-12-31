@@ -53,6 +53,7 @@ export default function HomepagePreview() {
   const [stratumVisible, setStratumVisible] = useState(false);
   const [planningVisible, setPlanningVisible] = useState(false);
   const [heroRevealed, setHeroRevealed] = useState(() => scrollStore.entered);
+  const heroDragRef = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 });
   const stratumScrollRef = useRef(0);
   const [use3D, setUse3D] = useState(true);
 
@@ -146,7 +147,25 @@ export default function HomepagePreview() {
 
       <div className={styles.stageForeground}>
         <a className={styles.skip} href="#work">Skip to selected work</a>
-        <section className={styles.opening} aria-labelledby="profile-name">
+        <section
+          className={styles.opening}
+          aria-labelledby="profile-name"
+          onPointerDown={(e) => {
+            if (e.button !== 0 || (e.target as Element).closest('a, button')) return;
+            heroDragRef.current = { active: true, x: e.clientX, y: e.clientY };
+          }}
+          onPointerMove={(e) => {
+            if (!heroDragRef.current.active) return;
+            const dx = e.clientX - heroDragRef.current.x;
+            const dy = e.clientY - heroDragRef.current.y;
+            heroDragRef.current.x = e.clientX;
+            heroDragRef.current.y = e.clientY;
+            scrollStore.heroOrbitYaw += dx * 0.0075;
+            scrollStore.heroOrbitPitch = Math.max(-0.48, Math.min(0.48, scrollStore.heroOrbitPitch + dy * 0.0055));
+          }}
+          onPointerUp={() => { heroDragRef.current.active = false; }}
+          onPointerLeave={() => { heroDragRef.current.active = false; }}
+        >
           <header className={styles.header}>
             <a href="#top" className={styles.signature}>Mayur Kaithwas</a>
             <nav aria-label="Main navigation">

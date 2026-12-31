@@ -28,6 +28,11 @@ export interface SpatialScrollState {
   reducedMotion: boolean;
   /** Whether the cinematic entrance preloader has completed (drives camera fly-in) */
   entered: boolean;
+  /** Manual Hero Monolith explode toggle from HUD */
+  manualExplode: boolean;
+  /** Interactive Hero drag-orbit offset */
+  heroOrbitYaw: number;
+  heroOrbitPitch: number;
 }
 
 export const scrollStore: SpatialScrollState = {
@@ -43,6 +48,9 @@ export const scrollStore: SpatialScrollState = {
   hoveredIndexId: null,
   reducedMotion: false,
   entered: false,
+  manualExplode: false,
+  heroOrbitYaw: 0,
+  heroOrbitPitch: 0,
 };
 
 export function resetScrollStore() {

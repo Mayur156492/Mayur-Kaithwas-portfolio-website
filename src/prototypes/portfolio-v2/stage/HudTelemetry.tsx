@@ -1,5 +1,6 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { scrollStore, type ChamberId } from '../scrollStore';
+import { soundEngine } from '../audio/soundEngine';
 import styles from '../homepage.module.css';
 
 const CHAMBER_LABELS: Record<ChamberId, string> = {
@@ -11,15 +12,15 @@ const CHAMBER_LABELS: Record<ChamberId, string> = {
 };
 
 /**
- * Igloo-inspired precision technical corner telemetry HUD.
- * Mutates DOM text/transforms directly via RAF so it runs at 60fps
- * with zero React re-renders.
+ * Igloo-inspired precision technical corner telemetry HUD with interactive
+ * monolith strata explode/reset control.
  */
 export function HudTelemetry() {
   const chamberRef = useRef<HTMLSpanElement>(null);
   const pctRef = useRef<HTMLSpanElement>(null);
   const fillRef = useRef<HTMLSpanElement>(null);
   const coordRef = useRef<HTMLSpanElement>(null);
+  const [exploded, setExploded] = useState(() => scrollStore.manualExplode);
 
   useEffect(() => {
     let raf = 0;
@@ -46,17 +47,37 @@ export function HudTelemetry() {
     return () => cancelAnimationFrame(raf);
   }, []);
 
+  const toggleExplode = () => {
+    const next = !exploded;
+    scrollStore.manualExplode = next;
+    if (!next) {
+      scrollStore.heroOrbitYaw = 0;
+      scrollStore.heroOrbitPitch = 0;
+    }
+    setExploded(next);
+    soundEngine.playToggle(next);
+  };
+
   return (
-    <aside className={styles.hudTelemetry} aria-hidden="true">
+    <aside className={styles.hudTelemetry} aria-label="Stage telemetry and controls">
       <div className={styles.hudCluster}>
-        <span className={styles.hudCrosshair} />
+        <span className={styles.hudCrosshair} aria-hidden="true" />
         <span ref={chamberRef} className={styles.hudChamber}>01 // MONOLITH</span>
-        <span className={styles.hudTrack}>
+        <span className={styles.hudTrack} aria-hidden="true">
           <span ref={fillRef} className={styles.hudFill} />
         </span>
         <span ref={pctRef} className={styles.hudMetric}>000%</span>
+        <button
+          type="button"
+          className={styles.hudAction}
+          aria-pressed={exploded}
+          data-cursor="magnetic"
+          onClick={toggleExplode}
+        >
+          {exploded ? 'COLLAPSE' : 'EXPLODE'}
+        </button>
       </div>
-      <div className={styles.hudCoords}>
+      <div className={styles.hudCoords} aria-hidden="true">
         <span ref={coordRef}>VEC +0.00 / +0.00 · VEL 0.00</span>
       </div>
     </aside>
