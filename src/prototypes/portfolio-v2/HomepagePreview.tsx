@@ -10,6 +10,7 @@ import { PlanningSite } from './PlanningSite';
 import { CinematicPreloader } from './stage/CinematicPreloader';
 import { SoundToggle } from './audio/SoundToggle';
 import { soundEngine } from './audio/soundEngine';
+import { BrandMark } from './BrandMark';
 import { scrollStore } from './scrollStore';
 import { getLenis } from './useSmoothScroll';
 import { preloadPbrTextures } from './stage/usePbrTextures';
@@ -586,6 +587,25 @@ export default function HomepagePreview() {
       </Suspense>
 
       <div className={styles.stageForeground}>
+        <a
+          href="#top"
+          className={styles.floatingBrand}
+          aria-label="Back to top"
+          title="Back to top"
+          data-cursor="magnetic"
+          onClick={(e) => {
+            e.preventDefault();
+            soundEngine.playTick();
+            const lenis = getLenis();
+            if (lenis) {
+              lenis.scrollTo(0, { duration: 1.05 });
+            } else {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }}
+        >
+          <BrandMark size={26} />
+        </a>
         {use3D && (
           <Suspense fallback={null}>
             <ExhibitReelCanvas
@@ -623,7 +643,6 @@ export default function HomepagePreview() {
           onPointerLeave={() => { heroDragRef.current.active = false; }}
         >
           <header className={styles.header}>
-            <a href="#top" className={styles.signature}>Mayur Kaithwas</a>
             <nav aria-label="Main navigation">
               <a className={styles.textLink} href="#about" onPointerEnter={() => soundEngine.playTick()}>About</a>
               <a className={styles.textLink} href="#work" onPointerEnter={() => soundEngine.playTick()}>Work</a>
