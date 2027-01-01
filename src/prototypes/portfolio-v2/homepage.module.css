@@ -581,29 +581,123 @@
   color: var(--black);
   font-weight: 600;
 }
-.features {
+.reelShell {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: clamp(26px, 4vw, 62px);
+  grid-template-columns: 232px minmax(0, 860px);
+  justify-content: center;
   align-items: start;
+  gap: clamp(24px, 4vw, 64px);
+  position: relative;
 }
-.chapter:nth-child(even) { margin-block-start: clamp(24px, 4.8vw, 72px); }
-.chapterWide {
-  grid-column: 1 / -1;
-  margin-block-start: clamp(6px, 1.5vw, 22px) !important;
+.reelRail {
+  position: sticky;
+  top: 28vh;
+  align-self: start;
+}
+.reelRailInner {
+  display: grid;
+  gap: 12px;
+  padding: 16px 14px;
+  border-left: 1px solid var(--line);
+  background: rgb(12 12 11 / .58);
+  backdrop-filter: blur(6px);
+}
+.reelCounter {
+  font: 400 1.45rem / 1 var(--display);
+  letter-spacing: -.03em;
+  color: var(--stone);
+  font-variant-numeric: tabular-nums;
+}
+.reelCounter span:first-child { color: var(--brass); }
+.reelActiveLabel {
+  font: 400 .66rem / 1.3 var(--mono);
+  letter-spacing: .12em;
+  text-transform: uppercase;
+  color: color-mix(in srgb, var(--stone) 62%, transparent);
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line);
+}
+.reelDots {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 4px;
+}
+.reelDotBtn {
+  width: 100%;
+  display: grid;
+  grid-template-columns: 14px 22px minmax(0, 1fr);
+  align-items: center;
+  gap: 8px;
+  padding: 6px 4px;
+  border: 0;
+  background: transparent;
+  color: color-mix(in srgb, var(--stone) 48%, transparent);
+  text-align: left;
+  cursor: pointer;
+  transition: color 180ms ease-out;
+}
+.reelDotBtn:hover {
+  color: var(--stone);
+}
+.reelDotBtn[aria-current='step'] {
+  color: var(--stone);
+}
+.reelDotTick {
+  display: block;
+  width: 6px;
+  height: 1px;
+  background: currentColor;
+  transition: width 220ms var(--ease), background-color 220ms var(--ease);
+}
+.reelDotBtn[aria-current='step'] .reelDotTick {
+  width: 14px;
+  height: 2px;
+  background: var(--brass);
+}
+.reelDotCode {
+  font: 400 .66rem / 1 var(--mono);
+  letter-spacing: .08em;
+  color: color-mix(in srgb, var(--brass) 75%, transparent);
+}
+.reelDotBtn[aria-current='step'] .reelDotCode {
+  color: var(--brass);
+}
+.reelDotName {
+  font: 500 .78rem / 1.2 var(--body);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.reelStream {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: clamp(32px, 5.5vh, 64px);
+  padding-block: clamp(28px, 6vh, 72px) clamp(56px, 11vh, 128px);
+}
+.reelSlot {
+  position: relative;
+}
+.reelFrame {
+  will-change: transform, filter, opacity;
+  transform-origin: center center;
 }
 .feature { display: block; touch-action: manipulation; }
 .featureVisual {
   position: relative;
   display: grid;
-  aspect-ratio: 4 / 3;
+  aspect-ratio: 16 / 9.6;
   overflow: clip;
   isolation: isolate;
   border: 1px solid var(--line);
   background: #11100e;
+  transition: border-color 260ms ease-out, box-shadow 260ms ease-out;
 }
-.featureVisualWide {
-  aspect-ratio: 16 / 7.6;
+.reelFrame[data-focused='true'] .featureVisual {
+  border-color: color-mix(in srgb, var(--brass) 64%, var(--line));
+  box-shadow: 0 28px 70px rgb(0 0 0 / .62), 0 0 0 1px color-mix(in srgb, var(--brass) 22%, transparent);
 }
 .stageVeil {
   position: absolute;
@@ -932,6 +1026,15 @@
   to { transform: none; opacity: 1; }
 }
 
+@media (max-width: 1120px) {
+  .reelShell {
+    grid-template-columns: minmax(0, 860px);
+  }
+  .reelRail {
+    display: none;
+  }
+}
+
 @media (max-width: 760px) {
   .hudCoords { display: none; }
   .hudTelemetry { inset: auto var(--rail) 10px; }
@@ -950,10 +1053,9 @@
   .disciplineRow { grid-template-columns: 28px minmax(0, 1fr); }
   .disciplineStack { grid-column: 2; text-align: left; white-space: normal; }
   .aboutStageWindow { display: none; }
-  .features, .indexLayout { grid-template-columns: minmax(0, 1fr); }
-  .features { gap: 28px; }
-  .chapter:nth-child(even) { margin: 0; }
-  .featureVisualWide { aspect-ratio: 4 / 3; }
+  .indexLayout { grid-template-columns: minmax(0, 1fr); }
+  .reelStream { gap: 28px; padding-block: 18px 48px; }
+  .featureVisual { aspect-ratio: 4 / 3; }
   .featureCopy { padding-block: 12px; }
   .indexPreview { display: none; }
   .indexRow { padding-inline-end: 5px; }

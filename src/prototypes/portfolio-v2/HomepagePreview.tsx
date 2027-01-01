@@ -1,4 +1,4 @@
-import { lazy, Suspense, useEffect, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowDown, ArrowRight, ArrowUpRight } from 'lucide-react';
@@ -13,6 +13,7 @@ import { SoundToggle } from './audio/SoundToggle';
 import { soundEngine } from './audio/soundEngine';
 import { scrollStore } from './scrollStore';
 import { useViewport3D } from './useViewport3D';
+import { getLenis } from './useSmoothScroll';
 import { CONTACT_LINKS } from '../../config/contact';
 import styles from './homepage.module.css';
 
@@ -146,17 +147,25 @@ const DISCIPLINES = [
 
 function ExhibitCard({
   exhibit,
+  index,
+  isFocused,
   use3D,
-  wide,
   stratumScrollRef,
+  registerSlot,
+  registerFrame,
+  onFocusRequest,
 }: {
   exhibit: ExhibitSpec;
+  index: number;
+  isFocused: boolean;
   use3D: boolean;
-  wide: boolean;
   stratumScrollRef: React.RefObject<number>;
+  registerSlot: (index: number, el: HTMLDivElement | null) => void;
+  registerFrame: (index: number, el: HTMLDivElement | null) => void;
+  onFocusRequest: (index: number) => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const mounted = useViewport3D(cardRef, use3D, '80px', '180px');
+  const mounted = useViewport3D(cardRef, use3D, '260px', '520px');
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -178,6 +187,32 @@ function ExhibitCard({
     });
     return () => trigger.kill();
   }, [exhibit.id, stratumScrollRef, use3D]);
+
+  const setSlotNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      (cardRef as React.MutableRefObject<HTMLDivElement | null>).current = node;
+      registerSlot(index, node);
+    },
+    [index, registerSlot],
+  );
+
+  const setFrameNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      registerFrame(index, node);
+    },
+    [index, registerFrame],
+  );
+
+  const handleCardClick = (event: MouseEvent<HTMLAnchorElement>) => {
+    if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+    if (!isFocused) {
+      event.preventDefault();
+      event.stopPropagation();
+      onFocusRequest(index);
+      return;
+    }
+    soundEngine.playConfirm();
+  };
 
   const renderFallback = (): ReactNode => {
     if (exhibit.id === 'stratum') return <Diagram snapshot={1} />;
@@ -229,56 +264,66 @@ function ExhibitCard({
 
   return (
     <div
-      className={`${styles.chapter} ${wide ? styles.chapterWide : ''}`}
-      ref={cardRef}
+      className={styles.reelSlot}
+      ref={setSlotNode}
       data-feature-chapter
+      data-focused={isFocused ? 'true' : undefined}
     >
-      <a
-        className={styles.feature}
-        href={exhibit.href}
-        data-cursor="explore"
-        aria-labelledby={`featured-${exhibit.id}`}
-        aria-describedby={`summary-${exhibit.id}`}
-        onPointerEnter={() => {
-          scrollStore.hoveredProject = exhibit.id;
-          soundEngine.playTick();
-        }}
-        onPointerLeave={() => {
-          scrollStore.hoveredProject = null;
-        }}
-        onClick={() => soundEngine.playConfirm()}
-      >
-        <div
-          className={`${styles.featureVisual} ${wide ? styles.featureVisualWide : ''} ${exhibit.panelClass ?? ''}`}
-          {...exhibit.panelAttr}
-          data-network-renderer={exhibit.id === 'stratum' ? (use3D ? '3d' : 'diagram') : undefined}
+      <div className={styles.reelFrame} ref={setFrameNode} data-focused={isFocused ? 'true' : undefined}>
+        <a
+          className={styles.feature}
+          href={exhibit.href}
+          data-cursor={isFocused ? 'explore' : 'magnetic'}
+          aria-labelledby={`featured-${exhibit.id}`}
+          aria-describedby={`summary-${exhibit.id}`}
+          onPointerEnter={() => {
+            if (isFocused) {
+              scrollStore.hoveredProject = exhibit.id;
+              soundEngine.playTick();
+            }
+          }}
+          onPointerLeave={() => {
+            scrollStore.hoveredProject = null;
+          }}
+          onFocus={(e) => {
+            if (e.currentTarget.matches(':focus-visible') && !isFocused) {
+              onFocusRequest(index);
+            }
+          }}
+          onClick={handleCardClick}
         >
-          <span className={styles.visualLabel}>{exhibit.label}</span>
-          <span className={styles.visualIndex} aria-hidden="true">{exhibit.number}</span>
-          {!use3D && renderFallback()}
-          {use3D && (
-            <>
-              <div
-                className={styles.stageVeil}
-                data-ready={mounted && ready ? 'true' : undefined}
-                aria-hidden="true"
-              >
-                <span>CALIBRATING 3D STAGE //</span>
-              </div>
-              {mounted && <Suspense fallback={null}>{renderScene3D()}</Suspense>}
-            </>
-          )}
-        </div>
-        <div className={styles.featureCopy}>
-          <div>
-            <h3 id={`featured-${exhibit.id}`}>{exhibit.title}</h3>
-            <p id={`summary-${exhibit.id}`}>{exhibit.summary}</p>
+          <div
+            className={`${styles.featureVisual} ${exhibit.panelClass ?? ''}`}
+            {...exhibit.panelAttr}
+            data-network-renderer={exhibit.id === 'stratum' ? (use3D ? '3d' : 'diagram') : undefined}
+          >
+            <span className={styles.visualLabel}>{exhibit.label}</span>
+            <span className={styles.visualIndex} aria-hidden="true">{exhibit.number}</span>
+            {!use3D && renderFallback()}
+            {use3D && (
+              <>
+                <div
+                  className={styles.stageVeil}
+                  data-ready={mounted && ready ? 'true' : undefined}
+                  aria-hidden="true"
+                >
+                  <span>CALIBRATING 3D STAGE //</span>
+                </div>
+                {mounted && <Suspense fallback={null}>{renderScene3D()}</Suspense>}
+              </>
+            )}
           </div>
-          <span className={styles.projectLink}>
-            <ArrowRight aria-hidden="true" size={22} />
-          </span>
-        </div>
-      </a>
+          <div className={styles.featureCopy}>
+            <div>
+              <h3 id={`featured-${exhibit.id}`}>{exhibit.title}</h3>
+              <p id={`summary-${exhibit.id}`}>{exhibit.summary}</p>
+            </div>
+            <span className={styles.projectLink}>
+              <ArrowRight aria-hidden="true" size={22} />
+            </span>
+          </div>
+        </a>
+      </div>
     </div>
   );
 }
@@ -288,9 +333,41 @@ export default function HomepagePreview() {
   const page = useRef<HTMLDivElement>(null);
   const [heroRevealed, setHeroRevealed] = useState(() => scrollStore.entered);
   const [activeCategory, setActiveCategory] = useState<WorkCategory>('all');
+  const [activeExhibitIndex, setActiveExhibitIndex] = useState(0);
   const heroDragRef = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 });
   const stratumScrollRef = useRef(0);
   const [use3D, setUse3D] = useState(true);
+
+  const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const frameRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const activeIndexRef = useRef(0);
+
+  const filteredExhibits =
+    activeCategory === 'all'
+      ? EXHIBITS
+      : EXHIBITS.filter((item) => item.category === activeCategory);
+
+  const registerSlot = useCallback((idx: number, el: HTMLDivElement | null) => {
+    slotRefs.current[idx] = el;
+  }, []);
+
+  const registerFrame = useCallback((idx: number, el: HTMLDivElement | null) => {
+    frameRefs.current[idx] = el;
+  }, []);
+
+  const scrollToExhibit = useCallback((index: number) => {
+    const slot = slotRefs.current[index];
+    if (!slot) return;
+    soundEngine.playTick();
+    const rect = slot.getBoundingClientRect();
+    const targetY = Math.max(0, window.scrollY + rect.top - (window.innerHeight - rect.height) * 0.5);
+    const lenis = getLenis();
+    if (lenis) {
+      lenis.scrollTo(targetY, { duration: 0.95 });
+    } else {
+      window.scrollTo({ top: targetY, behavior: 'smooth' });
+    }
+  }, []);
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -319,6 +396,86 @@ export default function HomepagePreview() {
     return () => media.revert();
   }, []);
 
+  // Continuous 60fps scroll-driven Depth-of-Field blur + scale + vertical slide on the 7-card focus reel
+  useEffect(() => {
+    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const count = filteredExhibits.length;
+    slotRefs.current.length = count;
+    frameRefs.current.length = count;
+    activeIndexRef.current = 0;
+    setActiveExhibitIndex(0);
+
+    if (reduced) {
+      for (let i = 0; i < count; i++) {
+        const frame = frameRefs.current[i];
+        if (!frame) continue;
+        frame.style.transform = '';
+        frame.style.filter = '';
+        frame.style.opacity = '';
+      }
+      return;
+    }
+
+    let raf = 0;
+    const updateFocusReel = () => {
+      raf = 0;
+      const vh = window.innerHeight || 900;
+      const focalY = vh * 0.5;
+      const span = Math.max(360, vh * 0.62);
+
+      let closestIndex = 0;
+      let closestAbs = Infinity;
+
+      for (let i = 0; i < count; i++) {
+        const slot = slotRefs.current[i];
+        const frame = frameRefs.current[i];
+        if (!slot || !frame) continue;
+
+        const rect = slot.getBoundingClientRect();
+        const centerY = rect.top + rect.height * 0.5;
+        const rawSigned = (centerY - focalY) / span;
+        const signed = Math.max(-1.35, Math.min(1.35, rawSigned));
+        const absDist = Math.abs(rawSigned);
+
+        if (absDist < closestAbs) {
+          closestAbs = absDist;
+          closestIndex = i;
+        }
+
+        // Keep a comfortable razor-sharp deadzone around viewport center before blurring neighbors
+        const norm = Math.max(0, Math.min(1, (Math.min(1, absDist) - 0.14) / 0.86));
+        const eased = norm * norm * (3 - 2 * norm);
+
+        const blurPx = eased * 9.5;
+        const opacity = 1 - eased * 0.64;
+        const scale = 1 - eased * 0.11;
+        const slideY = signed * -26;
+
+        frame.style.transform = `translate3d(0, ${slideY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
+        frame.style.filter = blurPx < 0.08 ? 'none' : `blur(${blurPx.toFixed(2)}px)`;
+        frame.style.opacity = opacity.toFixed(3);
+      }
+
+      if (closestIndex !== activeIndexRef.current) {
+        activeIndexRef.current = closestIndex;
+        setActiveExhibitIndex(closestIndex);
+      }
+    };
+
+    const schedule = () => {
+      if (!raf) raf = requestAnimationFrame(updateFocusReel);
+    };
+
+    updateFocusReel();
+    window.addEventListener('scroll', schedule, { passive: true });
+    window.addEventListener('resize', schedule, { passive: true });
+    return () => {
+      window.removeEventListener('scroll', schedule);
+      window.removeEventListener('resize', schedule);
+      if (raf) cancelAnimationFrame(raf);
+    };
+  }, [filteredExhibits.length, activeCategory]);
+
   // Warm up top exhibit chunks in the background once homepage mounts
   useEffect(() => {
     if (!use3D) return;
@@ -329,10 +486,7 @@ export default function HomepagePreview() {
     return () => window.clearTimeout(id);
   }, [use3D]);
 
-  const filteredExhibits =
-    activeCategory === 'all'
-      ? EXHIBITS
-      : EXHIBITS.filter((item) => item.category === activeCategory);
+  const activeItem = filteredExhibits[activeExhibitIndex] ?? filteredExhibits[0];
 
   return (
     <div className={styles.page} id="top" ref={page}>
@@ -459,20 +613,50 @@ export default function HomepagePreview() {
               </div>
             </div>
 
-            <div className={styles.features}>
-              {filteredExhibits.map((exhibit, index) => {
-                const isWideClosing =
-                  filteredExhibits.length % 2 === 1 && index === filteredExhibits.length - 1;
-                return (
+            <div className={styles.reelShell}>
+              <aside className={styles.reelRail} aria-label="Exhibit reel navigation">
+                <div className={styles.reelRailInner}>
+                  <p className={styles.reelCounter}>
+                    <span>{String(activeExhibitIndex + 1).padStart(2, '0')}</span>
+                    <span aria-hidden="true"> / </span>
+                    <span>{String(filteredExhibits.length).padStart(2, '0')}</span>
+                  </p>
+                  <p className={styles.reelActiveLabel}>{activeItem?.label}</p>
+                  <ol className={styles.reelDots}>
+                    {filteredExhibits.map((item, idx) => (
+                      <li key={item.id}>
+                        <button
+                          type="button"
+                          className={styles.reelDotBtn}
+                          aria-current={idx === activeExhibitIndex ? 'step' : undefined}
+                          data-cursor="magnetic"
+                          onClick={() => scrollToExhibit(idx)}
+                        >
+                          <span className={styles.reelDotTick} aria-hidden="true" />
+                          <span className={styles.reelDotCode}>{item.number}</span>
+                          <span className={styles.reelDotName}>{item.title}</span>
+                        </button>
+                      </li>
+                    ))}
+                  </ol>
+                </div>
+              </aside>
+
+              <div className={styles.reelStream}>
+                {filteredExhibits.map((exhibit, index) => (
                   <ExhibitCard
                     key={exhibit.id}
                     exhibit={exhibit}
+                    index={index}
+                    isFocused={index === activeExhibitIndex}
                     use3D={use3D}
-                    wide={isWideClosing}
                     stratumScrollRef={stratumScrollRef}
+                    registerSlot={registerSlot}
+                    registerFrame={registerFrame}
+                    onFocusRequest={scrollToExhibit}
                   />
-                );
-              })}
+                ))}
+              </div>
             </div>
           </section>
         </main>
