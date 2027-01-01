@@ -430,7 +430,7 @@ export default function HomepagePreview() {
     };
   }, []);
 
-  // Mutual exclusion: run PortfolioStage outside #work and ExhibitReelCanvas inside #work (never 2 active GPUs at once)
+  // Keep ExhibitReelCanvas active inside #work; on mobile, pause PortfolioStage during #work so only 1 GPU loop runs at once
   useEffect(() => {
     const workEl = workSectionRef.current;
     if (!workEl) return;
@@ -582,7 +582,7 @@ export default function HomepagePreview() {
     <div className={styles.page} id="top" ref={page}>
       <CinematicPreloader onComplete={() => setHeroRevealed(true)} />
       <Suspense fallback={null}>
-        <PortfolioStage paused={inWorkBand} />
+        <PortfolioStage paused={isMobile && inWorkBand} />
       </Suspense>
 
       <div className={styles.stageForeground}>
