@@ -4,7 +4,6 @@ import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowUp, ArrowUpRight, Check, Copy } from 'lucide-react';
 import { CONTACT_EMAIL, CONTACT_LINKS } from '../../config/contact';
 import { soundEngine } from './audio/soundEngine';
-import { getLenis } from './useSmoothScroll';
 import styles from './homepage.module.css';
 
 gsap.registerPlugin(ScrollTrigger);
@@ -214,17 +213,9 @@ export default function MotionFooter() {
             <a
               className={styles.textLink}
               href="#top"
-              data-cursor="magnetic"
-              onClick={(e) => {
-                soundEngine.playConfirm();
-                const lenis = getLenis();
-                if (lenis) {
-                  e.preventDefault();
-                  lenis.scrollTo(0, { duration: 1.75 });
-                }
-              }}
+              onClick={() => soundEngine.playTick()}
             >
-              Ascend to the crown <ArrowUp aria-hidden="true" size={16} />
+              Back to top <ArrowUp aria-hidden="true" size={16} />
             </a>
           </div>
 

@@ -4,7 +4,7 @@ import { Environment, Lightformer } from '@react-three/drei';
 import { Bloom, EffectComposer, Noise, Vignette } from '@react-three/postprocessing';
 import * as THREE from 'three';
 import { CameraRig } from './CameraRig';
-import { ObsidianTower } from './ObsidianTower';
+import { ObsidianMonolith } from './ObsidianMonolith';
 
 class StageErrorBoundary extends Component<
   { children: ReactNode; fallback: ReactNode },
@@ -39,8 +39,9 @@ function StaticObsidianBackdrop() {
 
 /**
  * Unified persistent full-viewport React Three Fiber stage for the homepage.
- * Hosts the Colab Cycles-baked Obsidian Monolith Tower exterior + volcanic terrain
- * and the 22m Interior Brutalist Cathedral Shaft + Ground Exit Vault.
+ * Provides studio Lightformer IBL reflections, obsidian atmospheric fog,
+ * scroll-choreographed CameraRig, the ObsidianMonolith centerpiece, and
+ * selective high-threshold Bloom + subtle film grain.
  */
 export default function PortfolioStage({ paused = false }: { paused?: boolean }) {
   const [disabled, setDisabled] = useState(false);
@@ -87,13 +88,13 @@ export default function PortfolioStage({ paused = false }: { paused?: boolean })
         <Canvas
           frameloop={paused ? 'never' : 'always'}
           dpr={isMobile ? 1 : [1, 1.5]}
-          camera={{ position: [3.4, 3.1, 15.8], fov: 36, near: 0.1, far: 95 }}
+          camera={{ position: [-0.35, 0.35, 8.3], fov: 34, near: 0.1, far: 60 }}
           gl={{
             antialias: true,
             alpha: false,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
-            toneMappingExposure: 1.12,
+            toneMappingExposure: 1.08,
           }}
           onCreated={({ gl }) => {
             gl.domElement.addEventListener('webglcontextlost', (e) => {
@@ -103,48 +104,48 @@ export default function PortfolioStage({ paused = false }: { paused?: boolean })
           }}
         >
           <color attach="background" args={['#0c0c0b']} />
-          <fogExp2 attach="fog" args={['#0c0c0b', 0.038]} />
+          <fogExp2 attach="fog" args={['#0c0c0b', 0.062]} />
 
-          {/* Architectural Moon/Studio Key + Cool Volcanic Rim + Subtle Warm Bounce */}
-          <ambientLight intensity={0.32} color="#ded7c9" />
-          <directionalLight position={[12, 14, 10]} intensity={2.25} color="#f3e2c8" />
-          <directionalLight position={[-14, 10, -10]} intensity={1.95} color="#b8c6d8" />
-          <directionalLight position={[2, -8, 6]} intensity={0.72} color="#c49a5d" />
+          {/* Sculpted Studio Three-Point Lighting */}
+          <ambientLight intensity={0.22} color="#ded7c9" />
+          <directionalLight position={[6, 7, 5]} intensity={2.1} color="#f5e6cf" />
+          <directionalLight position={[-6, 3, -4]} intensity={1.15} color="#a9b5c4" />
+          <directionalLight position={[2, -5, 4]} intensity={0.85} color="#c49a5d" />
 
-          {/* Soft Studio Softbox Environment Reflections (Brushed Brass & Grazing Stone Edges) */}
+          {/* Procedural Studio Softbox Environment Map (Zero External HDR Fetches) */}
           <Environment resolution={128} frames={1}>
             <group rotation={[-Math.PI / 4, 0, 0]}>
               <Lightformer
                 form="rect"
-                intensity={1.7}
-                color="#ecdcc5"
-                position={[0, 8, 2]}
-                scale={[14, 4, 1]}
+                intensity={2.6}
+                color="#f4e6d0"
+                position={[0, 6, 2]}
+                scale={[10, 2.2, 1]}
                 target={[0, 0, 0]}
               />
               <Lightformer
                 form="rect"
-                intensity={2.2}
-                color="#cfa161"
-                position={[9, 3, 4]}
-                scale={[5, 10, 1]}
+                intensity={3.4}
+                color="#d8a863"
+                position={[7, 1.5, 3]}
+                scale={[3.5, 8, 1]}
                 target={[0, 0, 0]}
               />
               <Lightformer
                 form="rect"
-                intensity={1.35}
-                color="#a9b7c9"
-                position={[-9, 4, -3]}
-                scale={[6, 10, 1]}
+                intensity={1.6}
+                color="#c7cfd9"
+                position={[-7, 2.5, -2]}
+                scale={[4, 9, 1]}
                 target={[0, 0, 0]}
               />
               <Lightformer
                 form="ring"
-                intensity={0.8}
-                color="#d8d0c1"
-                position={[0, -6, 0]}
+                intensity={1.1}
+                color="#ded7c9"
+                position={[0, -5, 0]}
                 rotation={[Math.PI / 2, 0, 0]}
-                scale={10}
+                scale={8}
               />
             </group>
           </Environment>
@@ -152,19 +153,19 @@ export default function PortfolioStage({ paused = false }: { paused?: boolean })
           <CameraRig />
 
           <Suspense fallback={null}>
-            <ObsidianTower lightweight={isMobile} />
+            <ObsidianMonolith lightweight={isMobile} />
           </Suspense>
 
           {!isMobile && (
             <EffectComposer multisampling={0}>
               <Bloom
                 mipmapBlur
-                luminanceThreshold={1.15}
-                luminanceSmoothing={0.28}
-                intensity={0.44}
+                luminanceThreshold={1.08}
+                luminanceSmoothing={0.24}
+                intensity={0.58}
               />
-              <Noise opacity={0.022} />
-              <Vignette eskil={false} offset={0.22} darkness={0.58} />
+              <Noise opacity={0.028} />
+              <Vignette eskil={false} offset={0.2} darkness={0.62} />
             </EffectComposer>
           )}
         </Canvas>
