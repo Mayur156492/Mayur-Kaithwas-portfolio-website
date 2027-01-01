@@ -14,6 +14,7 @@ import { soundEngine } from './audio/soundEngine';
 import { scrollStore } from './scrollStore';
 import { useViewport3D } from './useViewport3D';
 import { getLenis } from './useSmoothScroll';
+import { preloadPbrTextures } from './stage/usePbrTextures';
 import { CONTACT_LINKS } from '../../config/contact';
 import styles from './homepage.module.css';
 
@@ -165,7 +166,8 @@ function ExhibitCard({
   onFocusRequest: (index: number) => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
-  const mounted = useViewport3D(cardRef, use3D, '260px', '520px');
+  // Pre-mount 1 full card ahead so scrolling feels instant; off-center cards freeze at 0% GPU via paused={!isFocused}
+  const mounted = useViewport3D(cardRef, use3D, '750px', '1250px');
   const [ready, setReady] = useState(false);
 
   useEffect(() => {
@@ -226,6 +228,7 @@ function ExhibitCard({
 
   const renderScene3D = (): ReactNode => {
     const onReady = () => setReady(true);
+    const paused = !isFocused;
     switch (exhibit.id) {
       case 'stratum':
         return (
@@ -233,6 +236,7 @@ function ExhibitCard({
             snapshot={1}
             scrollProgress={stratumScrollRef}
             closeUp
+            paused={paused}
             onReady={onReady}
             fallback={<Diagram snapshot={1} />}
           />
@@ -243,20 +247,21 @@ function ExhibitCard({
             delayed={false}
             angle={-35}
             closeUp
+            paused={paused}
             onReady={onReady}
             fallback={<PlanningSite delayed={false} angle={-35} />}
           />
         );
       case 'optitriage':
-        return <OptiTriageScene3D feedMode="clean" closeUp onReady={onReady} />;
+        return <OptiTriageScene3D feedMode="clean" closeUp paused={paused} onReady={onReady} />;
       case 'cityflow':
-        return <CityFlowScene3D scenario="priority" closeUp onReady={onReady} />;
+        return <CityFlowScene3D scenario="priority" closeUp paused={paused} onReady={onReady} />;
       case 'smart-classroom':
-        return <SmartClassroomScene3D hardwareState="ventilation" closeUp onReady={onReady} />;
+        return <SmartClassroomScene3D hardwareState="ventilation" closeUp paused={paused} onReady={onReady} />;
       case 'pulseflow':
-        return <PulseFlowScene3D workload="burst" closeUp onReady={onReady} />;
+        return <PulseFlowScene3D workload="burst" closeUp paused={paused} onReady={onReady} />;
       case 'cpp-diagnostic':
-        return <CppDiagnosticScene3D diagnosticCase="ptr-ref" closeUp onReady={onReady} />;
+        return <CppDiagnosticScene3D diagnosticCase="ptr-ref" closeUp paused={paused} onReady={onReady} />;
       default:
         return null;
     }
@@ -476,14 +481,25 @@ export default function HomepagePreview() {
     };
   }, [filteredExhibits.length, activeCategory]);
 
-  // Warm up top exhibit chunks in the background once homepage mounts
+  // Eagerly decode shared PBR maps and warm up all 7 lazy 3D scene chunks in staggered waves
   useEffect(() => {
     if (!use3D) return;
-    const id = window.setTimeout(() => {
+    preloadPbrTextures();
+    const t1 = window.setTimeout(() => {
       void import('./scenes/StratumScene3D');
       void import('./scenes/PunarnirmanScene3D');
-    }, 350);
-    return () => window.clearTimeout(id);
+      void import('./scenes/OptiTriageScene3D');
+    }, 280);
+    const t2 = window.setTimeout(() => {
+      void import('./scenes/CityFlowScene3D');
+      void import('./scenes/SmartClassroomScene3D');
+      void import('./scenes/PulseFlowScene3D');
+      void import('./scenes/CppDiagnosticScene3D');
+    }, 850);
+    return () => {
+      window.clearTimeout(t1);
+      window.clearTimeout(t2);
+    };
   }, [use3D]);
 
   const activeItem = filteredExhibits[activeExhibitIndex] ?? filteredExhibits[0];

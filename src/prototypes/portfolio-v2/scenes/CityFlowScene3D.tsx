@@ -13,6 +13,7 @@ export interface CityFlowScene3DProps {
   selectedJunction?: string | null;
   interactive?: boolean;
   closeUp?: boolean;
+  paused?: boolean;
   onSelectJunction?: (id: string) => void;
   onReady?: () => void;
   fallback?: ReactNode;
@@ -411,7 +412,7 @@ function CityFlowWorld({
         )}
       </group>
 
-      <ContactShadows position={[0, -0.14, 0]} opacity={0.58} scale={11} blur={2.2} far={3} color="#050504" />
+      <ContactShadows frames={1} resolution={256} position={[0, -0.14, 0]} opacity={0.58} scale={11} blur={2.2} far={3} color="#050504" />
       <gridHelper args={[28, 28, '#463f35', '#1d1a16']} position={[0, -0.82, 0]} />
     </group>
   );
@@ -423,13 +424,20 @@ export default function CityFlowScene3D({
   selectedJunction = null,
   interactive = false,
   closeUp = false,
+  paused = false,
   onSelectJunction,
   onReady,
   fallback = null,
 }: CityFlowScene3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
+  const [settled, setSettled] = useState(false);
   const [contextLost, setContextLost] = useState(false);
+
+  const handleReady = () => {
+    onReady?.();
+    window.setTimeout(() => setSettled(true), 160);
+  };
 
   const dragOrbit = useRef({ yaw: 0, pitch: 0 });
   const dragging = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 });
@@ -488,9 +496,9 @@ export default function CityFlowScene3D({
         }}
       >
         <Canvas
-          frameloop={visible ? 'always' : 'never'}
-          shadows="percentage"
-          dpr={[1, 1.75]}
+          frameloop={!visible ? 'never' : paused && settled ? 'demand' : 'always'}
+          shadows
+          dpr={interactive ? [1, 1.75] : [1, 1.5]}
           camera={{ position: [-4.5, 6.2, 7.2], fov: 33, near: 0.1, far: 48 }}
           gl={{
             antialias: true,
@@ -513,7 +521,7 @@ export default function CityFlowScene3D({
           <directionalLight position={[6, 9, 5]} intensity={2.2} color="#f5e6cf" castShadow />
           <directionalLight position={[-6, 4, -5]} intensity={1.0} color="#a9b5c4" />
 
-          <Environment resolution={256} frames={1}>
+          <Environment resolution={interactive ? 256 : 128} frames={1}>
             <Lightformer form="rect" intensity={2.3} color="#f5e6cf" position={[0, 7, 2]} scale={[9, 2.5, 1]} target={[0, 0, 0]} />
             <Lightformer form="rect" intensity={2.9} color="#d8a863" position={[6, 2, 3]} scale={[3, 7, 1]} target={[0, 0, 0]} />
             <Lightformer form="rect" intensity={1.4} color="#c2cbd6" position={[-6, 2, -2]} scale={[3.5, 6, 1]} target={[0, 0, 0]} />
@@ -528,7 +536,7 @@ export default function CityFlowScene3D({
               closeUp={closeUp}
               dragOrbit={dragOrbit}
               onSelectJunction={onSelectJunction}
-              onReady={onReady}
+              onReady={handleReady}
             />
           </Suspense>
 

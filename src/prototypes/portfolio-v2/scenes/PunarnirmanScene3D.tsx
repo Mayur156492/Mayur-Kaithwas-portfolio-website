@@ -21,6 +21,7 @@ export interface PunarnirmanScene3DProps {
   lightingMode?: LightingMode;
   interactive?: boolean;
   closeUp?: boolean;
+  paused?: boolean;
   onSelectParcel?: (id: string) => void;
   onReady?: () => void;
   fallback?: ReactNode;
@@ -538,6 +539,8 @@ function MaquetteWorld({
       </group>
 
       <ContactShadows
+        frames={1}
+        resolution={256}
         position={[0, -0.15, 0]}
         opacity={0.62}
         scale={10.5}
@@ -560,13 +563,20 @@ export default function PunarnirmanScene3D({
   lightingMode = 'studio',
   interactive = false,
   closeUp = false,
+  paused = false,
   onSelectParcel,
   onReady,
   fallback = null,
 }: PunarnirmanScene3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
+  const [settled, setSettled] = useState(false);
   const [contextLost, setContextLost] = useState(false);
+
+  const handleReady = () => {
+    onReady?.();
+    window.setTimeout(() => setSettled(true), 160);
+  };
 
   const effectiveShock: CostShockLevel = costShock ?? (delayed ? 25 : 0);
 
@@ -634,9 +644,9 @@ export default function PunarnirmanScene3D({
         }}
       >
         <Canvas
-          frameloop={visible ? 'always' : 'never'}
-          shadows="percentage"
-          dpr={[1, 1.75]}
+          frameloop={!visible ? 'never' : paused && settled ? 'demand' : 'always'}
+          shadows
+          dpr={interactive ? [1, 1.75] : [1, 1.5]}
           camera={{ position: [0, 5.5, 6.8], fov: 33, near: 0.1, far: 45 }}
           gl={{
             antialias: true,
@@ -658,7 +668,7 @@ export default function PunarnirmanScene3D({
           <ambientLight intensity={0.25} color="#ded7c9" />
           <directionalLight position={[-6, 4, -5]} intensity={0.95} color="#a8b4c4" />
 
-          <Environment resolution={256} frames={1}>
+          <Environment resolution={interactive ? 256 : 128} frames={1}>
             <Lightformer form="rect" intensity={2.2} color="#f5e6cf" position={[0, 7, 2]} scale={[9, 2.5, 1]} target={[0, 0, 0]} />
             <Lightformer form="rect" intensity={2.8} color="#d8a863" position={[6, 2.5, 3]} scale={[3, 7, 1]} target={[0, 0, 0]} />
             <Lightformer form="rect" intensity={1.3} color="#c2cbd6" position={[-6, 2, -2]} scale={[3.5, 6, 1]} target={[0, 0, 0]} />
@@ -675,7 +685,7 @@ export default function PunarnirmanScene3D({
               closeUp={closeUp}
               dragOrbit={dragOrbit}
               onSelectParcel={onSelectParcel}
-              onReady={onReady}
+              onReady={handleReady}
             />
           </Suspense>
 

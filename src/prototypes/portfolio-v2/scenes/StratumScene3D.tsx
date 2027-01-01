@@ -13,6 +13,7 @@ export interface StratumScene3DProps {
   inspected?: number | null;
   interactive?: boolean;
   closeUp?: boolean;
+  paused?: boolean;
   onInspect?: (node: number) => void;
   onReady?: () => void;
   fallback?: ReactNode;
@@ -458,13 +459,20 @@ export default function StratumScene3D({
   inspected = null,
   interactive = false,
   closeUp = false,
+  paused = false,
   onInspect,
   onReady,
   fallback = null,
 }: StratumScene3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
+  const [settled, setSettled] = useState(false);
   const [contextLost, setContextLost] = useState(false);
+
+  const handleReady = () => {
+    onReady?.();
+    window.setTimeout(() => setSettled(true), 160);
+  };
 
   // Damped drag-to-orbit state (smooth pointer drag in interactive mode, gentle hover parallax in preview)
   const dragOrbit = useRef({ yaw: 0, pitch: 0 });
@@ -524,8 +532,8 @@ export default function StratumScene3D({
         }}
       >
         <Canvas
-          frameloop={visible ? 'always' : 'never'}
-          dpr={[1, 1.75]}
+          frameloop={!visible ? 'never' : paused && settled ? 'demand' : 'always'}
+          dpr={interactive ? [1, 1.75] : [1, 1.5]}
           camera={{ position: [3.8, 5.2, 7.2], fov: 33, near: 0.1, far: 48 }}
           gl={{
             antialias: true,
@@ -548,7 +556,7 @@ export default function StratumScene3D({
           <directionalLight position={[-4, 7, 4]} intensity={2.2} color="#f5e6cf" />
           <directionalLight position={[5, 3, -4]} intensity={1.1} color="#c49a5d" />
 
-          <Environment resolution={256} frames={1}>
+          <Environment resolution={interactive ? 256 : 128} frames={1}>
             <Lightformer form="rect" intensity={2.4} color="#f4e6d0" position={[0, 6, 2]} scale={[10, 2.5, 1]} target={[0, 0, 0]} />
             <Lightformer form="rect" intensity={3.0} color="#d8a863" position={[6, 2, 3]} scale={[3, 7, 1]} target={[0, 0, 0]} />
             <Lightformer form="rect" intensity={1.4} color="#c4ccd6" position={[-6, 2, -2]} scale={[3.5, 7, 1]} target={[0, 0, 0]} />
@@ -563,7 +571,7 @@ export default function StratumScene3D({
               closeUp={closeUp}
               dragOrbit={dragOrbit}
               onInspect={onInspect}
-              onReady={onReady}
+              onReady={handleReady}
             />
           </Suspense>
 

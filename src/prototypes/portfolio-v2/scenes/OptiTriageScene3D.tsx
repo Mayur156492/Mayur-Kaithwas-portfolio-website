@@ -14,6 +14,7 @@ export interface OptiTriageScene3DProps {
   selectedRoi?: OpticalRoiId | null;
   interactive?: boolean;
   closeUp?: boolean;
+  paused?: boolean;
   onSelectRoi?: (id: OpticalRoiId) => void;
   onReady?: () => void;
   fallback?: ReactNode;
@@ -607,13 +608,20 @@ export default function OptiTriageScene3D({
   selectedRoi = null,
   interactive = false,
   closeUp = false,
+  paused = false,
   onSelectRoi,
   onReady,
   fallback = null,
 }: OptiTriageScene3DProps) {
   const hostRef = useRef<HTMLDivElement>(null);
   const [visible, setVisible] = useState(true);
+  const [settled, setSettled] = useState(false);
   const [contextLost, setContextLost] = useState(false);
+
+  const handleReady = () => {
+    onReady?.();
+    window.setTimeout(() => setSettled(true), 160);
+  };
 
   const effectiveMode: OpticalFeedMode = feedMode ?? (noisy ? 'motion' : 'clean');
   const dragOrbit = useRef({ yaw: 0, pitch: 0 });
@@ -673,8 +681,8 @@ export default function OptiTriageScene3D({
         }}
       >
         <Canvas
-          frameloop={visible ? 'always' : 'never'}
-          dpr={[1, 1.75]}
+          frameloop={!visible ? 'never' : paused && settled ? 'demand' : 'always'}
+          dpr={interactive ? [1, 1.75] : [1, 1.5]}
           camera={{ position: [0, 0.18, 5.2], fov: 35, near: 0.1, far: 30 }}
           gl={{
             antialias: true,
@@ -698,7 +706,7 @@ export default function OptiTriageScene3D({
           <directionalLight position={[-5, 2, -3]} intensity={1.3} color="#c49a5d" />
           <directionalLight position={[0, -4, 3]} intensity={0.65} color="#a4b0c0" />
 
-          <Environment resolution={256} frames={1}>
+          <Environment resolution={interactive ? 256 : 128} frames={1}>
             <Lightformer form="rect" intensity={2.4} color="#f5e6cf" position={[0, 6, 3]} scale={[8, 2.2, 1]} target={[0, 0, 0]} />
             <Lightformer form="rect" intensity={3.1} color="#d8a863" position={[6, 1.5, 2]} scale={[3, 7, 1]} target={[0, 0, 0]} />
             <Lightformer form="rect" intensity={1.5} color="#c0cad6" position={[-6, 2, -2]} scale={[3.5, 7, 1]} target={[0, 0, 0]} />
@@ -713,7 +721,7 @@ export default function OptiTriageScene3D({
               closeUp={closeUp}
               dragOrbit={dragOrbit}
               onSelectRoi={onSelectRoi}
-              onReady={onReady}
+              onReady={handleReady}
             />
           </Suspense>
 

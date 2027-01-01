@@ -72,7 +72,7 @@ export default function PortfolioStage() {
         }}
       >
         <Canvas
-          dpr={[1, 1.75]}
+          dpr={[1, 1.5]}
           camera={{ position: [-0.35, 0.35, 8.3], fov: 34, near: 0.1, far: 60 }}
           gl={{
             antialias: true,
@@ -98,7 +98,7 @@ export default function PortfolioStage() {
           <directionalLight position={[2, -5, 4]} intensity={0.85} color="#c49a5d" />
 
           {/* Procedural Studio Softbox Environment Map (Zero External HDR Fetches) */}
-          <Environment resolution={256} frames={1}>
+          <Environment resolution={128} frames={1}>
             <group rotation={[-Math.PI / 4, 0, 0]}>
               <Lightformer
                 form="rect"
