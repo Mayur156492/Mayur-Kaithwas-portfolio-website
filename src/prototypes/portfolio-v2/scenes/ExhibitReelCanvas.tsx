@@ -29,7 +29,7 @@ const ALL_EXHIBITS: ExhibitId[] = [
   'cpp-diagnostic',
 ];
 
-export interface ExhibitReelCanvasProps {
+interface ExhibitReelCanvasProps {
   trackMapRef: React.MutableRefObject<Partial<Record<ExhibitId, HTMLDivElement | null>>>;
   mirrorMapRef?: React.MutableRefObject<Partial<Record<ExhibitId, HTMLCanvasElement | null>>>;
   hoverOrbitsRef: React.MutableRefObject<Record<ExhibitId, { yaw: number; pitch: number }>>;

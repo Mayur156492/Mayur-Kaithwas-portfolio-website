@@ -2,14 +2,14 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
 import styles from './stratumStory.module.css';
 
-export interface CaseStudyRouteMeta {
+interface CaseStudyRouteMeta {
   path: string;
   number: string;
   title: string;
   label: string;
 }
 
-export const CASE_STUDY_SEQUENCE: CaseStudyRouteMeta[] = [
+const CASE_STUDY_SEQUENCE: CaseStudyRouteMeta[] = [
   { path: '/stratum', number: '01', title: 'Stratum', label: 'Network analysis' },
   { path: '/punarnirman', number: '02', title: 'Punarnirman', label: 'Planning simulation' },
   { path: '/optitriage', number: '03', title: 'OptiTriage', label: 'Edge rPPG & triage' },

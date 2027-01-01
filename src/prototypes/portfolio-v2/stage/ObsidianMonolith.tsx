@@ -210,10 +210,15 @@ export function ObsidianMonolith({ lightweight = false }: { lightweight?: boolea
     const progress = THREE.MathUtils.clamp(scrollStore.progress, 0, 1);
     smoothScroll.current = THREE.MathUtils.damp(smoothScroll.current, progress, 4.5, delta);
 
-    // Explode the architectural strata during About & Selected Work or pointer energy
-    const scrollExplode = Math.sin(THREE.MathUtils.clamp(smoothScroll.current * 1.45, 0, 1) * Math.PI);
-    const targetExplode = scrollExplode * 0.72 + scrollStore.pointerEnergy * 0.16;
-    smoothExplode.current = THREE.MathUtils.damp(smoothExplode.current, targetExplode, 4.2, delta);
+    // Stay compact in the Hero, then smoothly explode wide open right as you pass the Hero
+    // threshold (0.32..0.95 vh) into About, before gently settling back through Work & Contact.
+    const vh = Math.max(600, window.innerHeight);
+    const scrollVh = scrollStore.scrollY / vh;
+    const openAtHeroExit = THREE.MathUtils.smoothstep(scrollVh, 0.32, 0.95);
+    const settleAfterAbout = 1 - THREE.MathUtils.smoothstep(scrollVh, 2.0, 3.6);
+    const scrollExplode = openAtHeroExit * (0.28 + 0.72 * settleAfterAbout);
+    const targetExplode = scrollExplode * 0.88 + scrollStore.pointerEnergy * 0.14;
+    smoothExplode.current = THREE.MathUtils.damp(smoothExplode.current, targetExplode, 3.4, delta);
 
     const projectBoost = scrollStore.hoveredProject ? 1 : 0;
     smoothHover.current = THREE.MathUtils.damp(smoothHover.current, projectBoost, 5, delta);
