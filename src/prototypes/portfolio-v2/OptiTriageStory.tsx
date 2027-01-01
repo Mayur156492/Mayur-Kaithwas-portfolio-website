@@ -224,9 +224,7 @@ export default function OptiTriageStory({ homeHref = '/#work' }: { homeHref?: st
               <div className={styles.canvas} data-cursor="drag">
                 {use3D && (
                   <>
-                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true">
-                      <span>CALIBRATING 3D STAGE //</span>
-                    </div>
+                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true" />
                     <Suspense fallback={null}>
                       <OptiTriageScene3D
                         feedMode={feedMode}
@@ -248,9 +246,8 @@ export default function OptiTriageStory({ homeHref = '/#work' }: { homeHref?: st
               </div>
               <figcaption className={styles.caption}>
                 <span>
-                  {activeFeed.bpm} · SQI {activeFeed.sqi} · GATE {activeFeed.gate}
+                  {activeFeed.bpm} · SQI {activeFeed.sqi} · {activeFeed.gate}
                 </span>
-                <span>DRAG FACE TO ORBIT</span>
               </figcaption>
             </figure>
           </div>

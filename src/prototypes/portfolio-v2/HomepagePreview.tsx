@@ -7,7 +7,6 @@ import MotionFooter from './MotionFooter';
 import ParticleHeading from './ParticleHeading';
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { PlanningSite } from './PlanningSite';
-import { HudTelemetry } from './stage/HudTelemetry';
 import { CinematicPreloader } from './stage/CinematicPreloader';
 import { SoundToggle } from './audio/SoundToggle';
 import { soundEngine } from './audio/soundEngine';
@@ -249,9 +248,7 @@ const ExhibitCard = memo(function ExhibitCard({
     if (exhibit.id === 'stratum') return <Diagram snapshot={1} />;
     if (exhibit.id === 'punarnirman') return <PlanningSite delayed={false} angle={-35} />;
     return (
-      <div className={styles.stageVeil} aria-hidden="true">
-        <span>{exhibit.label.toUpperCase()} //</span>
-      </div>
+      <div className={styles.stageVeil} aria-hidden="true" />
     );
   };
 
@@ -320,9 +317,7 @@ const ExhibitCard = memo(function ExhibitCard({
                   className={styles.stageVeil}
                   data-ready={reelReady ? 'true' : undefined}
                   aria-hidden="true"
-                >
-                  <span>CALIBRATING 3D STAGE //</span>
-                </div>
+                />
                 <div className={styles.dofVeil} ref={setDofVeilNode} aria-hidden="true" />
               </>
             )}
@@ -589,7 +584,6 @@ export default function HomepagePreview() {
       <Suspense fallback={null}>
         <PortfolioStage paused={inWorkBand} />
       </Suspense>
-      <HudTelemetry />
 
       <div className={styles.stageForeground}>
         {use3D && (
@@ -674,7 +668,6 @@ export default function HomepagePreview() {
         <main className={styles.content}>
           <section id="about" className={styles.about} aria-labelledby="about-heading" data-scroll-reveal>
             <div className={styles.aboutCopy} data-scroll-item>
-              <p className={styles.sectionEyebrow}>02 // About &amp; Approach</p>
               <h2 id="about-heading">Built for failure modes, not just happy paths.</h2>
               <p>I study computer engineering at VIT Pune, working at the seam between algorithmic software, physical constraints, and interactive visualization.</p>
               <p>Whether tracing how a single transaction reshapes a financial graph, extracting cardiac pulse signals from a browser webcam with zero cloud round-trips, or replanning urban construction under a 25% cost shock—I build systems whose behavior you can inspect and verify.</p>
@@ -691,18 +684,12 @@ export default function HomepagePreview() {
                 ))}
               </ul>
             </div>
-            <div className={styles.aboutStageWindow} aria-hidden="true">
-              <div className={styles.stageCaption}>
-                <span>STRATA // EXPLODED AXONOMETRIC</span>
-                <span>07 LAYERS · REAL-TIME WEBGL</span>
-              </div>
-            </div>
+            <div className={styles.aboutStageWindow} aria-hidden="true" />
           </section>
 
           <section id="work" ref={workSectionRef} className={styles.work} aria-labelledby="work-heading">
             <div className={styles.sectionHeader} data-scroll-reveal>
               <div data-scroll-item>
-                <p className={styles.sectionEyebrow}>03 // Interactive Exhibits</p>
                 <h2 id="work-heading" tabIndex={-1}>Selected work</h2>
               </div>
               <div className={styles.filterBar} role="group" aria-label="Filter projects by discipline" data-scroll-item>

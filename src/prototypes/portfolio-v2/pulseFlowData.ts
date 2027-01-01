@@ -29,7 +29,7 @@ export const WORKLOAD_PROFILES: WorkloadProfileSpec[] = [
     adaptiveP95: '14 ms',
     fifoCongestion: 0.14,
     expressRate: 0.42,
-    headline: 'STEADY STREAM // FIFO P95 18MS · ADAPTIVE P95 14MS',
+    headline: 'Steady Stream · FIFO p95 18ms · Adaptive p95 14ms',
     status: 'Under uniform arrival rates below saturation, both FIFO and Adaptive queues drain without backlog—confirming negligible routing overhead when load is light.',
   },
   {
@@ -39,7 +39,7 @@ export const WORKLOAD_PROFILES: WorkloadProfileSpec[] = [
     adaptiveP95: '29 ms',
     fifoCongestion: 0.72,
     expressRate: 0.85,
-    headline: '4× BURST LOAD // FIFO P95 340MS · ADAPTIVE P95 29MS',
+    headline: '4× Burst Load · FIFO p95 340ms · Adaptive p95 29ms',
     status: 'Heavy batch payloads clog the FIFO baseline gate, trapping urgent events behind head-of-line stalls. Adaptive routing lifts priority packets onto the upper express bypass.',
   },
   {
@@ -49,7 +49,7 @@ export const WORKLOAD_PROFILES: WorkloadProfileSpec[] = [
     adaptiveP95: '44 ms',
     fifoCongestion: 0.94,
     expressRate: 1.0,
-    headline: 'PRIORITY STORM // FIFO P95 820MS · ADAPTIVE P95 44MS',
+    headline: 'Priority Storm · FIFO p95 820ms · Adaptive p95 44ms',
     status: 'During concurrent burst + urgent spikes, FIFO tail latency spikes past 800 ms while the Adaptive Priority Gate preserves sub-50 ms dispatch with bounded batch starvation.',
   },
 ];

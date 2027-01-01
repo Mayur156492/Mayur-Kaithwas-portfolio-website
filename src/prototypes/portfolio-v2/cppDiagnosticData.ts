@@ -30,7 +30,7 @@ export const DIAGNOSTIC_CASES: DiagnosticCaseSpec[] = [
     plainFix:
       'Dereference the pointer (*pkt) at the call site. dispatch() expects a read-only reference (const Packet&), not a raw memory address.',
     fractureShift: 0.14,
-    headline: 'ARG #1 MISMATCH // PACKET* → CONST PACKET&',
+    headline: 'Arg #1 Mismatch · Packet* → const Packet&',
   },
   {
     id: 'const',
@@ -41,7 +41,7 @@ export const DIAGNOSTIC_CASES: DiagnosticCaseSpec[] = [
     plainFix:
       'A read-only const Buffer cannot bind to a mutable Buffer& parameter. Mark normalize(const Buffer&) read-only or clone before mutating.',
     fractureShift: 0.22,
-    headline: 'QUALIFIER LOSS // CONST BUFFER → BUFFER&',
+    headline: 'Qualifier Loss · const Buffer → Buffer&',
   },
   {
     id: 'template',
@@ -52,7 +52,7 @@ export const DIAGNOSTIC_CASES: DiagnosticCaseSpec[] = [
     plainFix:
       'Template parameter T cannot resolve to both int and double at once. Specify clamp<double>(val, lo, hi) or promote the first operand.',
     fractureShift: 0.3,
-    headline: 'DEDUCTION CONFLICT // T: INT VS DOUBLE',
+    headline: 'Deduction Conflict · T: int vs double',
   },
 ];
 

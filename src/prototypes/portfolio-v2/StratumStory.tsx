@@ -139,9 +139,7 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
                 {!use3D && <Diagram snapshot={snapshot} inspected={inInspection ? inspected : null} />}
                 {use3D && (
                   <>
-                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true">
-                      <span>CALIBRATING 3D STAGE //</span>
-                    </div>
+                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true" />
                     <Suspense fallback={null}>
                       <StratumScene3D
                         snapshot={snapshot}
@@ -157,7 +155,7 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
                 )}
               </div>
               <figcaption className={styles.caption}>
-                <span>Snapshot 0{snapshot + 1} · Drag to orbit</span><span>Fictional network</span>
+                <span>Snapshot 0{snapshot + 1}</span><span>Fictional network</span>
               </figcaption>
             </figure>
           </div>

@@ -4,15 +4,8 @@ import styles from '../homepage.module.css';
 
 let preloaderPlayed = false;
 
-const STAGES = [
-  'MOUNTING PBR SURFACES',
-  'CALIBRATING CAMERA RAIL',
-  'IGNITING OBSIDIAN STAGE',
-  'SYSTEM READY',
-];
-
 /**
- * Brisk Igloo-style architectural telemetry preloader (00% -> 100%).
+ * Brisk architectural preloader (00% -> 100%).
  * Runs once per browser session, waits for fonts, then smoothly lifts
  * the obsidian veil while triggering CameraRig's fly-in entrance.
  */
@@ -76,8 +69,6 @@ export function CinematicPreloader({ onComplete }: { onComplete?: () => void }) 
 
   if (phase === 'done') return null;
 
-  const stageIdx = Math.min(STAGES.length - 1, Math.floor((pct / 100) * STAGES.length));
-
   return (
     <div
       className={styles.preloader}
@@ -86,8 +77,7 @@ export function CinematicPreloader({ onComplete }: { onComplete?: () => void }) 
     >
       <div className={styles.preloaderFrame}>
         <div className={styles.preloaderTop}>
-          <span>MAYUR KAITHWAS // PORTFOLIO</span>
-          <span>SYS.INIT</span>
+          <span>Mayur Kaithwas</span>
         </div>
         <div className={styles.preloaderCenter}>
           <span className={styles.preloaderDigits}>{String(pct).padStart(3, '0')}</span>
@@ -95,10 +85,6 @@ export function CinematicPreloader({ onComplete }: { onComplete?: () => void }) 
         </div>
         <div className={styles.preloaderTrack}>
           <span className={styles.preloaderFill} style={{ transform: `scaleX(${Math.max(0.02, pct / 100)})` }} />
-        </div>
-        <div className={styles.preloaderBottom}>
-          <span>{STAGES[stageIdx]}</span>
-          <span>18.46°N 73.86°E</span>
         </div>
       </div>
     </div>

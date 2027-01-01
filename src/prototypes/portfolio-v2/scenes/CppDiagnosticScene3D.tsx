@@ -536,7 +536,7 @@ export function CppDiagnosticPrism({
             >
               <span>{activeNode.name}</span>
               <span style={{ color: '#c49a5d' }}>
-                // {activeNode.id === 'arg' ? activeCase.shortDiff : activeNode.role}
+                · {activeNode.id === 'arg' ? activeCase.shortDiff : activeNode.role}
               </span>
             </div>
           </Html>

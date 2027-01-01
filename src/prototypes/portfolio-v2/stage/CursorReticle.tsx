@@ -5,8 +5,8 @@ type CursorMode = 'default' | 'drag' | 'explore' | 'magnetic';
 
 const LABELS: Record<CursorMode, string> = {
   default: '',
-  drag: 'DRAG ⇄',
-  explore: 'EXPLORE ↗',
+  drag: '',
+  explore: 'OPEN ↗',
   magnetic: '',
 };
 

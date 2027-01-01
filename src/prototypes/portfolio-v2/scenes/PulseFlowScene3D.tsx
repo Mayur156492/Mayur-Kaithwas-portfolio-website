@@ -557,7 +557,7 @@ export function PulseFlowRig({
               }}
             >
               <span>{activeStage.name}</span>
-              <span style={{ color: '#c49a5d' }}>// {activeStage.metric}</span>
+              <span style={{ color: '#c49a5d' }}>· {activeStage.metric}</span>
             </div>
           </Html>
         )}

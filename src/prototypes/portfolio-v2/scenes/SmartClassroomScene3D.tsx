@@ -640,7 +640,7 @@ export function SmartClassroomBench({
               }}
             >
               <span>{activeModule.name}</span>
-              <span style={{ color: '#c49a5d' }}>// {activeModule.rail}</span>
+              <span style={{ color: '#c49a5d' }}>· {activeModule.rail}</span>
             </div>
           </Html>
         )}

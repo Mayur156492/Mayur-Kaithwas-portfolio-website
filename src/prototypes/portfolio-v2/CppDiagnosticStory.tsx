@@ -142,9 +142,7 @@ export default function CppDiagnosticStory() {
               <div className={styles.canvas} data-cursor="drag">
                 {use3D && (
                   <>
-                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true">
-                      <span>CALIBRATING 3D STAGE //</span>
-                    </div>
+                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true" />
                     <Suspense fallback={null}>
                       <CppDiagnosticScene3D
                         diagnosticCase={diagnosticCase}
@@ -163,7 +161,6 @@ export default function CppDiagnosticStory() {
               </div>
               <figcaption className={styles.caption}>
                 <span>{activeCase.headline}</span>
-                <span>DRAG TO ORBIT · CLICK AST NODES</span>
               </figcaption>
             </figure>
           </div>

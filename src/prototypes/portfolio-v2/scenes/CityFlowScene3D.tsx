@@ -410,7 +410,7 @@ export function CityFlowWorld({
             >
               <span>{activeJunction.code}</span>
               <span style={{ color: '#c49a5d' }}>
-                // {scenario === 'baseline' ? activeJunction.baselineSpeed : activeJunction.anomalySpeed}
+                · {scenario === 'baseline' ? activeJunction.baselineSpeed : activeJunction.anomalySpeed}
               </span>
             </div>
           </Html>

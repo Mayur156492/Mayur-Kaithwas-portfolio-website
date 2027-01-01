@@ -141,9 +141,7 @@ export default function SmartClassroomStory() {
               <div className={styles.canvas} data-cursor="drag">
                 {use3D && (
                   <>
-                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true">
-                      <span>CALIBRATING 3D STAGE //</span>
-                    </div>
+                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true" />
                     <Suspense fallback={null}>
                       <SmartClassroomScene3D
                         hardwareState={hardwareState}
@@ -163,7 +161,6 @@ export default function SmartClassroomStory() {
               </div>
               <figcaption className={styles.caption}>
                 <span>{activeState.headline}</span>
-                <span>DRAG TO ORBIT · CLICK MODULES</span>
               </figcaption>
             </figure>
           </div>

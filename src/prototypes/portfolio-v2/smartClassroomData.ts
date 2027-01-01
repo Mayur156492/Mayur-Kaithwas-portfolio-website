@@ -30,7 +30,7 @@ export const HARDWARE_STATES: HardwareStateSpec[] = [
     buzzerOn: false,
     motorOn: false,
     overrideOn: false,
-    headline: '26.4°C NOMINAL // 3.3V LOGIC SAMPLING AT 500MS',
+    headline: '26.4°C Nominal · 3.3V Logic Sampling at 500ms',
     status: 'Ambient temperature is below both setpoints (Fire 30°C / Motor 35°C). ESP32 Core 0 polls DHT11 & LDR every 500ms while the 9V actuator rail remains de-energized.',
   },
   {
@@ -40,7 +40,7 @@ export const HARDWARE_STATES: HardwareStateSpec[] = [
     buzzerOn: true,
     motorOn: false,
     overrideOn: false,
-    headline: '32.1°C FIRE THRESHOLD // BUZZER ON · MOTOR OFF',
+    headline: '32.1°C Fire Threshold · Buzzer On, Motor Off',
     status: 'Independent threshold separation: crossing 30°C trips the GPIO 18 piezoelectric alarm immediately to alert occupants, while keeping the 9V exhaust motor off until 35°C.',
   },
   {
@@ -50,7 +50,7 @@ export const HARDWARE_STATES: HardwareStateSpec[] = [
     buzzerOn: true,
     motorOn: true,
     overrideOn: false,
-    headline: '37.2°C MOTOR THRESHOLD // L293D DRIVING 9V EXHAUST',
+    headline: '37.2°C Motor Threshold · L293D Driving 9V Exhaust',
     status: 'Exceeding 35°C asserts L293D IN1/IN2 high. The dual H-bridge switches the isolated 9V rail to spin up the DC ventilation fan while clamping back-EMF away from the MCU.',
   },
   {
@@ -60,7 +60,7 @@ export const HARDWARE_STATES: HardwareStateSpec[] = [
     buzzerOn: true,
     motorOn: false,
     overrideOn: true,
-    headline: 'MANUAL OVERRIDE // IMMEDIATE EVACUATION ALERT',
+    headline: 'Manual Override · Evacuation Alert Active',
     status: 'Dashboard HTTP override takes highest firmware priority—engaging the piezoelectric buzzer and alarm LED instantly regardless of ambient sensor readings.',
   },
 ];

@@ -137,9 +137,7 @@ export default function CityFlowStory() {
               <div className={styles.canvas} data-cursor="drag">
                 {use3D && (
                   <>
-                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true">
-                      <span>CALIBRATING 3D STAGE //</span>
-                    </div>
+                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true" />
                     <Suspense fallback={null}>
                       <CityFlowScene3D
                         scenario={scenario}
@@ -158,7 +156,6 @@ export default function CityFlowStory() {
               </div>
               <figcaption className={styles.caption}>
                 <span>{activeScenario.headline}</span>
-                <span>DRAG TO ORBIT · CLICK JUNCTIONS</span>
               </figcaption>
             </figure>
           </div>

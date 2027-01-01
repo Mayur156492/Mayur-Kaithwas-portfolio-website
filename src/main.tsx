@@ -17,17 +17,8 @@ const bootFallback = (
     style={{
       minHeight: '100vh',
       background: '#090908',
-      color: '#ded7c9',
-      display: 'grid',
-      placeItems: 'center',
-      fontFamily: "'IBM Plex Mono', monospace",
-      fontSize: '12px',
-      letterSpacing: '0.16em',
-      textTransform: 'uppercase',
     }}
-  >
-    <span style={{ opacity: 0.65 }}>INITIALIZING STAGE //</span>
-  </div>
+  />
 );
 
 createRoot(document.getElementById('root')!).render(

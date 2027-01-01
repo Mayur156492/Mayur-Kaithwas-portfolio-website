@@ -142,9 +142,7 @@ export default function PulseFlowStory() {
               <div className={styles.canvas} data-cursor="drag">
                 {use3D && (
                   <>
-                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true">
-                      <span>CALIBRATING 3D STAGE //</span>
-                    </div>
+                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true" />
                     <Suspense fallback={null}>
                       <PulseFlowScene3D
                         workload={workload}
@@ -163,7 +161,6 @@ export default function PulseFlowStory() {
               </div>
               <figcaption className={styles.caption}>
                 <span>{activeProfile.headline}</span>
-                <span>DRAG TO ORBIT · CLICK STAGES</span>
               </figcaption>
             </figure>
           </div>

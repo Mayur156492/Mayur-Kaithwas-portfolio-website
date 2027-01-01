@@ -170,9 +170,7 @@ export default function PlanningStory() {
                 {!use3D && <PlanningSite delayed={costShock === 25} angle={angle} />}
                 {use3D && (
                   <>
-                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true">
-                      <span>CALIBRATING 3D STAGE //</span>
-                    </div>
+                    <div className={common.stageVeil} data-ready={ready ? 'true' : undefined} aria-hidden="true" />
                     <Suspense fallback={null}>
                       <PunarnirmanScene3D
                         costShock={costShock}

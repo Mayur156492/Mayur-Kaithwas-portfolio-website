@@ -456,7 +456,7 @@ export function StratumWorld({
             />
             <span>ACC {focusMetrics.label}</span>
             <span style={{ opacity: 0.65 }}>· {focusMetrics.directCount} LINKS</span>
-            {focusMetrics.isNewEndpoint && <span style={{ color: '#c49a5d' }}>// I↔K</span>}
+            {focusMetrics.isNewEndpoint && <span style={{ color: '#c49a5d' }}>· I↔K</span>}
           </div>
         </Html>
       )}

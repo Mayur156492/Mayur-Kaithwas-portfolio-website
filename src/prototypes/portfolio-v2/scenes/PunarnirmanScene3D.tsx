@@ -530,10 +530,10 @@ export function MaquetteWorld({
               <span>PARCEL {activeParcel.code} · {activeParcel.stories}F</span>
               <span style={{ color: activeParcel.kind === 'addition' ? '#c49a5d' : 'rgba(222,215,201,0.65)' }}>
                 {isParcelDeferred(activeParcel, costShock)
-                  ? '// DEFERRED PH.02'
+                  ? '· Deferred Ph.02'
                   : activeParcel.kind === 'addition'
-                    ? '// PHASE 01'
-                    : '// EXISTING'}
+                    ? '· Phase 01'
+                    : '· Existing'}
               </span>
             </div>
           </Html>
