@@ -45,7 +45,7 @@ interface InternalSceneProps {
   onReady?: () => void;
 }
 
-function StratumWorld({
+export function StratumWorld({
   snapshot,
   scrollProgress,
   inspected,

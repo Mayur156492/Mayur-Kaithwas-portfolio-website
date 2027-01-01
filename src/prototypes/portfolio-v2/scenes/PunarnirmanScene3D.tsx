@@ -83,7 +83,7 @@ interface InternalProps {
   onReady?: () => void;
 }
 
-function MaquetteWorld({
+export function MaquetteWorld({
   costShock,
   angle,
   chapterProgress,

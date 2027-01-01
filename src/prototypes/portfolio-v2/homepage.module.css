@@ -268,6 +268,7 @@
 
 .opening {
   position: relative;
+  z-index: 2;
   isolation: isolate;
   min-height: 100svh;
   display: flex;
@@ -510,7 +511,6 @@
 .content {
   padding-block: clamp(56px, 8.5vw, 120px);
   position: relative;
-  isolation: isolate;
 }
 .content::before {
   content: '';
@@ -536,8 +536,16 @@
   background: rgb(12 12 11 / .74);
   backdrop-filter: blur(2px);
 }
-.about, .work, .indexSection {
+.about {
   position: relative;
+  z-index: 2;
+}
+.work, .indexSection {
+  position: relative;
+}
+.sectionHeader {
+  position: relative;
+  z-index: 2;
 }
 .aboutCopy, .featureCopy, .indexLayout {
   text-shadow: 0 2px 22px rgb(12 12 11 / .85);
@@ -591,6 +599,7 @@
 }
 .reelRail {
   position: sticky;
+  z-index: 2;
   top: 28vh;
   align-self: start;
 }
@@ -679,9 +688,10 @@
 }
 .reelSlot {
   position: relative;
+  z-index: 2;
 }
 .reelFrame {
-  will-change: transform, filter, opacity;
+  will-change: transform;
   transform-origin: center center;
 }
 .feature { display: block; touch-action: manipulation; }
@@ -690,10 +700,19 @@
   display: grid;
   aspect-ratio: 16 / 9.6;
   overflow: clip;
-  isolation: isolate;
   border: 1px solid var(--line);
   background: #11100e;
   transition: border-color 260ms ease-out, box-shadow 260ms ease-out;
+}
+.featureVisual3D {
+  background: transparent;
+}
+.dofVeil {
+  position: absolute;
+  inset: 0;
+  z-index: 4;
+  pointer-events: none;
+  will-change: backdrop-filter, background-color;
 }
 .reelFrame[data-focused='true'] .featureVisual {
   border-color: color-mix(in srgb, var(--brass) 64%, var(--line));
@@ -863,6 +882,8 @@
 .signal i { flex: 1; min-width: 0; display: block; background: var(--drawing); }
 
 .footerCurtain {
+  position: relative;
+  z-index: 2;
   overflow: clip;
   border-block-start: 1px solid var(--line);
   background: linear-gradient(180deg, rgb(12 12 11 / .74) 0%, rgb(12 12 11 / .92) 100%);

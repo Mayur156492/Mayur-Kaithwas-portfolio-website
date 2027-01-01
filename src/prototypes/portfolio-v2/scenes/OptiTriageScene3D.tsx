@@ -311,7 +311,7 @@ function buildSculptedFaceAssets() {
   };
 }
 
-function FacialSensorWorld({
+export function FacialSensorWorld({
   feedMode,
   chapterProgress,
   selectedRoi,

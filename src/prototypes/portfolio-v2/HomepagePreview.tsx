@@ -12,27 +12,21 @@ import { CinematicPreloader } from './stage/CinematicPreloader';
 import { SoundToggle } from './audio/SoundToggle';
 import { soundEngine } from './audio/soundEngine';
 import { scrollStore } from './scrollStore';
-import { useViewport3D } from './useViewport3D';
 import { getLenis } from './useSmoothScroll';
 import { preloadPbrTextures } from './stage/usePbrTextures';
+import { type ExhibitId } from './scenes/ExhibitReelCanvas';
 import { CONTACT_LINKS } from '../../config/contact';
 import styles from './homepage.module.css';
 
 gsap.registerPlugin(ScrollTrigger);
 
 const PortfolioStage = lazy(() => import('./stage/PortfolioStage'));
-const StratumScene3D = lazy(() => import('./scenes/StratumScene3D'));
-const PunarnirmanScene3D = lazy(() => import('./scenes/PunarnirmanScene3D'));
-const OptiTriageScene3D = lazy(() => import('./scenes/OptiTriageScene3D'));
-const CityFlowScene3D = lazy(() => import('./scenes/CityFlowScene3D'));
-const SmartClassroomScene3D = lazy(() => import('./scenes/SmartClassroomScene3D'));
-const PulseFlowScene3D = lazy(() => import('./scenes/PulseFlowScene3D'));
-const CppDiagnosticScene3D = lazy(() => import('./scenes/CppDiagnosticScene3D'));
+const ExhibitReelCanvas = lazy(() => import('./scenes/ExhibitReelCanvas'));
 
 type WorkCategory = 'all' | 'simulation' | 'ai-edge' | 'systems-hw';
 
 interface ExhibitSpec {
-  id: string;
+  id: ExhibitId;
   number: string;
   title: string;
   summary: string;
@@ -151,28 +145,31 @@ function ExhibitCard({
   index,
   isFocused,
   use3D,
+  reelReady,
   stratumScrollRef,
+  hoverOrbitsRef,
   registerSlot,
   registerFrame,
+  registerTrack,
+  registerDofVeil,
+  registerCopy,
   onFocusRequest,
 }: {
   exhibit: ExhibitSpec;
   index: number;
   isFocused: boolean;
   use3D: boolean;
+  reelReady: boolean;
   stratumScrollRef: React.RefObject<number>;
+  hoverOrbitsRef: React.MutableRefObject<Record<ExhibitId, { yaw: number; pitch: number }>>;
   registerSlot: (index: number, el: HTMLDivElement | null) => void;
   registerFrame: (index: number, el: HTMLDivElement | null) => void;
+  registerTrack: (id: ExhibitId, el: HTMLDivElement | null) => void;
+  registerDofVeil: (index: number, el: HTMLDivElement | null) => void;
+  registerCopy: (index: number, el: HTMLDivElement | null) => void;
   onFocusRequest: (index: number) => void;
 }) {
   const cardRef = useRef<HTMLDivElement>(null);
-  // Pre-mount 1 full card ahead so scrolling feels instant; off-center cards freeze at 0% GPU via paused={!isFocused}
-  const mounted = useViewport3D(cardRef, use3D, '750px', '1250px');
-  const [ready, setReady] = useState(false);
-
-  useEffect(() => {
-    if (!mounted) setReady(false);
-  }, [mounted]);
 
   useEffect(() => {
     const el = cardRef.current;
@@ -205,6 +202,27 @@ function ExhibitCard({
     [index, registerFrame],
   );
 
+  const setTrackNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      registerTrack(exhibit.id, node);
+    },
+    [exhibit.id, registerTrack],
+  );
+
+  const setDofVeilNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      registerDofVeil(index, node);
+    },
+    [index, registerDofVeil],
+  );
+
+  const setCopyNode = useCallback(
+    (node: HTMLDivElement | null) => {
+      registerCopy(index, node);
+    },
+    [index, registerCopy],
+  );
+
   const handleCardClick = (event: MouseEvent<HTMLAnchorElement>) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
     if (!isFocused) {
@@ -224,47 +242,6 @@ function ExhibitCard({
         <span>{exhibit.label.toUpperCase()} //</span>
       </div>
     );
-  };
-
-  const renderScene3D = (): ReactNode => {
-    const onReady = () => setReady(true);
-    const paused = !isFocused;
-    switch (exhibit.id) {
-      case 'stratum':
-        return (
-          <StratumScene3D
-            snapshot={1}
-            scrollProgress={stratumScrollRef}
-            closeUp
-            paused={paused}
-            onReady={onReady}
-            fallback={<Diagram snapshot={1} />}
-          />
-        );
-      case 'punarnirman':
-        return (
-          <PunarnirmanScene3D
-            delayed={false}
-            angle={-35}
-            closeUp
-            paused={paused}
-            onReady={onReady}
-            fallback={<PlanningSite delayed={false} angle={-35} />}
-          />
-        );
-      case 'optitriage':
-        return <OptiTriageScene3D feedMode="clean" closeUp paused={paused} onReady={onReady} />;
-      case 'cityflow':
-        return <CityFlowScene3D scenario="priority" closeUp paused={paused} onReady={onReady} />;
-      case 'smart-classroom':
-        return <SmartClassroomScene3D hardwareState="ventilation" closeUp paused={paused} onReady={onReady} />;
-      case 'pulseflow':
-        return <PulseFlowScene3D workload="burst" closeUp paused={paused} onReady={onReady} />;
-      case 'cpp-diagnostic':
-        return <CppDiagnosticScene3D diagnosticCase="ptr-ref" closeUp paused={paused} onReady={onReady} />;
-      default:
-        return null;
-    }
   };
 
   return (
@@ -287,8 +264,19 @@ function ExhibitCard({
               soundEngine.playTick();
             }
           }}
+          onPointerMove={(e) => {
+            if (!use3D || !isFocused) return;
+            const bounds = e.currentTarget.getBoundingClientRect();
+            if (!bounds.width || !bounds.height) return;
+            const nx = ((e.clientX - bounds.left) / bounds.width) * 2 - 1;
+            const ny = 1 - ((e.clientY - bounds.top) / bounds.height) * 2;
+            hoverOrbitsRef.current[exhibit.id].yaw = nx * 0.24;
+            hoverOrbitsRef.current[exhibit.id].pitch = -ny * 0.12;
+          }}
           onPointerLeave={() => {
             scrollStore.hoveredProject = null;
+            hoverOrbitsRef.current[exhibit.id].yaw = 0;
+            hoverOrbitsRef.current[exhibit.id].pitch = 0;
           }}
           onFocus={(e) => {
             if (e.currentTarget.matches(':focus-visible') && !isFocused) {
@@ -298,7 +286,8 @@ function ExhibitCard({
           onClick={handleCardClick}
         >
           <div
-            className={`${styles.featureVisual} ${exhibit.panelClass ?? ''}`}
+            ref={setTrackNode}
+            className={`${styles.featureVisual} ${use3D ? styles.featureVisual3D : ''} ${!use3D ? (exhibit.panelClass ?? '') : ''}`}
             {...exhibit.panelAttr}
             data-network-renderer={exhibit.id === 'stratum' ? (use3D ? '3d' : 'diagram') : undefined}
           >
@@ -309,16 +298,16 @@ function ExhibitCard({
               <>
                 <div
                   className={styles.stageVeil}
-                  data-ready={mounted && ready ? 'true' : undefined}
+                  data-ready={reelReady ? 'true' : undefined}
                   aria-hidden="true"
                 >
                   <span>CALIBRATING 3D STAGE //</span>
                 </div>
-                {mounted && <Suspense fallback={null}>{renderScene3D()}</Suspense>}
+                <div className={styles.dofVeil} ref={setDofVeilNode} aria-hidden="true" />
               </>
             )}
           </div>
-          <div className={styles.featureCopy}>
+          <div className={styles.featureCopy} ref={setCopyNode}>
             <div>
               <h3 id={`featured-${exhibit.id}`}>{exhibit.title}</h3>
               <p id={`summary-${exhibit.id}`}>{exhibit.summary}</p>
@@ -339,12 +328,25 @@ export default function HomepagePreview() {
   const [heroRevealed, setHeroRevealed] = useState(() => scrollStore.entered);
   const [activeCategory, setActiveCategory] = useState<WorkCategory>('all');
   const [activeExhibitIndex, setActiveExhibitIndex] = useState(0);
+  const [reelReady, setReelReady] = useState(false);
   const heroDragRef = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 });
   const stratumScrollRef = useRef(0);
   const [use3D, setUse3D] = useState(true);
 
   const slotRefs = useRef<Array<HTMLDivElement | null>>([]);
   const frameRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const dofVeilRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const copyRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const trackMapRef = useRef<Partial<Record<ExhibitId, HTMLDivElement | null>>>({});
+  const hoverOrbitsRef = useRef<Record<ExhibitId, { yaw: number; pitch: number }>>({
+    stratum: { yaw: 0, pitch: 0 },
+    punarnirman: { yaw: 0, pitch: 0 },
+    optitriage: { yaw: 0, pitch: 0 },
+    cityflow: { yaw: 0, pitch: 0 },
+    'smart-classroom': { yaw: 0, pitch: 0 },
+    pulseflow: { yaw: 0, pitch: 0 },
+    'cpp-diagnostic': { yaw: 0, pitch: 0 },
+  });
   const activeIndexRef = useRef(0);
 
   const filteredExhibits =
@@ -358,6 +360,18 @@ export default function HomepagePreview() {
 
   const registerFrame = useCallback((idx: number, el: HTMLDivElement | null) => {
     frameRefs.current[idx] = el;
+  }, []);
+
+  const registerTrack = useCallback((id: ExhibitId, el: HTMLDivElement | null) => {
+    trackMapRef.current[id] = el;
+  }, []);
+
+  const registerDofVeil = useCallback((idx: number, el: HTMLDivElement | null) => {
+    dofVeilRefs.current[idx] = el;
+  }, []);
+
+  const registerCopy = useCallback((idx: number, el: HTMLDivElement | null) => {
+    copyRefs.current[idx] = el;
   }, []);
 
   const scrollToExhibit = useCallback((index: number) => {
@@ -384,6 +398,11 @@ export default function HomepagePreview() {
   }, []);
 
   useEffect(() => {
+    if (!use3D) return;
+    preloadPbrTextures();
+  }, [use3D]);
+
+  useEffect(() => {
     const root = page.current;
     if (!root) return;
     const media = gsap.matchMedia(root);
@@ -401,22 +420,31 @@ export default function HomepagePreview() {
     return () => media.revert();
   }, []);
 
-  // Continuous 60fps scroll-driven Depth-of-Field blur + scale + vertical slide on the 7-card focus reel
+  // Continuous 60fps scroll-driven Depth-of-Field blur (backdrop-filter over shared WebGL canvas) + slide + scale
   useEffect(() => {
     const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     const count = filteredExhibits.length;
     slotRefs.current.length = count;
     frameRefs.current.length = count;
+    dofVeilRefs.current.length = count;
+    copyRefs.current.length = count;
     activeIndexRef.current = 0;
     setActiveExhibitIndex(0);
 
     if (reduced) {
       for (let i = 0; i < count; i++) {
         const frame = frameRefs.current[i];
-        if (!frame) continue;
-        frame.style.transform = '';
-        frame.style.filter = '';
-        frame.style.opacity = '';
+        const veil = dofVeilRefs.current[i];
+        const copy = copyRefs.current[i];
+        if (frame) frame.style.transform = '';
+        if (veil) {
+          veil.style.backdropFilter = 'none';
+          veil.style.backgroundColor = 'transparent';
+        }
+        if (copy) {
+          copy.style.filter = 'none';
+          copy.style.opacity = '1';
+        }
       }
       return;
     }
@@ -447,18 +475,30 @@ export default function HomepagePreview() {
           closestIndex = i;
         }
 
-        // Keep a comfortable razor-sharp deadzone around viewport center before blurring neighbors
+        // Comfortable sharp deadzone around viewport center before smoothly blurring neighbors
         const norm = Math.max(0, Math.min(1, (Math.min(1, absDist) - 0.14) / 0.86));
         const eased = norm * norm * (3 - 2 * norm);
 
         const blurPx = eased * 9.5;
-        const opacity = 1 - eased * 0.64;
+        const dimAlpha = eased * 0.64;
+        const copyOpacity = 1 - eased * 0.64;
         const scale = 1 - eased * 0.11;
         const slideY = signed * -26;
 
         frame.style.transform = `translate3d(0, ${slideY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
-        frame.style.filter = blurPx < 0.08 ? 'none' : `blur(${blurPx.toFixed(2)}px)`;
-        frame.style.opacity = opacity.toFixed(3);
+
+        const blurCss = blurPx < 0.08 ? 'none' : `blur(${blurPx.toFixed(2)}px)`;
+        const veil = dofVeilRefs.current[i];
+        if (veil) {
+          veil.style.backdropFilter = blurCss;
+          (veil.style as CSSStyleDeclaration & { webkitBackdropFilter?: string }).webkitBackdropFilter = blurCss;
+          veil.style.backgroundColor = dimAlpha < 0.01 ? 'transparent' : `rgba(12, 12, 11, ${dimAlpha.toFixed(3)})`;
+        }
+        const copy = copyRefs.current[i];
+        if (copy) {
+          copy.style.filter = blurCss;
+          copy.style.opacity = copyOpacity.toFixed(3);
+        }
       }
 
       if (closestIndex !== activeIndexRef.current) {
@@ -481,27 +521,6 @@ export default function HomepagePreview() {
     };
   }, [filteredExhibits.length, activeCategory]);
 
-  // Eagerly decode shared PBR maps and warm up all 7 lazy 3D scene chunks in staggered waves
-  useEffect(() => {
-    if (!use3D) return;
-    preloadPbrTextures();
-    const t1 = window.setTimeout(() => {
-      void import('./scenes/StratumScene3D');
-      void import('./scenes/PunarnirmanScene3D');
-      void import('./scenes/OptiTriageScene3D');
-    }, 280);
-    const t2 = window.setTimeout(() => {
-      void import('./scenes/CityFlowScene3D');
-      void import('./scenes/SmartClassroomScene3D');
-      void import('./scenes/PulseFlowScene3D');
-      void import('./scenes/CppDiagnosticScene3D');
-    }, 850);
-    return () => {
-      window.clearTimeout(t1);
-      window.clearTimeout(t2);
-    };
-  }, [use3D]);
-
   const activeItem = filteredExhibits[activeExhibitIndex] ?? filteredExhibits[0];
 
   return (
@@ -513,6 +532,18 @@ export default function HomepagePreview() {
       <HudTelemetry />
 
       <div className={styles.stageForeground}>
+        {use3D && (
+          <Suspense fallback={null}>
+            <ExhibitReelCanvas
+              trackMapRef={trackMapRef}
+              hoverOrbitsRef={hoverOrbitsRef}
+              stratumScrollRef={stratumScrollRef}
+              onReady={() => setReelReady(true)}
+              onFallback={() => setUse3D(false)}
+            />
+          </Suspense>
+        )}
+
         <a className={styles.skip} href="#work">Skip to selected work</a>
         <section
           className={styles.opening}
@@ -666,9 +697,14 @@ export default function HomepagePreview() {
                     index={index}
                     isFocused={index === activeExhibitIndex}
                     use3D={use3D}
+                    reelReady={reelReady}
                     stratumScrollRef={stratumScrollRef}
+                    hoverOrbitsRef={hoverOrbitsRef}
                     registerSlot={registerSlot}
                     registerFrame={registerFrame}
+                    registerTrack={registerTrack}
+                    registerDofVeil={registerDofVeil}
+                    registerCopy={registerCopy}
                     onFocusRequest={scrollToExhibit}
                   />
                 ))}

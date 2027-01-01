@@ -38,7 +38,7 @@ class SceneErrorBoundary extends Component<
   }
 }
 
-function SmartClassroomBench({
+export function SmartClassroomBench({
   hardwareState,
   darkMode,
   chapterProgress,

@@ -42,7 +42,7 @@ const CITY_BLOCKS: Array<[number, number, number, number, number]> = [
 
 const VEHICLE_COUNT = 36;
 
-function CityFlowWorld({
+export function CityFlowWorld({
   scenario,
   chapterProgress,
   selectedJunction,

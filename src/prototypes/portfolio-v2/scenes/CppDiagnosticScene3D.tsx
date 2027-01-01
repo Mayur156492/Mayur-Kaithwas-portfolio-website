@@ -37,7 +37,7 @@ class SceneErrorBoundary extends Component<
   }
 }
 
-function CppDiagnosticPrism({
+export function CppDiagnosticPrism({
   diagnosticCase,
   chapterProgress,
   selectedNode,

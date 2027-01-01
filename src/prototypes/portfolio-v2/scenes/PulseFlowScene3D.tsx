@@ -39,7 +39,7 @@ class SceneErrorBoundary extends Component<
 
 const LANE_ITEM_COUNT = 12;
 
-function PulseFlowRig({
+export function PulseFlowRig({
   workload,
   chapterProgress,
   selectedStage,
