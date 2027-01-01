@@ -12,6 +12,9 @@ import { paletteStyle } from './palette';
 import { getLenis, useSmoothScroll } from './useSmoothScroll';
 import { resetScrollStore } from './scrollStore';
 import { CursorReticle } from './stage/CursorReticle';
+import { BrandMark } from './BrandMark';
+import { soundEngine } from './audio/soundEngine';
+import commonStyles from './homepage.module.css';
 import './projectTransition.css';
 
 const home = '/';
@@ -194,6 +197,15 @@ export default function PortfolioPreview() {
         history.pushState(fromWork ? { fromWork } : {}, '', next);
         show(next);
       });
+    } else if (path !== home && next === home && link.hasAttribute('data-home-top')) {
+      event.preventDefault();
+      if (changingPage.current) return;
+      travel(path, () => {
+        history.pushState({}, '', home);
+        resetScrollStore();
+        flushSync(() => setPath(home));
+        jumpScroll(0);
+      });
     } else if (path !== home && next === home && (link.hash === '#work' || link.hash === '#project-index' || !link.hash)) {
       event.preventDefault();
       if (changingPage.current) return;
@@ -210,6 +222,28 @@ export default function PortfolioPreview() {
   return (
     <div ref={wrapper} onClick={navigate} style={paletteStyle}>
       <CursorReticle routeKey={path} />
+      <a
+        href={path === home ? '#top' : home}
+        data-home-top={path !== home ? '' : undefined}
+        className={commonStyles.floatingBrand}
+        aria-label={path === home ? 'Back to top' : 'Back to homepage'}
+        title={path === home ? 'Back to top' : 'Back to homepage'}
+        data-cursor="magnetic"
+        onClick={(e) => {
+          soundEngine.playTick();
+          if (path === home) {
+            e.preventDefault();
+            const lenis = getLenis();
+            if (lenis) {
+              lenis.scrollTo(0, { duration: 1.05 });
+            } else {
+              window.scrollTo({ top: 0, behavior: 'smooth' });
+            }
+          }
+        }}
+      >
+        <BrandMark size={26} />
+      </a>
       {path === stratum ? <StratumStory initialSnapshot={visitedFromWork ? 1 : 0} />
         : path === planning ? <PlanningStory />
         : path === optitriage ? <OptiTriageStory homeHref="/#work" />

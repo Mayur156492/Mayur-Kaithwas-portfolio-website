@@ -10,7 +10,6 @@ import { PlanningSite } from './PlanningSite';
 import { CinematicPreloader } from './stage/CinematicPreloader';
 import { SoundToggle } from './audio/SoundToggle';
 import { soundEngine } from './audio/soundEngine';
-import { BrandMark } from './BrandMark';
 import { scrollStore } from './scrollStore';
 import { getLenis } from './useSmoothScroll';
 import { preloadPbrTextures } from './stage/usePbrTextures';
@@ -587,25 +586,6 @@ export default function HomepagePreview() {
       </Suspense>
 
       <div className={styles.stageForeground}>
-        <a
-          href="#top"
-          className={styles.floatingBrand}
-          aria-label="Back to top"
-          title="Back to top"
-          data-cursor="magnetic"
-          onClick={(e) => {
-            e.preventDefault();
-            soundEngine.playTick();
-            const lenis = getLenis();
-            if (lenis) {
-              lenis.scrollTo(0, { duration: 1.05 });
-            } else {
-              window.scrollTo({ top: 0, behavior: 'smooth' });
-            }
-          }}
-        >
-          <BrandMark size={26} />
-        </a>
         {use3D && (
           <Suspense fallback={null}>
             <ExhibitReelCanvas
