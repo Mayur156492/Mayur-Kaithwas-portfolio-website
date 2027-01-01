@@ -1,0 +1,5 @@
+[mcp_servers.hairline-ui]
+url = "https://hairlineui.com/api/mcp"
+
+[mcp_servers."21st-dev"]
+url = "https://21st.dev/api/mcp"

@@ -1,8 +1,21 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32" fill="none">
-  <rect width="32" height="32" rx="4" fill="#08090A"/>
-  <rect x="1" y="1" width="30" height="30" rx="3" stroke="#222428" stroke-width="1"/>
-  <!-- M letterform in accent blue -->
-  <path d="M7 23V9l9 10 9-10v14" stroke="#6C8CFF" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
-  <!-- Accent dot bottom-right -->
-  <circle cx="25" cy="25" r="2" fill="#6C8CFF"/>
+  <defs>
+    <linearGradient id="brass" x1="5" y1="6" x2="27" y2="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#ebd09b"/>
+      <stop offset="52%" stop-color="#c49a5d"/>
+      <stop offset="100%" stop-color="#8f6a34"/>
+    </linearGradient>
+    <linearGradient id="obsidian" x1="0" y1="0" x2="32" y2="32" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#181715"/>
+      <stop offset="100%" stop-color="#0b0b0a"/>
+    </linearGradient>
+  </defs>
+  <rect width="32" height="32" rx="3" fill="url(#obsidian)"/>
+  <rect x="0.75" y="0.75" width="30.5" height="30.5" rx="2.25" stroke="#2d2922" stroke-width="1"/>
+  <!-- Architectural brass corner ticks -->
+  <path d="M1 6V1H6M26 1H31V6M31 26V31H26M6 31H1V26" stroke="#c49a5d" stroke-width="1.15" stroke-opacity="0.72"/>
+  <!-- Geometric M monogram in brushed brass -->
+  <path d="M7.5 23.5V8.5H10.6L16 16.4L21.4 8.5H24.5V23.5H21.7V13.4L16 21.5L10.3 13.4V23.5H7.5Z" fill="url(#brass)"/>
+  <!-- Warm stone precision keystone dot -->
+  <rect x="15.1" y="23.1" width="1.8" height="1.8" fill="#ded7c9" fill-opacity="0.82"/>
 </svg>
