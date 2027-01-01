@@ -43,6 +43,7 @@ export function CppDiagnosticPrism({
   selectedNode,
   interactive,
   closeUp,
+  lightweight = false,
   dragOrbit,
   onSelectNode,
   onReady,
@@ -52,6 +53,7 @@ export function CppDiagnosticPrism({
   selectedNode: AstNodeSpec['id'] | null;
   interactive: boolean;
   closeUp: boolean;
+  lightweight?: boolean;
   dragOrbit: React.MutableRefObject<{ yaw: number; pitch: number }>;
   onSelectNode?: (id: AstNodeSpec['id']) => void;
   onReady?: () => void;
@@ -313,29 +315,37 @@ export function CppDiagnosticPrism({
         {/* Secondary Structural AST Nodes (FunctionId + ArgList + Healthy Leaf) */}
         <mesh position={[-2.02, 0.96, -0.3]} castShadow>
           <octahedronGeometry args={[0.22, 0]} />
-          <meshPhysicalMaterial
-            color="#35302a"
-            roughnessMap={frostedRoughness}
-            roughness={0.2}
-            metalness={0.14}
-            transmission={0.58}
-            thickness={0.28}
-            transparent
-            opacity={0.8}
-          />
+          {lightweight ? (
+            <meshStandardMaterial color="#463f36" roughnessMap={frostedRoughness} roughness={0.28} metalness={0.35} transparent opacity={0.78} />
+          ) : (
+            <meshPhysicalMaterial
+              color="#35302a"
+              roughnessMap={frostedRoughness}
+              roughness={0.2}
+              metalness={0.14}
+              transmission={0.58}
+              thickness={0.28}
+              transparent
+              opacity={0.8}
+            />
+          )}
         </mesh>
         <mesh position={[-0.68, 0.96, 0.22]} castShadow>
           <octahedronGeometry args={[0.22, 0]} />
-          <meshPhysicalMaterial
-            color="#3c352d"
-            roughnessMap={frostedRoughness}
-            roughness={0.2}
-            metalness={0.18}
-            transmission={0.58}
-            thickness={0.28}
-            transparent
-            opacity={0.82}
-          />
+          {lightweight ? (
+            <meshStandardMaterial color="#4c4338" roughnessMap={frostedRoughness} roughness={0.26} metalness={0.38} transparent opacity={0.8} />
+          ) : (
+            <meshPhysicalMaterial
+              color="#3c352d"
+              roughnessMap={frostedRoughness}
+              roughness={0.2}
+              metalness={0.18}
+              transmission={0.58}
+              thickness={0.28}
+              transparent
+              opacity={0.82}
+            />
+          )}
         </mesh>
         <mesh position={[-2.2, 0.42, -0.4]} castShadow>
           <boxGeometry args={[0.28, 0.24, 0.28]} />
@@ -398,16 +408,27 @@ export function CppDiagnosticPrism({
         <group position={[1.72, 1.18, 0]} {...makeHandlers('candidate')}>
           <mesh ref={candidatePrismRef} castShadow>
             <octahedronGeometry args={[0.42, 0]} />
-            <meshPhysicalMaterial
-              color={activeId === 'candidate' ? '#7c623d' : '#3a342c'}
-              roughnessMap={frostedRoughness}
-              roughness={0.18}
-              metalness={0.28}
-              transmission={0.62}
-              thickness={0.4}
-              transparent
-              opacity={0.86}
-            />
+            {lightweight ? (
+              <meshStandardMaterial
+                color={activeId === 'candidate' ? '#8c6e44' : '#4d4438'}
+                roughnessMap={frostedRoughness}
+                roughness={0.24}
+                metalness={0.48}
+                transparent
+                opacity={0.84}
+              />
+            ) : (
+              <meshPhysicalMaterial
+                color={activeId === 'candidate' ? '#7c623d' : '#3a342c'}
+                roughnessMap={frostedRoughness}
+                roughness={0.18}
+                metalness={0.28}
+                transmission={0.62}
+                thickness={0.4}
+                transparent
+                opacity={0.86}
+              />
+            )}
           </mesh>
           {/* Floating Brass Equatorial Verification Ring */}
           <mesh rotation={[Math.PI / 2.2, 0.25, 0]}>

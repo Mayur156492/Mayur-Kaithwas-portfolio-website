@@ -78,7 +78,8 @@ export function useSmoothScroll(routeKey: string) {
       scrollStore.reducedMotion = motion.matches;
       syncNativeScroll();
 
-      if (motion.matches) {
+      const isCoarseTouch = window.matchMedia('(pointer: coarse)').matches;
+      if (motion.matches || isCoarseTouch) {
         window.addEventListener('scroll', syncNativeScroll, { passive: true });
         return;
       }

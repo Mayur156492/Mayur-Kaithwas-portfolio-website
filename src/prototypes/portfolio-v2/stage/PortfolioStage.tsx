@@ -43,16 +43,27 @@ function StaticObsidianBackdrop() {
  * scroll-choreographed CameraRig, the ObsidianMonolith centerpiece, and
  * selective high-threshold Bloom + subtle film grain.
  */
-export default function PortfolioStage() {
+export default function PortfolioStage({ paused = false }: { paused?: boolean }) {
   const [disabled, setDisabled] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const coarse = window.matchMedia('(pointer: coarse)');
     const schematic = new URLSearchParams(window.location.search).has('schematic');
-    const sync = () => setDisabled(motion.matches || schematic);
+    const sync = () => {
+      setDisabled(motion.matches || schematic);
+      setIsMobile(coarse.matches || window.innerWidth <= 820);
+    };
     sync();
     motion.addEventListener('change', sync);
-    return () => motion.removeEventListener('change', sync);
+    coarse.addEventListener('change', sync);
+    window.addEventListener('resize', sync);
+    return () => {
+      motion.removeEventListener('change', sync);
+      coarse.removeEventListener('change', sync);
+      window.removeEventListener('resize', sync);
+    };
   }, []);
 
   if (disabled) {
@@ -72,7 +83,8 @@ export default function PortfolioStage() {
         }}
       >
         <Canvas
-          dpr={[1, 1.5]}
+          frameloop={paused ? 'never' : 'always'}
+          dpr={isMobile ? 1 : [1, 1.5]}
           camera={{ position: [-0.35, 0.35, 8.3], fov: 34, near: 0.1, far: 60 }}
           gl={{
             antialias: true,
@@ -138,19 +150,21 @@ export default function PortfolioStage() {
           <CameraRig />
 
           <Suspense fallback={null}>
-            <ObsidianMonolith />
+            <ObsidianMonolith lightweight={isMobile} />
           </Suspense>
 
-          <EffectComposer multisampling={0}>
-            <Bloom
-              mipmapBlur
-              luminanceThreshold={1.08}
-              luminanceSmoothing={0.24}
-              intensity={0.58}
-            />
-            <Noise opacity={0.028} />
-            <Vignette eskil={false} offset={0.2} darkness={0.62} />
-          </EffectComposer>
+          {!isMobile && (
+            <EffectComposer multisampling={0}>
+              <Bloom
+                mipmapBlur
+                luminanceThreshold={1.08}
+                luminanceSmoothing={0.24}
+                intensity={0.58}
+              />
+              <Noise opacity={0.028} />
+              <Vignette eskil={false} offset={0.2} darkness={0.62} />
+            </EffectComposer>
+          )}
         </Canvas>
       </div>
     </StageErrorBoundary>

@@ -40,6 +40,7 @@ interface InternalSceneProps {
   inspected: number | null;
   interactive: boolean;
   closeUp: boolean;
+  lightweight?: boolean;
   dragOrbit: React.MutableRefObject<{ yaw: number; pitch: number }>;
   onInspect?: (node: number) => void;
   onReady?: () => void;
@@ -51,6 +52,7 @@ export function StratumWorld({
   inspected,
   interactive,
   closeUp,
+  lightweight = false,
   dragOrbit,
   onInspect,
   onReady,
@@ -265,20 +267,32 @@ export function StratumWorld({
       ].map((deck, idx) => (
         <group key={idx} position={[0, deck.y, 0]}>
           <RoundedBox args={[6.6, 0.075, 4.3]} radius={0.02} smoothness={3}>
-            <meshPhysicalMaterial
-              color="#26221c"
-              transmission={0.62}
-              thickness={0.45}
-              ior={1.46}
-              roughness={0.22}
-              roughnessMap={frostedRoughness}
-              metalness={0.08}
-              attenuationColor="#c49a5d"
-              attenuationDistance={3.4}
-              clearcoat={0.65}
-              clearcoatRoughness={0.18}
-              envMapIntensity={1.45}
-            />
+            {lightweight ? (
+              <meshStandardMaterial
+                color="#2e2820"
+                roughness={0.26}
+                roughnessMap={frostedRoughness}
+                metalness={0.28}
+                transparent
+                opacity={0.56}
+                envMapIntensity={1.35}
+              />
+            ) : (
+              <meshPhysicalMaterial
+                color="#26221c"
+                transmission={0.62}
+                thickness={0.45}
+                ior={1.46}
+                roughness={0.22}
+                roughnessMap={frostedRoughness}
+                metalness={0.08}
+                attenuationColor="#c49a5d"
+                attenuationDistance={3.4}
+                clearcoat={0.65}
+                clearcoatRoughness={0.18}
+                envMapIntensity={1.45}
+              />
+            )}
           </RoundedBox>
           <lineSegments geometry={deckEdgeGeo}>
             <lineBasicMaterial color={idx === 0 ? palette.brass : palette.inset} transparent opacity={idx === 0 ? 0.45 : 0.25} />

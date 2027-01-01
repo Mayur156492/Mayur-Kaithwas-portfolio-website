@@ -325,10 +325,13 @@ function ExhibitCard({
 export default function HomepagePreview() {
   usePortfolioFonts();
   const page = useRef<HTMLDivElement>(null);
+  const workSectionRef = useRef<HTMLElement>(null);
   const [heroRevealed, setHeroRevealed] = useState(() => scrollStore.entered);
   const [activeCategory, setActiveCategory] = useState<WorkCategory>('all');
   const [activeExhibitIndex, setActiveExhibitIndex] = useState(0);
   const [reelReady, setReelReady] = useState(false);
+  const [inWorkBand, setInWorkBand] = useState(false);
+  const [isMobile, setIsMobile] = useState(false);
   const heroDragRef = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 });
   const stratumScrollRef = useRef(0);
   const [use3D, setUse3D] = useState(true);
@@ -390,11 +393,33 @@ export default function HomepagePreview() {
 
   useEffect(() => {
     const motion = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const coarse = window.matchMedia('(pointer: coarse)');
     const schematic = new URLSearchParams(location.search).has('schematic');
-    const sync = () => setUse3D(!motion.matches && !schematic);
+    const sync = () => {
+      setUse3D(!motion.matches && !schematic);
+      setIsMobile(coarse.matches || window.innerWidth <= 820);
+    };
     sync();
     motion.addEventListener('change', sync);
-    return () => motion.removeEventListener('change', sync);
+    coarse.addEventListener('change', sync);
+    window.addEventListener('resize', sync);
+    return () => {
+      motion.removeEventListener('change', sync);
+      coarse.removeEventListener('change', sync);
+      window.removeEventListener('resize', sync);
+    };
+  }, []);
+
+  // Mutual exclusion: run PortfolioStage outside #work and ExhibitReelCanvas inside #work (never 2 active GPUs at once)
+  useEffect(() => {
+    const workEl = workSectionRef.current;
+    if (!workEl) return;
+    const obs = new IntersectionObserver(
+      ([entry]) => setInWorkBand(entry.isIntersecting),
+      { rootMargin: '180px 0px' },
+    );
+    obs.observe(workEl);
+    return () => obs.disconnect();
   }, []);
 
   useEffect(() => {
@@ -480,14 +505,15 @@ export default function HomepagePreview() {
         const eased = norm * norm * (3 - 2 * norm);
 
         const blurPx = eased * 9.5;
-        const dimAlpha = eased * 0.64;
-        const copyOpacity = 1 - eased * 0.64;
-        const scale = 1 - eased * 0.11;
-        const slideY = signed * -26;
+        const dimAlpha = isMobile ? eased * 0.74 : eased * 0.64;
+        const copyOpacity = 1 - eased * 0.66;
+        const scale = 1 - eased * 0.1;
+        const slideY = isMobile ? 0 : signed * -26;
 
         frame.style.transform = `translate3d(0, ${slideY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
 
-        const blurCss = blurPx < 0.08 ? 'none' : `blur(${blurPx.toFixed(2)}px)`;
+        // Dynamic backdrop-filter over WebGL stalls mobile GPUs; desktop keeps live optical blur while mobile uses 60fps opacity + scale DoF
+        const blurCss = isMobile || blurPx < 0.08 ? 'none' : `blur(${blurPx.toFixed(2)}px)`;
         const veil = dofVeilRefs.current[i];
         if (veil) {
           veil.style.backdropFilter = blurCss;
@@ -519,7 +545,7 @@ export default function HomepagePreview() {
       window.removeEventListener('resize', schedule);
       if (raf) cancelAnimationFrame(raf);
     };
-  }, [filteredExhibits.length, activeCategory]);
+  }, [filteredExhibits.length, activeCategory, isMobile]);
 
   const activeItem = filteredExhibits[activeExhibitIndex] ?? filteredExhibits[0];
 
@@ -527,7 +553,7 @@ export default function HomepagePreview() {
     <div className={styles.page} id="top" ref={page}>
       <CinematicPreloader onComplete={() => setHeroRevealed(true)} />
       <Suspense fallback={null}>
-        <PortfolioStage />
+        <PortfolioStage paused={inWorkBand} />
       </Suspense>
       <HudTelemetry />
 
@@ -538,6 +564,8 @@ export default function HomepagePreview() {
               trackMapRef={trackMapRef}
               hoverOrbitsRef={hoverOrbitsRef}
               stratumScrollRef={stratumScrollRef}
+              active={inWorkBand}
+              isMobile={isMobile}
               onReady={() => setReelReady(true)}
               onFallback={() => setUse3D(false)}
             />
@@ -635,7 +663,7 @@ export default function HomepagePreview() {
             </div>
           </section>
 
-          <section id="work" className={styles.work} aria-labelledby="work-heading">
+          <section id="work" ref={workSectionRef} className={styles.work} aria-labelledby="work-heading">
             <div className={styles.sectionHeader} data-scroll-reveal>
               <div data-scroll-item>
                 <p className={styles.sectionEyebrow}>03 // Interactive Exhibits</p>

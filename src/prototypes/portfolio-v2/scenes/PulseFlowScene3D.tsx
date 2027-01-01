@@ -45,6 +45,7 @@ export function PulseFlowRig({
   selectedStage,
   interactive,
   closeUp,
+  lightweight = false,
   dragOrbit,
   onSelectStage,
   onReady,
@@ -54,6 +55,7 @@ export function PulseFlowRig({
   selectedStage: PipelineStageSpec['id'] | null;
   interactive: boolean;
   closeUp: boolean;
+  lightweight?: boolean;
   dragOrbit: React.MutableRefObject<{ yaw: number; pitch: number }>;
   onSelectStage?: (id: PipelineStageSpec['id']) => void;
   onReady?: () => void;
@@ -355,16 +357,27 @@ export function PulseFlowRig({
           {[-0.35, 0.35].map((wz, i) => (
             <mesh key={i} position={[0.08, 0.28, wz]}>
               <boxGeometry args={[3.72, 0.38, 0.032]} />
-              <meshPhysicalMaterial
-                color="#26231f"
-                roughnessMap={frostedRoughness}
-                roughness={0.22}
-                metalness={0.08}
-                transmission={0.62}
-                thickness={0.15}
-                transparent
-                opacity={0.58}
-              />
+              {lightweight ? (
+                <meshStandardMaterial
+                  color="#302b25"
+                  roughnessMap={frostedRoughness}
+                  roughness={0.28}
+                  metalness={0.25}
+                  transparent
+                  opacity={0.44}
+                />
+              ) : (
+                <meshPhysicalMaterial
+                  color="#26231f"
+                  roughnessMap={frostedRoughness}
+                  roughness={0.22}
+                  metalness={0.08}
+                  transmission={0.62}
+                  thickness={0.15}
+                  transparent
+                  opacity={0.58}
+                />
+              )}
             </mesh>
           ))}
           {/* FIFO Exit Bottleneck Choke Gate */}
@@ -397,16 +410,27 @@ export function PulseFlowRig({
           {[-0.35, 0.35].map((wz, i) => (
             <mesh key={i} position={[0.08, 0.28, wz]}>
               <boxGeometry args={[3.72, 0.38, 0.032]} />
-              <meshPhysicalMaterial
-                color="#2c2720"
-                roughnessMap={frostedRoughness}
-                roughness={0.2}
-                metalness={0.12}
-                transmission={0.62}
-                thickness={0.15}
-                transparent
-                opacity={0.62}
-              />
+              {lightweight ? (
+                <meshStandardMaterial
+                  color="#363026"
+                  roughnessMap={frostedRoughness}
+                  roughness={0.26}
+                  metalness={0.28}
+                  transparent
+                  opacity={0.48}
+                />
+              ) : (
+                <meshPhysicalMaterial
+                  color="#2c2720"
+                  roughnessMap={frostedRoughness}
+                  roughness={0.2}
+                  metalness={0.12}
+                  transmission={0.62}
+                  thickness={0.15}
+                  transparent
+                  opacity={0.62}
+                />
+              )}
             </mesh>
           ))}
           {/* Sculpted Rotating Brushed-Brass Priority Routing Gate */}

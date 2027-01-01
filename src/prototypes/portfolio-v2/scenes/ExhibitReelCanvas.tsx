@@ -23,6 +23,8 @@ export interface ExhibitReelCanvasProps {
   trackMapRef: React.MutableRefObject<Partial<Record<ExhibitId, HTMLDivElement | null>>>;
   hoverOrbitsRef: React.MutableRefObject<Record<ExhibitId, { yaw: number; pitch: number }>>;
   stratumScrollRef: React.RefObject<number>;
+  active?: boolean;
+  isMobile?: boolean;
   onReady?: () => void;
   onFallback?: () => void;
 }
@@ -155,11 +157,13 @@ function SharedExhibitWorlds({
   trackMapRef,
   hoverOrbitsRef,
   stratumScrollRef,
+  isMobile,
   onReady,
 }: {
   trackMapRef: React.MutableRefObject<Partial<Record<ExhibitId, HTMLDivElement | null>>>;
   hoverOrbitsRef: React.MutableRefObject<Record<ExhibitId, { yaw: number; pitch: number }>>;
   stratumScrollRef: React.RefObject<number>;
+  isMobile: boolean;
   onReady?: () => void;
 }) {
   // Stable per-exhibit orbit refs passed to each world component
@@ -213,6 +217,7 @@ function SharedExhibitWorlds({
             inspected={null}
             interactive={false}
             closeUp
+            lightweight={isMobile}
             dragOrbit={stratumOrbit}
           />
         </Suspense>
@@ -257,7 +262,7 @@ function SharedExhibitWorlds({
       {/* 04 // CityFlow Command */}
       <ReelViewport id="cityflow" trackMapRef={trackMapRef} cameraPosition={[-4.5, 6.2, 7.2]} fov={33}>
         <ambientLight intensity={0.3} color="#ded7c9" />
-        <directionalLight position={[6, 9, 5]} intensity={2.35} color="#f5e6cf" castShadow />
+        <directionalLight position={[6, 9, 5]} intensity={2.35} color="#f5e6cf" />
         <directionalLight position={[-6, 4, -5]} intensity={1.05} color="#a9b5c4" />
         <Suspense fallback={null}>
           <CityFlowWorld
@@ -274,7 +279,7 @@ function SharedExhibitWorlds({
       {/* 05 // ESP32 Smart Classroom */}
       <ReelViewport id="smart-classroom" trackMapRef={trackMapRef} cameraPosition={[-3.8, 5.6, 6.8]} fov={33}>
         <ambientLight intensity={0.3} color="#ded7c9" />
-        <directionalLight position={[6, 9, 5]} intensity={2.35} color="#f5e6cf" castShadow />
+        <directionalLight position={[6, 9, 5]} intensity={2.35} color="#f5e6cf" />
         <directionalLight position={[-6, 4, -5]} intensity={1.1} color="#a9b5c4" />
         <Suspense fallback={null}>
           <SmartClassroomBench
@@ -292,7 +297,7 @@ function SharedExhibitWorlds({
       {/* 06 // PulseFlow */}
       <ReelViewport id="pulseflow" trackMapRef={trackMapRef} cameraPosition={[-3.9, 5.7, 7.1]} fov={33}>
         <ambientLight intensity={0.3} color="#ded7c9" />
-        <directionalLight position={[6, 9, 5]} intensity={2.35} color="#f5e6cf" castShadow />
+        <directionalLight position={[6, 9, 5]} intensity={2.35} color="#f5e6cf" />
         <directionalLight position={[-6, 4, -5]} intensity={1.1} color="#a9b5c4" />
         <Suspense fallback={null}>
           <PulseFlowRig
@@ -301,6 +306,7 @@ function SharedExhibitWorlds({
             selectedStage={null}
             interactive={false}
             closeUp
+            lightweight={isMobile}
             dragOrbit={pulseflowOrbit}
           />
         </Suspense>
@@ -309,7 +315,7 @@ function SharedExhibitWorlds({
       {/* 07 // C++ Diagnostic */}
       <ReelViewport id="cpp-diagnostic" trackMapRef={trackMapRef} cameraPosition={[-3.2, 4.9, 7.6]} fov={33}>
         <ambientLight intensity={0.3} color="#ded7c9" />
-        <directionalLight position={[6, 9, 5]} intensity={2.35} color="#f5e6cf" castShadow />
+        <directionalLight position={[6, 9, 5]} intensity={2.35} color="#f5e6cf" />
         <directionalLight position={[-6, 4, -5]} intensity={1.15} color="#a9b5c4" />
         <Suspense fallback={null}>
           <CppDiagnosticPrism
@@ -318,6 +324,7 @@ function SharedExhibitWorlds({
             selectedNode={null}
             interactive={false}
             closeUp
+            lightweight={isMobile}
             dragOrbit={cppOrbit}
           />
         </Suspense>
@@ -335,6 +342,8 @@ const ExhibitReelCanvas = memo(function ExhibitReelCanvas({
   trackMapRef,
   hoverOrbitsRef,
   stratumScrollRef,
+  active = true,
+  isMobile = false,
   onReady,
   onFallback,
 }: ExhibitReelCanvasProps) {
@@ -355,13 +364,14 @@ const ExhibitReelCanvas = memo(function ExhibitReelCanvas({
           inset: 0,
           zIndex: 1,
           pointerEvents: 'none',
+          visibility: active ? 'visible' : 'hidden',
         }}
       >
         <Canvas
-          shadows
-          dpr={[1, 1.5]}
+          frameloop={active ? 'always' : 'never'}
+          dpr={isMobile ? 1 : [1, 1.5]}
           gl={{
-            antialias: true,
+            antialias: !isMobile,
             alpha: true,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,
@@ -378,6 +388,7 @@ const ExhibitReelCanvas = memo(function ExhibitReelCanvas({
             trackMapRef={trackMapRef}
             hoverOrbitsRef={hoverOrbitsRef}
             stratumScrollRef={stratumScrollRef}
+            isMobile={isMobile}
             onReady={onReady}
           />
         </Canvas>

@@ -182,7 +182,7 @@ function OrbitalRing({
  * Architectural Obsidian & Smoked-Glass Monolith with brushed-brass structural core.
  * Reacts continuously to scroll progress, scroll velocity, and pointer proximity.
  */
-export function ObsidianMonolith() {
+export function ObsidianMonolith({ lightweight = false }: { lightweight?: boolean }) {
   const rootRef = useRef<THREE.Group>(null);
   const strataRefs = useRef<Array<THREE.Group | null>>([]);
   const coreGlowRef = useRef<THREE.MeshStandardMaterial>(null);
@@ -343,20 +343,32 @@ export function ObsidianMonolith() {
 
             {spec.kind === 'glass' && (
               <RoundedBox args={[spec.width, spec.height, spec.depth]} radius={0.025} smoothness={3}>
-                <meshPhysicalMaterial
-                  color="#2e2922"
-                  transmission={0.68}
-                  thickness={0.75}
-                  ior={1.48}
-                  roughness={0.18}
-                  roughnessMap={frostedRoughness}
-                  metalness={0.08}
-                  attenuationColor="#c49a5d"
-                  attenuationDistance={2.8}
-                  clearcoat={0.75}
-                  clearcoatRoughness={0.16}
-                  envMapIntensity={1.6}
-                />
+                {lightweight ? (
+                  <meshStandardMaterial
+                    color="#3a3329"
+                    roughness={0.22}
+                    roughnessMap={frostedRoughness}
+                    metalness={0.32}
+                    transparent
+                    opacity={0.54}
+                    envMapIntensity={1.5}
+                  />
+                ) : (
+                  <meshPhysicalMaterial
+                    color="#2e2922"
+                    transmission={0.68}
+                    thickness={0.75}
+                    ior={1.48}
+                    roughness={0.18}
+                    roughnessMap={frostedRoughness}
+                    metalness={0.08}
+                    attenuationColor="#c49a5d"
+                    attenuationDistance={2.8}
+                    clearcoat={0.75}
+                    clearcoatRoughness={0.16}
+                    envMapIntensity={1.6}
+                  />
+                )}
               </RoundedBox>
             )}
 
