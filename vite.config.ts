@@ -22,7 +22,7 @@ export default defineConfig(() => {
               return 'vendor-postfx';
             }
             if (id.includes('@react-three/')) return 'vendor-r3f';
-            if (id.includes('node_modules/gsap') || id.includes('node_modules/lenis') || id.includes('node_modules/motion')) {
+            if (id.includes('node_modules/gsap') || id.includes('node_modules/lenis')) {
               return 'vendor-motion';
             }
           },

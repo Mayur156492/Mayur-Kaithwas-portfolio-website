@@ -22,14 +22,10 @@ export interface SpatialScrollState {
   chamber: ChamberId;
   /** Active hovered featured project slug or null */
   hoveredProject: string | null;
-  /** Active hovered project index id */
-  hoveredIndexId: string | null;
   /** Whether the user prefers reduced motion */
   reducedMotion: boolean;
   /** Whether the cinematic entrance preloader has completed (drives camera fly-in) */
   entered: boolean;
-  /** Manual Hero Monolith explode toggle from HUD */
-  manualExplode: boolean;
   /** Interactive Hero drag-orbit offset */
   heroOrbitYaw: number;
   heroOrbitPitch: number;
@@ -45,10 +41,8 @@ export const scrollStore: SpatialScrollState = {
   pointerEnergy: 0,
   chamber: 'hero',
   hoveredProject: null,
-  hoveredIndexId: null,
   reducedMotion: false,
   entered: false,
-  manualExplode: false,
   heroOrbitYaw: 0,
   heroOrbitPitch: 0,
 };
@@ -60,7 +54,6 @@ export function resetScrollStore() {
   scrollStore.scrollY = 0;
   scrollStore.chamber = 'hero';
   scrollStore.hoveredProject = null;
-  scrollStore.hoveredIndexId = null;
 }
 
 export function computeChamber(progress: number): ChamberId {

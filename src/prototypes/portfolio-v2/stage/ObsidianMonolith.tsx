@@ -210,10 +210,9 @@ export function ObsidianMonolith({ lightweight = false }: { lightweight?: boolea
     const progress = THREE.MathUtils.clamp(scrollStore.progress, 0, 1);
     smoothScroll.current = THREE.MathUtils.damp(smoothScroll.current, progress, 4.5, delta);
 
-    // Explode the architectural strata during About & Selected Work, manual HUD toggle, or pointer energy
+    // Explode the architectural strata during About & Selected Work or pointer energy
     const scrollExplode = Math.sin(THREE.MathUtils.clamp(smoothScroll.current * 1.45, 0, 1) * Math.PI);
-    const manualBoost = scrollStore.manualExplode ? 0.92 : 0;
-    const targetExplode = Math.max(scrollExplode * 0.72, manualBoost) + scrollStore.pointerEnergy * 0.16;
+    const targetExplode = scrollExplode * 0.72 + scrollStore.pointerEnergy * 0.16;
     smoothExplode.current = THREE.MathUtils.damp(smoothExplode.current, targetExplode, 4.2, delta);
 
     const projectBoost = scrollStore.hoveredProject ? 1 : 0;
