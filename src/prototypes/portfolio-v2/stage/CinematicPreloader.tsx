@@ -4,20 +4,42 @@ import styles from '../homepage.module.css';
 
 let preloaderPlayed = false;
 
+export function markPreloaderSeen() {
+  preloaderPlayed = true;
+  scrollStore.entered = true;
+  try {
+    sessionStorage.setItem('mk_preloader_done', '1');
+  } catch {
+    // Ignore storage restrictions
+  }
+}
+
+function hasPlayedInSession(): boolean {
+  if (preloaderPlayed) return true;
+  try {
+    if (sessionStorage.getItem('mk_preloader_done') === '1') {
+      preloaderPlayed = true;
+      return true;
+    }
+  } catch {
+    // Ignore storage restrictions
+  }
+  return false;
+}
+
 /**
  * Brisk architectural preloader (00% -> 100%).
- * Runs once per browser session, waits for fonts, then smoothly lifts
- * the obsidian veil while triggering CameraRig's fly-in entrance.
+ * Runs once per browser session on initial Hero entry, skips cleanly on in-app
+ * returns from case studies or deep hash links.
  */
 export function CinematicPreloader({ onComplete }: { onComplete?: () => void }) {
   const [phase, setPhase] = useState<'loading' | 'exiting' | 'done'>(() => {
-    if (preloaderPlayed || typeof window === 'undefined') {
-      scrollStore.entered = true;
+    if (typeof window === 'undefined' || hasPlayedInSession() || window.location.hash === '#work') {
+      markPreloaderSeen();
       return 'done';
     }
     if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      preloaderPlayed = true;
-      scrollStore.entered = true;
+      markPreloaderSeen();
       return 'done';
     }
     return 'loading';
@@ -50,8 +72,7 @@ export function CinematicPreloader({ onComplete }: { onComplete?: () => void }) 
       setPct(nextPct);
 
       if (capped >= 1) {
-        preloaderPlayed = true;
-        scrollStore.entered = true;
+        markPreloaderSeen();
         setPhase('exiting');
         onComplete?.();
         exitTimer = window.setTimeout(() => setPhase('done'), 620);

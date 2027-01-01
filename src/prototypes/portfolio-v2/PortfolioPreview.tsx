@@ -12,6 +12,7 @@ import { paletteStyle } from './palette';
 import { getLenis, useSmoothScroll } from './useSmoothScroll';
 import { resetScrollStore } from './scrollStore';
 import { CursorReticle } from './stage/CursorReticle';
+import { markPreloaderSeen } from './stage/CinematicPreloader';
 import { BrandMark } from './BrandMark';
 import { soundEngine } from './audio/soundEngine';
 import commonStyles from './homepage.module.css';
@@ -89,20 +90,29 @@ export default function PortfolioPreview() {
 
   useEffect(() => {
     document.title = ROUTE_TITLES[path] ?? ROUTE_TITLES[home];
+    if (path !== home) {
+      markPreloaderSeen();
+    }
   }, [path]);
 
   function show(next: string, work?: WorkPosition) {
     const normalized = normalizeRoutePath(next);
     resetScrollStore();
+    if (normalized === home) {
+      markPreloaderSeen();
+    }
     flushSync(() => setPath(normalized));
     if (normalized === home) {
       if (work) {
         jumpScroll(work.scroll);
         wrapper.current?.querySelector<HTMLAnchorElement>(`a[href="${work.project}"]`)?.focus({ preventScroll: true });
       } else {
-        const heading = document.getElementById('work-heading');
-        heading?.scrollIntoView({ block: 'start', behavior: 'instant' });
-        heading?.focus({ preventScroll: true });
+        const workSection = document.getElementById('work');
+        if (workSection) {
+          const top = Math.max(0, workSection.getBoundingClientRect().top + window.scrollY - 24);
+          jumpScroll(top);
+        }
+        document.getElementById('work-heading')?.focus({ preventScroll: true });
       }
     } else {
       if (!location.hash) jumpScroll(0);
@@ -110,14 +120,13 @@ export default function PortfolioPreview() {
     }
   }
 
-  function travel(project: string, update: () => void) {
+  function travel(_project: string, update: () => void) {
     const host = wrapper.current;
     if (!host || !document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) {
       update();
       return;
     }
     activeTransition.current?.skipTransition();
-    host.dataset.projectTransition = PROJECT_TRANSITION_KEYS[project] ?? 'stratum';
     changingPage.current = true;
     const transition = document.startViewTransition(() => {
       try {
@@ -130,7 +139,6 @@ export default function PortfolioPreview() {
     const clear = () => {
       if (activeTransition.current !== transition) return;
       activeTransition.current = null;
-      delete host.dataset.projectTransition;
     };
     void transition.finished.then(clear, clear);
   }
@@ -200,21 +208,20 @@ export default function PortfolioPreview() {
     } else if (path !== home && next === home && link.hasAttribute('data-home-top')) {
       event.preventDefault();
       if (changingPage.current) return;
-      travel(path, () => {
-        history.pushState({}, '', home);
-        resetScrollStore();
-        flushSync(() => setPath(home));
-        jumpScroll(0);
-      });
+      // Direct instant return to Hero top (no ViewTransition bitmap stall)
+      markPreloaderSeen();
+      history.pushState({}, '', home);
+      resetScrollStore();
+      flushSync(() => setPath(home));
+      jumpScroll(0);
     } else if (path !== home && next === home && (link.hash === '#work' || link.hash === '#project-index' || !link.hash)) {
       event.preventDefault();
       if (changingPage.current) return;
+      // Direct instant return to #work (no 500ms ViewTransition screenshot stall while WebGL mounts)
       const saved: PreviewHistory | null = history.state;
       const work = saved?.fromWork;
-      travel(path, () => {
-        history.pushState({ work }, '', `${home}${link.hash}`);
-        show(home, work);
-      });
+      history.pushState({ work }, '', `${home}${link.hash}`);
+      show(home, work);
     }
   }
 

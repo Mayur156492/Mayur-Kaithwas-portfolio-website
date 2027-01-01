@@ -347,6 +347,11 @@ export default function HomepagePreview() {
   const [reelReady, setReelReady] = useState(false);
   const [inWorkBand, setInWorkBand] = useState(false);
   const [isMobile, setIsMobile] = useState(false);
+  // Stagger the two WebGL2 canvases so whichever band is currently on screen mounts
+  // immediately after first paint, while the off-screen canvas mounts 280ms later
+  // (eliminating the ~500ms simultaneous dual-WebGL compile stall on route returns).
+  const [stageMounted, setStageMounted] = useState(false);
+  const [reelMounted, setReelMounted] = useState(false);
   const heroDragRef = useRef<{ active: boolean; x: number; y: number }>({ active: false, x: 0, y: 0 });
   const stratumScrollRef = useRef(0);
   const [use3D, setUse3D] = useState(true);
@@ -434,12 +439,36 @@ export default function HomepagePreview() {
   useEffect(() => {
     const workEl = workSectionRef.current;
     if (!workEl) return;
+    // Check synchronously on mount so returning directly to /#work activates the 3D reel immediately
+    const rect = workEl.getBoundingClientRect();
+    if (rect.top < window.innerHeight + 180 && rect.bottom > -180) {
+      setInWorkBand(true);
+    }
     const obs = new IntersectionObserver(
       ([entry]) => setInWorkBand(entry.isIntersecting),
       { rootMargin: '180px 0px' },
     );
     obs.observe(workEl);
     return () => obs.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let raf = 0;
+    let timer = 0;
+    raf = requestAnimationFrame(() => {
+      const landingInWork = window.scrollY > window.innerHeight * 0.8 || window.location.hash === '#work';
+      if (landingInWork) {
+        setReelMounted(true);
+        timer = window.setTimeout(() => setStageMounted(true), 280);
+      } else {
+        setStageMounted(true);
+        timer = window.setTimeout(() => setReelMounted(true), 280);
+      }
+    });
+    return () => {
+      cancelAnimationFrame(raf);
+      window.clearTimeout(timer);
+    };
   }, []);
 
   useEffect(() => {
@@ -581,12 +610,14 @@ export default function HomepagePreview() {
   return (
     <div className={styles.page} id="top" ref={page}>
       <CinematicPreloader onComplete={() => setHeroRevealed(true)} />
-      <Suspense fallback={null}>
-        <PortfolioStage paused={isMobile && inWorkBand} />
-      </Suspense>
+      {stageMounted && (
+        <Suspense fallback={null}>
+          <PortfolioStage paused={isMobile && inWorkBand} />
+        </Suspense>
+      )}
 
       <div className={styles.stageForeground}>
-        {use3D && (
+        {use3D && reelMounted && (
           <Suspense fallback={null}>
             <ExhibitReelCanvas
               trackMapRef={trackMapRef}
