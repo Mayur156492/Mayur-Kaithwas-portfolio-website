@@ -185,6 +185,15 @@ export default function PortfolioPreview() {
         history.pushState({ fromWork: work }, '', next);
         show(next);
       });
+    } else if (path !== home && next in PROJECT_TRANSITION_KEYS && next !== path) {
+      event.preventDefault();
+      if (changingPage.current) return;
+      const saved: PreviewHistory | null = history.state;
+      const fromWork = saved?.fromWork;
+      travel(next, () => {
+        history.pushState(fromWork ? { fromWork } : {}, '', next);
+        show(next);
+      });
     } else if (path !== home && next === home && (link.hash === '#work' || link.hash === '#project-index' || !link.hash)) {
       event.preventDefault();
       if (changingPage.current) return;

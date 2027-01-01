@@ -1,6 +1,7 @@
 import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 'react';
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { SoundToggle } from './audio/SoundToggle';
+import { CaseStudyFooter } from './CaseStudyFooter';
 import { soundEngine } from './audio/soundEngine';
 import { getLenis } from './useSmoothScroll';
 import { JUNCTIONS, SCENARIOS, type CityFlowScenario } from './cityFlowData';
@@ -254,9 +255,7 @@ export default function CityFlowStory() {
         </div>
       </main>
 
-      <footer className={styles.footer}>
-        <a href="/#work">← Back to selected work</a>
-      </footer>
+      <CaseStudyFooter currentPath="/cityflow" />
     </div>
   );
 }

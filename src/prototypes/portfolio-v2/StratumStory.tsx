@@ -4,6 +4,7 @@ import { changedNodes, connections, newConnection } from './network';
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { getLenis } from './useSmoothScroll';
 import { SoundToggle } from './audio/SoundToggle';
+import { CaseStudyFooter } from './CaseStudyFooter';
 import { soundEngine } from './audio/soundEngine';
 import common from './homepage.module.css';
 import styles from './stratumStory.module.css';
@@ -224,9 +225,7 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
           </div>
         </div>
       </main>
-      <footer className={styles.footer}>
-        <a href="/#work">← Back to selected work</a>
-      </footer>
+      <CaseStudyFooter currentPath="/stratum" />
     </div>
   );
 }

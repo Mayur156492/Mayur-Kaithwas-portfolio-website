@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 're
 import { ArrowUpRight, RotateCcw, RotateCw, Sun } from 'lucide-react';
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { SoundToggle } from './audio/SoundToggle';
+import { CaseStudyFooter } from './CaseStudyFooter';
 import { soundEngine } from './audio/soundEngine';
 import { getLenis } from './useSmoothScroll';
 import { PlanningSite } from './PlanningSite';
@@ -363,9 +364,7 @@ export default function PlanningStory() {
         </div>
       </main>
 
-      <footer className={styles.footer}>
-        <a href="/#work">← Back to selected work</a>
-      </footer>
+      <CaseStudyFooter currentPath="/punarnirman" />
     </div>
   );
 }
