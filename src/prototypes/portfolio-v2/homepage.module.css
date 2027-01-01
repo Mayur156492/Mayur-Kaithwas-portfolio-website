@@ -907,8 +907,7 @@
   z-index: 2;
   overflow: clip;
   border-block-start: 1px solid var(--line);
-  background: linear-gradient(180deg, rgb(12 12 11 / .74) 0%, rgb(12 12 11 / .92) 100%);
-  backdrop-filter: blur(4px);
+  background: radial-gradient(ellipse 52% 62% at 50% 42%, rgb(12 12 11 / .24) 0%, rgb(12 12 11 / .82) 100%);
 }
 .footerCurtain:focus-within .contactFooter { transform: none !important; }
 .footerInner {

@@ -639,8 +639,8 @@ export default function HomepagePreview() {
             <div className={styles.heroIntro}>
               <p>I engineer deterministic simulations, browser-edge signal pipelines, and spatial interfaces that make complex systems inspectable.</p>
               <div className={styles.heroActions}>
-                <a className={styles.action} href="#work" data-cursor="magnetic" onClick={() => soundEngine.playConfirm()}>
-                  Explore selected work <ArrowDown aria-hidden="true" size={17} />
+                <a className={styles.action} href="#about" data-cursor="magnetic" onClick={() => soundEngine.playConfirm()}>
+                  Enter the tower <ArrowDown aria-hidden="true" size={17} />
                 </a>
                 <a className={styles.textLink} href={CONTACT_LINKS.github.url} target="_blank" rel="noopener noreferrer" onPointerEnter={() => soundEngine.playTick()}>
                   GitHub <ArrowUpRight aria-hidden="true" size={16} />
@@ -718,7 +718,7 @@ export default function HomepagePreview() {
                     <span aria-hidden="true"> / </span>
                     <span>{String(filteredExhibits.length).padStart(2, '0')}</span>
                   </p>
-                  <p className={styles.reelActiveLabel}>{activeItem?.label}</p>
+                  <p className={styles.reelActiveLabel}>Chamber · {activeItem?.label}</p>
                   <ol className={styles.reelDots}>
                     {filteredExhibits.map((item, idx) => (
                       <li key={item.id}>
