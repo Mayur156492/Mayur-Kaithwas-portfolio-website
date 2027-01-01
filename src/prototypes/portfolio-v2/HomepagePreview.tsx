@@ -145,12 +145,14 @@ const ExhibitCard = memo(function ExhibitCard({
   index,
   isFocused,
   use3D,
+  isMobile,
   reelReady,
   stratumScrollRef,
   hoverOrbitsRef,
   registerSlot,
   registerFrame,
   registerTrack,
+  registerMirror,
   registerDofVeil,
   registerCopy,
   onFocusRequest,
@@ -159,12 +161,14 @@ const ExhibitCard = memo(function ExhibitCard({
   index: number;
   isFocused: boolean;
   use3D: boolean;
+  isMobile: boolean;
   reelReady: boolean;
   stratumScrollRef: React.RefObject<number>;
   hoverOrbitsRef: React.MutableRefObject<Record<ExhibitId, { yaw: number; pitch: number }>>;
   registerSlot: (index: number, el: HTMLDivElement | null) => void;
   registerFrame: (index: number, el: HTMLDivElement | null) => void;
   registerTrack: (id: ExhibitId, el: HTMLDivElement | null) => void;
+  registerMirror: (id: ExhibitId, el: HTMLCanvasElement | null) => void;
   registerDofVeil: (index: number, el: HTMLDivElement | null) => void;
   registerCopy: (index: number, el: HTMLDivElement | null) => void;
   onFocusRequest: (index: number) => void;
@@ -207,6 +211,13 @@ const ExhibitCard = memo(function ExhibitCard({
       registerTrack(exhibit.id, node);
     },
     [exhibit.id, registerTrack],
+  );
+
+  const setMirrorNode = useCallback(
+    (node: HTMLCanvasElement | null) => {
+      registerMirror(exhibit.id, node);
+    },
+    [exhibit.id, registerMirror],
   );
 
   const setDofVeilNode = useCallback(
@@ -287,7 +298,7 @@ const ExhibitCard = memo(function ExhibitCard({
         >
           <div
             ref={setTrackNode}
-            className={`${styles.featureVisual} ${use3D ? styles.featureVisual3D : ''} ${!use3D ? (exhibit.panelClass ?? '') : ''}`}
+            className={`${styles.featureVisual} ${use3D && !isMobile ? styles.featureVisual3D : ''} ${!use3D ? (exhibit.panelClass ?? '') : ''}`}
             {...exhibit.panelAttr}
             data-network-renderer={exhibit.id === 'stratum' ? (use3D ? '3d' : 'diagram') : undefined}
           >
@@ -296,6 +307,15 @@ const ExhibitCard = memo(function ExhibitCard({
             {!use3D && renderFallback()}
             {use3D && (
               <>
+                {isMobile && (
+                  <canvas
+                    ref={setMirrorNode}
+                    width={480}
+                    height={360}
+                    className={styles.mobileMirrorCanvas}
+                    aria-hidden="true"
+                  />
+                )}
                 <div
                   className={styles.stageVeil}
                   data-ready={reelReady ? 'true' : undefined}
@@ -341,6 +361,7 @@ export default function HomepagePreview() {
   const dofVeilRefs = useRef<Array<HTMLDivElement | null>>([]);
   const copyRefs = useRef<Array<HTMLDivElement | null>>([]);
   const trackMapRef = useRef<Partial<Record<ExhibitId, HTMLDivElement | null>>>({});
+  const mirrorMapRef = useRef<Partial<Record<ExhibitId, HTMLCanvasElement | null>>>({});
   const hoverOrbitsRef = useRef<Record<ExhibitId, { yaw: number; pitch: number }>>({
     stratum: { yaw: 0, pitch: 0 },
     punarnirman: { yaw: 0, pitch: 0 },
@@ -367,6 +388,10 @@ export default function HomepagePreview() {
 
   const registerTrack = useCallback((id: ExhibitId, el: HTMLDivElement | null) => {
     trackMapRef.current[id] = el;
+  }, []);
+
+  const registerMirror = useCallback((id: ExhibitId, el: HTMLCanvasElement | null) => {
+    mirrorMapRef.current[id] = el;
   }, []);
 
   const registerDofVeil = useCallback((idx: number, el: HTMLDivElement | null) => {
@@ -571,8 +596,10 @@ export default function HomepagePreview() {
           <Suspense fallback={null}>
             <ExhibitReelCanvas
               trackMapRef={trackMapRef}
+              mirrorMapRef={mirrorMapRef}
               hoverOrbitsRef={hoverOrbitsRef}
               stratumScrollRef={stratumScrollRef}
+              focusedId={activeItem?.id ?? 'stratum'}
               active={inWorkBand}
               isMobile={isMobile}
               onReady={() => setReelReady(true)}
@@ -734,12 +761,14 @@ export default function HomepagePreview() {
                     index={index}
                     isFocused={index === activeExhibitIndex}
                     use3D={use3D}
+                    isMobile={isMobile}
                     reelReady={reelReady}
                     stratumScrollRef={stratumScrollRef}
                     hoverOrbitsRef={hoverOrbitsRef}
                     registerSlot={registerSlot}
                     registerFrame={registerFrame}
                     registerTrack={registerTrack}
+                    registerMirror={registerMirror}
                     registerDofVeil={registerDofVeil}
                     registerCopy={registerCopy}
                     onFocusRequest={scrollToExhibit}
