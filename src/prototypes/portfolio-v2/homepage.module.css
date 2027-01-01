@@ -389,20 +389,35 @@
   min-height: 44px;
   font-size: .94rem;
   font-weight: 600;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 180ms var(--ease), transform 140ms var(--ease);
+}
+.textLink > svg {
+  transition: transform 200ms var(--ease);
 }
 .textLink::after {
   content: '';
   position: absolute;
   inset: auto 0 7px;
   height: 1px;
-  background: currentColor;
+  background: var(--brass);
   transform: scaleX(0);
   transform-origin: right;
+  transition: transform 240ms var(--ease);
 }
-.textLink:focus-visible::after { transform: scaleX(1); }
-@media (hover: hover) {
+.textLink:focus-visible { color: var(--brass); }
+.textLink:focus-visible::after { transform: scaleX(1); transform-origin: left; }
+@media (hover: hover) and (pointer: fine) {
+  .textLink:hover { color: var(--brass); }
   .textLink:hover::after { transform: scaleX(1); transform-origin: left; }
+  .textLink:hover > svg { transform: translate(2px, -2px); }
 }
+.textLink:active {
+  transform: scale(0.96);
+  color: var(--brass);
+}
+.textLink:active::after { transform: scaleX(1); transform-origin: left; }
 
 .hero {
   flex: 1;
@@ -719,10 +734,23 @@
   color: color-mix(in srgb, var(--stone) 48%, transparent);
   text-align: left;
   cursor: pointer;
-  transition: color 180ms ease-out;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: color 180ms var(--ease), transform 160ms var(--ease);
 }
-.reelDotBtn:hover {
-  color: var(--stone);
+@media (hover: hover) and (pointer: fine) {
+  .reelDotBtn:hover {
+    color: var(--stone);
+    transform: translateX(3px);
+  }
+  .reelDotBtn:hover .reelDotTick {
+    width: 12px;
+    background: var(--brass);
+  }
+}
+.reelDotBtn:active {
+  transform: scale(0.97);
+  color: var(--brass);
 }
 .reelDotBtn[aria-current='step'] {
   color: var(--stone);
