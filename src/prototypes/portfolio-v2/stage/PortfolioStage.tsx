@@ -106,46 +106,46 @@ export default function PortfolioStage({ paused = false }: { paused?: boolean })
           <color attach="background" args={['#0c0c0b']} />
           <fogExp2 attach="fog" args={['#0c0c0b', 0.062]} />
 
-          {/* Sculpted Studio Three-Point Lighting */}
-          <ambientLight intensity={0.22} color="#ded7c9" />
-          <directionalLight position={[6, 7, 5]} intensity={2.1} color="#f5e6cf" />
-          <directionalLight position={[-6, 3, -4]} intensity={1.15} color="#a9b5c4" />
-          <directionalLight position={[2, -5, 4]} intensity={0.85} color="#c49a5d" />
+          {/* Sculpted Studio Three-Point + Raking Rim Lighting */}
+          <ambientLight intensity={0.28} color="#ded7c9" />
+          <directionalLight position={[6.5, 5.5, 4.5]} intensity={2.05} color="#f2e1c7" />
+          <directionalLight position={[-6.5, 4.4, -4.4]} intensity={1.85} color="#c5d0dd" />
+          <directionalLight position={[1.5, -5, 4.5]} intensity={0.92} color="#c49a5d" />
 
-          {/* Procedural Studio Softbox Environment Map (Zero External HDR Fetches) */}
+          {/* Procedural Studio Softbox Environment Map (Soft Warm Diffusion, No Harsh Specular Blowout) */}
           <Environment resolution={128} frames={1}>
             <group rotation={[-Math.PI / 4, 0, 0]}>
               <Lightformer
                 form="rect"
-                intensity={2.6}
-                color="#f4e6d0"
+                intensity={1.75}
+                color="#ecdcc5"
                 position={[0, 6, 2]}
-                scale={[10, 2.2, 1]}
+                scale={[12, 3.2, 1]}
                 target={[0, 0, 0]}
               />
               <Lightformer
                 form="rect"
-                intensity={3.4}
-                color="#d8a863"
-                position={[7, 1.5, 3]}
-                scale={[3.5, 8, 1]}
+                intensity={2.25}
+                color="#cfa161"
+                position={[7.5, 1.8, 3]}
+                scale={[4.5, 9, 1]}
                 target={[0, 0, 0]}
               />
               <Lightformer
                 form="rect"
-                intensity={1.6}
-                color="#c7cfd9"
-                position={[-7, 2.5, -2]}
-                scale={[4, 9, 1]}
+                intensity={1.25}
+                color="#adb7c4"
+                position={[-7.5, 2.5, -2]}
+                scale={[5, 9.5, 1]}
                 target={[0, 0, 0]}
               />
               <Lightformer
                 form="ring"
-                intensity={1.1}
-                color="#ded7c9"
+                intensity={0.85}
+                color="#d8d0c1"
                 position={[0, -5, 0]}
                 rotation={[Math.PI / 2, 0, 0]}
-                scale={8}
+                scale={9}
               />
             </group>
           </Environment>
@@ -160,11 +160,11 @@ export default function PortfolioStage({ paused = false }: { paused?: boolean })
             <EffectComposer multisampling={0}>
               <Bloom
                 mipmapBlur
-                luminanceThreshold={1.08}
-                luminanceSmoothing={0.24}
-                intensity={0.58}
+                luminanceThreshold={1.18}
+                luminanceSmoothing={0.28}
+                intensity={0.42}
               />
-              <Noise opacity={0.028} />
+              <Noise opacity={0.024} />
               <Vignette eskil={false} offset={0.2} darkness={0.62} />
             </EffectComposer>
           )}
