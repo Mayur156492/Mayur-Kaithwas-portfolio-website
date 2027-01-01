@@ -1,3 +1,4 @@
+import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { soundEngine } from './audio/soundEngine';
 import styles from './stratumStory.module.css';
 
@@ -29,24 +30,53 @@ export function CaseStudyFooter({
   const next = CASE_STUDY_SEQUENCE[(idx + 1 + CASE_STUDY_SEQUENCE.length) % CASE_STUDY_SEQUENCE.length];
 
   return (
-    <footer className={styles.footer}>
-      <a
-        href={homeHref}
-        className={styles.footerBack}
-        data-cursor="magnetic"
-        onClick={() => soundEngine.playTick()}
-      >
-        ← Selected work
-      </a>
+    <footer className={styles.footer} aria-label="Case study navigation">
       <a
         href={next.path}
-        className={styles.footerNext}
+        className={styles.footerNextLedger}
         data-cursor="explore"
+        onMouseEnter={() => soundEngine.playTick()}
         onClick={() => soundEngine.playConfirm()}
       >
-        <span className={styles.footerNextEyebrow}>Next exhibit · {next.number}</span>
-        <span className={styles.footerNextTitle}>{next.title} →</span>
+        <span className={styles.footerNextCode}>{next.number}</span>
+        <span className={styles.footerNextMain}>
+          <span className={styles.footerNextEyebrow}>Next exhibit</span>
+          <span className={styles.footerNextTitle}>{next.title}</span>
+        </span>
+        <span className={styles.footerNextLabel}>{next.label}</span>
+        <span className={styles.footerNextAction}>
+          <span>Explore</span>
+          <ArrowRight size={18} aria-hidden="true" />
+        </span>
       </a>
+
+      <div className={styles.footerBottomBar}>
+        <a
+          href={homeHref}
+          className={styles.footerBack}
+          data-cursor="magnetic"
+          onClick={() => soundEngine.playTick()}
+        >
+          <ArrowLeft size={15} aria-hidden="true" />
+          <span>Selected work</span>
+        </a>
+
+        <nav className={styles.footerIndexStrip} aria-label="All exhibits">
+          {CASE_STUDY_SEQUENCE.map((item) => (
+            <a
+              key={item.path}
+              href={item.path}
+              className={styles.footerIndexPill}
+              aria-current={item.path === currentPath ? 'page' : undefined}
+              onMouseEnter={() => soundEngine.playTick()}
+              onClick={() => soundEngine.playConfirm()}
+              title={`${item.number} · ${item.title}`}
+            >
+              {item.number}
+            </a>
+          ))}
+        </nav>
+      </div>
     </footer>
   );
 }

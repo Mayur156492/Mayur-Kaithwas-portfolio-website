@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 're
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { SoundToggle } from './audio/SoundToggle';
 import { CaseStudyFooter } from './CaseStudyFooter';
+import { CaseStudyHeading, CaseStudyScrollBar, ChapterKicker } from './CaseStudyChrome';
 import { soundEngine } from './audio/soundEngine';
 import { getLenis } from './useSmoothScroll';
 import { JUNCTIONS, SCENARIOS, type CityFlowScenario } from './cityFlowData';
@@ -93,6 +94,7 @@ export default function CityFlowStory() {
 
   return (
     <div className={`${common.page} ${styles.page}`}>
+      <CaseStudyScrollBar />
       <a className={common.skip} href="#topology" onClick={openChapter}>Skip to case study</a>
       <header className={styles.header}>
         <a href="/#work">← Selected work</a>
@@ -104,7 +106,7 @@ export default function CityFlowStory() {
 
       <main className={styles.shell}>
         <section className={styles.intro} aria-labelledby="cityflow-title">
-          <h1 id="cityflow-title" tabIndex={-1}>CityFlow</h1>
+          <CaseStudyHeading id="cityflow-title" number="04" category="AI Traffic Routing" title="CityFlow" />
           <div>
             <p>AI-driven traffic congestion prediction, Isolation Forest anomaly detection, and dynamic A* emergency-priority routing.</p>
             <a href="#topology" className={styles.accentLink} onClick={openChapter}>Enter the corridor ↓</a>
@@ -162,7 +164,15 @@ export default function CityFlowStory() {
 
           <div className={styles.story}>
             {CHAPTERS.map((item, index) => (
-              <section key={item.id} id={item.id} tabIndex={-1} data-story-chapter aria-labelledby={`heading-${item.id}`}>
+              <section
+                key={item.id}
+                id={item.id}
+                tabIndex={-1}
+                data-story-chapter
+                data-active={chapter === index ? 'true' : undefined}
+                aria-labelledby={`heading-${item.id}`}
+              >
+                <ChapterKicker index={index} total={CHAPTERS.length} label={item.nav} />
                 <h2 id={`heading-${item.id}`}>{item.title}</h2>
 
                 {index === 0 && (

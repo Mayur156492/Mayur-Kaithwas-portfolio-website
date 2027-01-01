@@ -5,6 +5,7 @@ import { usePortfolioFonts } from './usePortfolioFonts';
 import { getLenis } from './useSmoothScroll';
 import { SoundToggle } from './audio/SoundToggle';
 import { CaseStudyFooter } from './CaseStudyFooter';
+import { CaseStudyHeading, CaseStudyScrollBar, ChapterKicker } from './CaseStudyChrome';
 import { soundEngine } from './audio/soundEngine';
 import common from './homepage.module.css';
 import styles from './stratumStory.module.css';
@@ -105,6 +106,7 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
 
   return (
     <div className={`${common.page} ${styles.page}`}>
+      <CaseStudyScrollBar />
       <a className={common.skip} href="#question" onClick={openChapter}>Skip to the story</a>
       <header className={styles.header}>
         <a href="/#work">← Selected work</a>
@@ -115,7 +117,7 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
       </header>
       <main className={styles.shell}>
         <section className={styles.intro} aria-labelledby="stratum-title">
-          <h1 id="stratum-title" tabIndex={-1}>Stratum</h1>
+          <CaseStudyHeading id="stratum-title" number="01" category="Network Analysis" title="Stratum" />
           <div>
             <p>How I helped build tools to follow the evolution of a transaction network.</p>
             <a href="#question" className={styles.accentLink} onClick={openChapter}>Enter the network ↓</a>
@@ -161,7 +163,15 @@ export default function StratumStory({ initialSnapshot = 0 }: { initialSnapshot?
           </div>
           <div className={styles.story}>
             {chapters.map((item, index) => (
-              <section key={item.id} id={item.id} tabIndex={-1} data-story-chapter aria-labelledby={`heading-${item.id}`}>
+              <section
+                key={item.id}
+                id={item.id}
+                tabIndex={-1}
+                data-story-chapter
+                data-active={chapter === index ? 'true' : undefined}
+                aria-labelledby={`heading-${item.id}`}
+              >
+                <ChapterKicker index={index} total={chapters.length} label={item.nav} />
                 <h2 id={`heading-${item.id}`}>{item.title}</h2>
                 {index === 0 && <>
                   <p>Stratum is a team project for exploring financial networks. I worked on two parts of it: the modules that describe how accounts and connections change, and the simulator that gives those modules repeatable examples to work with.</p>

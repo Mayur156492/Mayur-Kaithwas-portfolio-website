@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 're
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { SoundToggle } from './audio/SoundToggle';
 import { CaseStudyFooter } from './CaseStudyFooter';
+import { CaseStudyHeading, CaseStudyScrollBar, ChapterKicker } from './CaseStudyChrome';
 import { soundEngine } from './audio/soundEngine';
 import { getLenis } from './useSmoothScroll';
 import {
@@ -97,6 +98,7 @@ export default function SmartClassroomStory() {
 
   return (
     <div className={`${common.page} ${styles.page}`}>
+      <CaseStudyScrollBar />
       <a className={common.skip} href="#bench" onClick={openChapter}>Skip to case study</a>
       <header className={styles.header}>
         <a href="/#work">← Selected work</a>
@@ -108,7 +110,7 @@ export default function SmartClassroomStory() {
 
       <main className={styles.shell}>
         <section className={styles.intro} aria-labelledby="classroom-title">
-          <h1 id="classroom-title" tabIndex={-1}>Smart Classroom</h1>
+          <CaseStudyHeading id="classroom-title" number="05" category="Embedded Safety Bench" title="Smart Classroom" />
           <div>
             <p>Hardware-isolated ESP32 environmental safety bench with multi-tier thermal thresholds, L293D motor driving, and local HTTP override.</p>
             <a href="#bench" className={styles.accentLink} onClick={openChapter}>Inspect the bench ↓</a>
@@ -167,7 +169,15 @@ export default function SmartClassroomStory() {
 
           <div className={styles.story}>
             {CHAPTERS.map((item, index) => (
-              <section key={item.id} id={item.id} tabIndex={-1} data-story-chapter aria-labelledby={`heading-${item.id}`}>
+              <section
+                key={item.id}
+                id={item.id}
+                tabIndex={-1}
+                data-story-chapter
+                data-active={chapter === index ? 'true' : undefined}
+                aria-labelledby={`heading-${item.id}`}
+              >
+                <ChapterKicker index={index} total={CHAPTERS.length} label={item.nav} />
                 <h2 id={`heading-${item.id}`}>{item.title}</h2>
 
                 {index === 0 && (

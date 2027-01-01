@@ -3,6 +3,7 @@ import { ArrowUpRight, RotateCcw, RotateCw, Sun } from 'lucide-react';
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { SoundToggle } from './audio/SoundToggle';
 import { CaseStudyFooter } from './CaseStudyFooter';
+import { CaseStudyHeading, CaseStudyScrollBar, ChapterKicker } from './CaseStudyChrome';
 import { soundEngine } from './audio/soundEngine';
 import { getLenis } from './useSmoothScroll';
 import { PlanningSite } from './PlanningSite';
@@ -124,6 +125,7 @@ export default function PlanningStory() {
 
   return (
     <div className={`${common.page} ${styles.page}`}>
+      <CaseStudyScrollBar />
       <a className={common.skip} href="#site" onClick={openChapter}>Skip to site study</a>
       <header className={styles.header}>
         <a href="/#work">← Selected work</a>
@@ -137,7 +139,7 @@ export default function PlanningStory() {
 
       <main className={styles.shell}>
         <section className={styles.intro} aria-labelledby="punarnirman-title">
-          <h1 id="punarnirman-title" tabIndex={-1}>Punarnirman</h1>
+          <CaseStudyHeading id="punarnirman-title" number="02" category="Planning Simulation" title="Punarnirman" />
           <div>
             <p>How I built the interactive planning interface for exploring phased redevelopment under shifting budgets.</p>
             <a href="#site" className={styles.accentLink} onClick={openChapter}>Enter the site study ↓</a>
@@ -266,7 +268,15 @@ export default function PlanningStory() {
 
           <div className={styles.story}>
             {CHAPTERS.map((item, index) => (
-              <section key={item.id} id={item.id} tabIndex={-1} data-story-chapter aria-labelledby={`heading-${item.id}`}>
+              <section
+                key={item.id}
+                id={item.id}
+                tabIndex={-1}
+                data-story-chapter
+                data-active={chapter === index ? 'true' : undefined}
+                aria-labelledby={`heading-${item.id}`}
+              >
+                <ChapterKicker index={index} total={CHAPTERS.length} label={item.nav} />
                 <h2 id={`heading-${item.id}`}>{item.title}</h2>
 
                 {index === 0 && (

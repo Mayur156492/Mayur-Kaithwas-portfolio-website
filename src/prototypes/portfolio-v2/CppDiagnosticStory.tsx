@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState, type MouseEvent } from 're
 import { usePortfolioFonts } from './usePortfolioFonts';
 import { SoundToggle } from './audio/SoundToggle';
 import { CaseStudyFooter } from './CaseStudyFooter';
+import { CaseStudyHeading, CaseStudyScrollBar, ChapterKicker } from './CaseStudyChrome';
 import { soundEngine } from './audio/soundEngine';
 import { getLenis } from './useSmoothScroll';
 import {
@@ -98,6 +99,7 @@ export default function CppDiagnosticStory() {
 
   return (
     <div className={`${common.page} ${styles.page}`}>
+      <CaseStudyScrollBar />
       <a className={common.skip} href="#noise" onClick={openChapter}>Skip to case study</a>
       <header className={styles.header}>
         <a href="/#work">← Selected work</a>
@@ -109,7 +111,7 @@ export default function CppDiagnosticStory() {
 
       <main className={styles.shell}>
         <section className={styles.intro} aria-labelledby="cpp-title">
-          <h1 id="cpp-title" tabIndex={-1}>C++ Diagnostic</h1>
+          <CaseStudyHeading id="cpp-title" number="07" category="Compiler AST Analysis" title="C++ Diagnostic" />
           <div>
             <p>Compiler-error translation and AST signature matching built for a VS Code developer extension.</p>
             <a href="#noise" className={styles.accentLink} onClick={openChapter}>Inspect the AST ↓</a>
@@ -167,13 +169,21 @@ export default function CppDiagnosticStory() {
 
           <div className={styles.story}>
             {CHAPTERS.map((item, index) => (
-              <section key={item.id} id={item.id} tabIndex={-1} data-story-chapter aria-labelledby={`heading-${item.id}`}>
+              <section
+                key={item.id}
+                id={item.id}
+                tabIndex={-1}
+                data-story-chapter
+                data-active={chapter === index ? 'true' : undefined}
+                aria-labelledby={`heading-${item.id}`}
+              >
+                <ChapterKicker index={index} total={CHAPTERS.length} label={item.nav} />
                 <h2 id={`heading-${item.id}`}>{item.title}</h2>
 
                 {index === 0 && (
                   <>
                     <p>
-                      A missing dereference, a dropped <code>const</code> qualifier, or a mismatched template argument frequently triggers pages of raw `g++` or `clang++` candidate notes that obscure the real cause.
+                      A missing dereference, a dropped <code>const</code> qualifier, or a mismatched template argument frequently triggers pages of raw <code>g++</code> or <code>clang++</code> candidate notes that obscure the real cause.
                     </p>
                     <p>
                       C++ Diagnostic intercepts the compiler stream, maps the broken argument inside the call expression tree, and connects it straight to the single closest overload signature.
