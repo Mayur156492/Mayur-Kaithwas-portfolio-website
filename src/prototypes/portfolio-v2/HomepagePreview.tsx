@@ -1,4 +1,4 @@
-import { lazy, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
+import { lazy, memo, startTransition, Suspense, useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from 'react';
 import { gsap } from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { ArrowDown, ArrowRight, ArrowUpRight } from 'lucide-react';
@@ -140,7 +140,7 @@ const DISCIPLINES = [
   },
 ] as const;
 
-function ExhibitCard({
+const ExhibitCard = memo(function ExhibitCard({
   exhibit,
   index,
   isFocused,
@@ -320,7 +320,7 @@ function ExhibitCard({
       </div>
     </div>
   );
-}
+});
 
 export default function HomepagePreview() {
   usePortfolioFonts();
@@ -484,31 +484,40 @@ export default function HomepagePreview() {
       let closestIndex = 0;
       let closestAbs = Infinity;
 
+      // Phase 1 (READ ONLY): measure all slots before mutating any DOM styles to avoid forced synchronous reflow thrashing
+      const measurements: Array<{ signed: number; absDist: number } | null> = new Array(count);
       for (let i = 0; i < count; i++) {
         const slot = slotRefs.current[i];
-        const frame = frameRefs.current[i];
-        if (!slot || !frame) continue;
-
+        if (!slot) {
+          measurements[i] = null;
+          continue;
+        }
         const rect = slot.getBoundingClientRect();
         const centerY = rect.top + rect.height * 0.5;
         const rawSigned = (centerY - focalY) / span;
         const signed = Math.max(-1.35, Math.min(1.35, rawSigned));
         const absDist = Math.abs(rawSigned);
-
+        measurements[i] = { signed, absDist };
         if (absDist < closestAbs) {
           closestAbs = absDist;
           closestIndex = i;
         }
+      }
 
-        // Comfortable sharp deadzone around viewport center before smoothly blurring neighbors
-        const norm = Math.max(0, Math.min(1, (Math.min(1, absDist) - 0.14) / 0.86));
+      // Phase 2 (WRITE ONLY): apply all transforms and opacity/blur styles in one batched pass
+      for (let i = 0; i < count; i++) {
+        const m = measurements[i];
+        const frame = frameRefs.current[i];
+        if (!m || !frame) continue;
+
+        const norm = Math.max(0, Math.min(1, (Math.min(1, m.absDist) - 0.14) / 0.86));
         const eased = norm * norm * (3 - 2 * norm);
 
         const blurPx = eased * 9.5;
         const dimAlpha = isMobile ? eased * 0.74 : eased * 0.64;
         const copyOpacity = 1 - eased * 0.66;
         const scale = 1 - eased * 0.1;
-        const slideY = isMobile ? 0 : signed * -26;
+        const slideY = isMobile ? 0 : m.signed * -26;
 
         frame.style.transform = `translate3d(0, ${slideY.toFixed(2)}px, 0) scale(${scale.toFixed(4)})`;
 
@@ -529,7 +538,7 @@ export default function HomepagePreview() {
 
       if (closestIndex !== activeIndexRef.current) {
         activeIndexRef.current = closestIndex;
-        setActiveExhibitIndex(closestIndex);
+        startTransition(() => setActiveExhibitIndex(closestIndex));
       }
     };
 

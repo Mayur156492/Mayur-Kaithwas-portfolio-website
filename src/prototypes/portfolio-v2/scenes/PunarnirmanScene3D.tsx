@@ -78,6 +78,7 @@ interface InternalProps {
   lightingMode: LightingMode;
   interactive: boolean;
   closeUp: boolean;
+  lightweight?: boolean;
   dragOrbit: React.MutableRefObject<{ yaw: number; pitch: number }>;
   onSelectParcel?: (id: string) => void;
   onReady?: () => void;
@@ -91,6 +92,7 @@ export function MaquetteWorld({
   lightingMode,
   interactive,
   closeUp,
+  lightweight = false,
   dragOrbit,
   onSelectParcel,
   onReady,
@@ -538,16 +540,23 @@ export function MaquetteWorld({
         )}
       </group>
 
-      <ContactShadows
-        frames={1}
-        resolution={256}
-        position={[0, -0.15, 0]}
-        opacity={0.62}
-        scale={10.5}
-        blur={2.2}
-        far={3.2}
-        color="#050504"
-      />
+      {!lightweight ? (
+        <ContactShadows
+          frames={1}
+          resolution={256}
+          position={[0, -0.15, 0]}
+          opacity={0.62}
+          scale={10.5}
+          blur={2.2}
+          far={3.2}
+          color="#050504"
+        />
+      ) : (
+        <mesh position={[0, -0.14, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[4.1, 28]} />
+          <meshBasicMaterial color="#050504" transparent opacity={0.46} depthWrite={false} />
+        </mesh>
+      )}
 
       <gridHelper args={[28, 28, '#463f35', '#1d1a16']} position={[0, -0.85, 0]} />
     </group>

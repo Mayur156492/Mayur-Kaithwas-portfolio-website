@@ -48,6 +48,8 @@ export function CityFlowWorld({
   selectedJunction,
   interactive,
   closeUp,
+  lightweight = false,
+  visibleRef,
   dragOrbit,
   onSelectJunction,
   onReady,
@@ -57,6 +59,8 @@ export function CityFlowWorld({
   selectedJunction: string | null;
   interactive: boolean;
   closeUp: boolean;
+  lightweight?: boolean;
+  visibleRef?: React.RefObject<boolean>;
   dragOrbit: React.MutableRefObject<{ yaw: number; pitch: number }>;
   onSelectJunction?: (id: string) => void;
   onReady?: () => void;
@@ -159,6 +163,7 @@ export function CityFlowWorld({
   );
 
   useFrame(({ clock }, rawDelta) => {
+    if (visibleRef && !visibleRef.current && readySent.current) return;
     const delta = Math.min(rawDelta, 0.05);
     const t = clock.getElapsedTime();
 
@@ -412,7 +417,14 @@ export function CityFlowWorld({
         )}
       </group>
 
-      <ContactShadows frames={1} resolution={256} position={[0, -0.14, 0]} opacity={0.58} scale={11} blur={2.2} far={3} color="#050504" />
+      {!lightweight ? (
+        <ContactShadows frames={1} resolution={256} position={[0, -0.14, 0]} opacity={0.58} scale={11} blur={2.2} far={3} color="#050504" />
+      ) : (
+        <mesh position={[0, -0.14, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[4.2, 28]} />
+          <meshBasicMaterial color="#050504" transparent opacity={0.46} depthWrite={false} />
+        </mesh>
+      )}
       <gridHelper args={[28, 28, '#463f35', '#1d1a16']} position={[0, -0.82, 0]} />
     </group>
   );

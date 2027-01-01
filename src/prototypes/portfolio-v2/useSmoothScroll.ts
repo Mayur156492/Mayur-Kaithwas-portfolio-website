@@ -130,9 +130,13 @@ export function useSmoothScroll(routeKey: string) {
     setup();
     motion.addEventListener('change', setup);
 
+    let lastWidth = window.innerWidth;
     const onResize = () => {
-      lenis?.resize();
       syncNativeScroll();
+      // Ignore height-only mobile browser URL-bar show/hide bounces to prevent 200ms+ ScrollTrigger layout stalls mid-swipe
+      if (Math.abs(window.innerWidth - lastWidth) < 2) return;
+      lastWidth = window.innerWidth;
+      lenis?.resize();
       ScrollTrigger.refresh();
     };
     window.addEventListener('resize', onResize, { passive: true });

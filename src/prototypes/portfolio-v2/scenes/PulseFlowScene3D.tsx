@@ -46,6 +46,7 @@ export function PulseFlowRig({
   interactive,
   closeUp,
   lightweight = false,
+  visibleRef,
   dragOrbit,
   onSelectStage,
   onReady,
@@ -56,6 +57,7 @@ export function PulseFlowRig({
   interactive: boolean;
   closeUp: boolean;
   lightweight?: boolean;
+  visibleRef?: React.RefObject<boolean>;
   dragOrbit: React.MutableRefObject<{ yaw: number; pitch: number }>;
   onSelectStage?: (id: PipelineStageSpec['id']) => void;
   onReady?: () => void;
@@ -179,6 +181,7 @@ export function PulseFlowRig({
   );
 
   useFrame(({ clock }, rawDelta) => {
+    if (visibleRef && !visibleRef.current && readySent.current) return;
     const delta = Math.min(rawDelta, 0.05);
     const t = clock.getElapsedTime();
 
@@ -560,7 +563,14 @@ export function PulseFlowRig({
         )}
       </group>
 
-      <ContactShadows frames={1} resolution={256} position={[0, -0.14, 0]} opacity={0.58} scale={11} blur={2.2} far={3} color="#050504" />
+      {!lightweight ? (
+        <ContactShadows frames={1} resolution={256} position={[0, -0.14, 0]} opacity={0.58} scale={11} blur={2.2} far={3} color="#050504" />
+      ) : (
+        <mesh position={[0, -0.14, 0]} rotation={[-Math.PI / 2, 0, 0]}>
+          <circleGeometry args={[4.2, 28]} />
+          <meshBasicMaterial color="#050504" transparent opacity={0.46} depthWrite={false} />
+        </mesh>
+      )}
       <gridHelper args={[26, 26, '#463f35', '#1d1a16']} position={[0, -0.82, 0]} />
     </group>
   );

@@ -71,7 +71,10 @@ function ClearFrame({ onFirstFrame }: { onFirstFrame?: () => void }) {
 
 interface ReelViewportProps {
   id: ExhibitId;
+  compileDelayMs: number;
+  isMobile: boolean;
   trackMapRef: React.MutableRefObject<Partial<Record<ExhibitId, HTMLDivElement | null>>>;
+  visibleRef?: React.MutableRefObject<boolean>;
   cameraPosition: [number, number, number];
   fov: number;
   fogDensity?: number;
@@ -80,18 +83,22 @@ interface ReelViewportProps {
 
 /**
  * Portals a dedicated virtual THREE.Scene + PerspectiveCamera inside the single
- * shared WebGL2 context and renders it cleanly into its card's scissor rect
- * ONLY when that card is visible inside the viewport (0 GPU cost when offscreen).
+ * shared WebGL2 context, precompiles its shaders in staggered idle slots so
+ * scrolling never triggers mid-swipe shader stalls, and renders strictly inside
+ * its card's scissor rect only when visible.
  */
 function ReelViewport({
   id,
+  compileDelayMs,
+  isMobile,
   trackMapRef,
+  visibleRef,
   cameraPosition,
   fov,
   fogDensity = 0.044,
   children,
 }: ReelViewportProps) {
-  const { scene: rootScene } = useThree();
+  const { gl, scene: rootScene } = useThree();
 
   const [virtualScene] = useState(() => {
     const s = new THREE.Scene();
@@ -107,19 +114,43 @@ function ReelViewport({
     return cam;
   });
 
-  useFrame(({ gl, size }) => {
+  // Precompile GLSL shaders in staggered slots after boot to eliminate mid-swipe 500–900ms shader stalls on mobile GPUs
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      if (rootScene.environment && virtualScene.environment !== rootScene.environment) {
+        virtualScene.environment = rootScene.environment;
+      }
+      try {
+        gl.compile(virtualScene, virtualCamera);
+      } catch {
+        // Ignore if context was disposed before compile timer fired
+      }
+    }, compileDelayMs);
+    return () => window.clearTimeout(timer);
+  }, [gl, rootScene, virtualScene, virtualCamera, compileDelayMs]);
+
+  useFrame(({ gl: renderer, size }) => {
     const el = trackMapRef.current[id];
-    if (!el) return;
-
-    const rect = el.getBoundingClientRect();
-    const canvasRect = gl.domElement.getBoundingClientRect();
-    const vw = size.width;
-    const vh = size.height;
-
-    // Skip rendering completely when card is outside the viewport
-    if (rect.width < 4 || rect.height < 4 || rect.bottom < -24 || rect.top > vh + 24) {
+    if (!el) {
+      if (visibleRef) visibleRef.current = false;
       return;
     }
+
+    const rect = el.getBoundingClientRect();
+    const canvasRect = renderer.domElement.getBoundingClientRect();
+    const vw = size.width;
+    const vh = window.innerHeight || size.height;
+
+    // On mobile, skip tiny edge slivers (< 24px overlap) to keep GPU capped at 1-2 scenes per frame
+    const edgePad = isMobile ? -20 : 24;
+    const isOnScreen =
+      rect.width >= 4 &&
+      rect.height >= 4 &&
+      rect.bottom > -edgePad &&
+      rect.top < vh + edgePad;
+
+    if (visibleRef) visibleRef.current = isOnScreen;
+    if (!isOnScreen) return;
 
     // Share the single baked studio IBL cubemap across all 7 virtual scenes
     if (rootScene.environment && virtualScene.environment !== rootScene.environment) {
@@ -135,19 +166,18 @@ function ReelViewport({
     const left = rect.left - canvasRect.left;
     const bottom = canvasRect.bottom - rect.bottom;
 
-    // Clamp scissor box cleanly to canvas bounds
-    if (left + rect.width <= 0 || left >= vw || bottom + rect.height <= 0 || bottom >= vh) {
+    if (left + rect.width <= 0 || left >= vw || bottom + rect.height <= 0 || bottom >= size.height) {
       return;
     }
 
-    gl.autoClear = false;
-    gl.setScissorTest(true);
-    gl.setViewport(left, bottom, rect.width, rect.height);
-    gl.setScissor(left, bottom, rect.width, rect.height);
-    gl.setClearColor(0x11100e, 1);
-    gl.clear(true, true, false);
-    gl.render(virtualScene, virtualCamera);
-    gl.setScissorTest(false);
+    renderer.autoClear = false;
+    renderer.setScissorTest(true);
+    renderer.setViewport(left, bottom, rect.width, rect.height);
+    renderer.setScissor(left, bottom, rect.width, rect.height);
+    renderer.setClearColor(0x11100e, 1);
+    renderer.clear(true, true, false);
+    renderer.render(virtualScene, virtualCamera);
+    renderer.setScissorTest(false);
   }, 2);
 
   return createPortal(children, virtualScene, { camera: virtualCamera });
@@ -166,7 +196,6 @@ function SharedExhibitWorlds({
   isMobile: boolean;
   onReady?: () => void;
 }) {
-  // Stable per-exhibit orbit refs passed to each world component
   const stratumOrbit = useRef({ yaw: 0, pitch: 0 });
   const punarnirmanOrbit = useRef({ yaw: 0, pitch: 0 });
   const optitriageOrbit = useRef({ yaw: 0, pitch: 0 });
@@ -175,8 +204,12 @@ function SharedExhibitWorlds({
   const pulseflowOrbit = useRef({ yaw: 0, pitch: 0 });
   const cppOrbit = useRef({ yaw: 0, pitch: 0 });
 
-  // Sync DOM hover tilt refs into each world's dragOrbit ref cleanly in one pass
+  const optiVisible = useRef(true);
+  const cityVisible = useRef(true);
+  const pulseVisible = useRef(true);
+
   useFrame(() => {
+    if (isMobile) return;
     const h = hoverOrbitsRef.current;
     stratumOrbit.current.yaw = h.stratum.yaw;
     stratumOrbit.current.pitch = h.stratum.pitch;
@@ -196,7 +229,6 @@ function SharedExhibitWorlds({
 
   return (
     <>
-      {/* Single Baked Studio Softbox IBL Shared Across All 7 Cards */}
       <Environment resolution={128} frames={1}>
         <Lightformer form="rect" intensity={2.4} color="#f5e6cf" position={[0, 7, 2]} scale={[9, 2.5, 1]} target={[0, 0, 0]} />
         <Lightformer form="rect" intensity={3.1} color="#d8a863" position={[6, 2, 3]} scale={[3, 7, 1]} target={[0, 0, 0]} />
@@ -206,7 +238,7 @@ function SharedExhibitWorlds({
       <ClearFrame onFirstFrame={onReady} />
 
       {/* 01 // Stratum */}
-      <ReelViewport id="stratum" trackMapRef={trackMapRef} cameraPosition={[3.8, 5.2, 7.2]} fov={33} fogDensity={0.048}>
+      <ReelViewport id="stratum" compileDelayMs={180} isMobile={isMobile} trackMapRef={trackMapRef} cameraPosition={[3.8, 5.2, 7.2]} fov={33} fogDensity={0.048}>
         <ambientLight intensity={0.32} color="#ded7c9" />
         <directionalLight position={[-4, 7, 4]} intensity={2.35} color="#f5e6cf" />
         <directionalLight position={[5, 3, -4]} intensity={1.25} color="#c49a5d" />
@@ -224,7 +256,7 @@ function SharedExhibitWorlds({
       </ReelViewport>
 
       {/* 02 // Punarnirman */}
-      <ReelViewport id="punarnirman" trackMapRef={trackMapRef} cameraPosition={[0, 5.5, 6.8]} fov={33}>
+      <ReelViewport id="punarnirman" compileDelayMs={320} isMobile={isMobile} trackMapRef={trackMapRef} cameraPosition={[0, 5.5, 6.8]} fov={33}>
         <ambientLight intensity={0.28} color="#ded7c9" />
         <directionalLight position={[-6, 4, -5]} intensity={1.05} color="#a8b4c4" />
         <Suspense fallback={null}>
@@ -236,13 +268,14 @@ function SharedExhibitWorlds({
             lightingMode="studio"
             interactive={false}
             closeUp
+            lightweight={isMobile}
             dragOrbit={punarnirmanOrbit}
           />
         </Suspense>
       </ReelViewport>
 
       {/* 03 // OptiTriage */}
-      <ReelViewport id="optitriage" trackMapRef={trackMapRef} cameraPosition={[0, 0.18, 5.2]} fov={35} fogDensity={0.055}>
+      <ReelViewport id="optitriage" compileDelayMs={460} isMobile={isMobile} trackMapRef={trackMapRef} visibleRef={optiVisible} cameraPosition={[0, 0.18, 5.2]} fov={35} fogDensity={0.055}>
         <ambientLight intensity={0.3} color="#ded7c9" />
         <directionalLight position={[4.5, 5.5, 5.5]} intensity={2.4} color="#f5e6cf" />
         <directionalLight position={[-5, 2, -3]} intensity={1.35} color="#c49a5d" />
@@ -254,13 +287,14 @@ function SharedExhibitWorlds({
             selectedRoi={null}
             interactive={false}
             closeUp
+            visibleRef={optiVisible}
             dragOrbit={optitriageOrbit}
           />
         </Suspense>
       </ReelViewport>
 
       {/* 04 // CityFlow Command */}
-      <ReelViewport id="cityflow" trackMapRef={trackMapRef} cameraPosition={[-4.5, 6.2, 7.2]} fov={33}>
+      <ReelViewport id="cityflow" compileDelayMs={600} isMobile={isMobile} trackMapRef={trackMapRef} visibleRef={cityVisible} cameraPosition={[-4.5, 6.2, 7.2]} fov={33}>
         <ambientLight intensity={0.3} color="#ded7c9" />
         <directionalLight position={[6, 9, 5]} intensity={2.35} color="#f5e6cf" />
         <directionalLight position={[-6, 4, -5]} intensity={1.05} color="#a9b5c4" />
@@ -271,13 +305,15 @@ function SharedExhibitWorlds({
             selectedJunction={null}
             interactive={false}
             closeUp
+            lightweight={isMobile}
+            visibleRef={cityVisible}
             dragOrbit={cityflowOrbit}
           />
         </Suspense>
       </ReelViewport>
 
       {/* 05 // ESP32 Smart Classroom */}
-      <ReelViewport id="smart-classroom" trackMapRef={trackMapRef} cameraPosition={[-3.8, 5.6, 6.8]} fov={33}>
+      <ReelViewport id="smart-classroom" compileDelayMs={740} isMobile={isMobile} trackMapRef={trackMapRef} cameraPosition={[-3.8, 5.6, 6.8]} fov={33}>
         <ambientLight intensity={0.3} color="#ded7c9" />
         <directionalLight position={[6, 9, 5]} intensity={2.35} color="#f5e6cf" />
         <directionalLight position={[-6, 4, -5]} intensity={1.1} color="#a9b5c4" />
@@ -289,13 +325,14 @@ function SharedExhibitWorlds({
             selectedModule={null}
             interactive={false}
             closeUp
+            lightweight={isMobile}
             dragOrbit={classroomOrbit}
           />
         </Suspense>
       </ReelViewport>
 
       {/* 06 // PulseFlow */}
-      <ReelViewport id="pulseflow" trackMapRef={trackMapRef} cameraPosition={[-3.9, 5.7, 7.1]} fov={33}>
+      <ReelViewport id="pulseflow" compileDelayMs={880} isMobile={isMobile} trackMapRef={trackMapRef} visibleRef={pulseVisible} cameraPosition={[-3.9, 5.7, 7.1]} fov={33}>
         <ambientLight intensity={0.3} color="#ded7c9" />
         <directionalLight position={[6, 9, 5]} intensity={2.35} color="#f5e6cf" />
         <directionalLight position={[-6, 4, -5]} intensity={1.1} color="#a9b5c4" />
@@ -307,13 +344,14 @@ function SharedExhibitWorlds({
             interactive={false}
             closeUp
             lightweight={isMobile}
+            visibleRef={pulseVisible}
             dragOrbit={pulseflowOrbit}
           />
         </Suspense>
       </ReelViewport>
 
       {/* 07 // C++ Diagnostic */}
-      <ReelViewport id="cpp-diagnostic" trackMapRef={trackMapRef} cameraPosition={[-3.2, 4.9, 7.6]} fov={33}>
+      <ReelViewport id="cpp-diagnostic" compileDelayMs={1020} isMobile={isMobile} trackMapRef={trackMapRef} cameraPosition={[-3.2, 4.9, 7.6]} fov={33}>
         <ambientLight intensity={0.3} color="#ded7c9" />
         <directionalLight position={[6, 9, 5]} intensity={2.35} color="#f5e6cf" />
         <directionalLight position={[-6, 4, -5]} intensity={1.15} color="#a9b5c4" />
@@ -335,8 +373,8 @@ function SharedExhibitWorlds({
 
 /**
  * Single shared WebGL2 Canvas rendering all 7 homepage exhibit cards inside one
- * context via scissor-clipped virtual viewports. Eliminates per-card WebGL
- * context creation and shader compilation stalls on scroll (0ms card appearance).
+ * context via scissor-clipped virtual viewports. Uses fixed `100lvh` height so
+ * mobile browser address-bar bounces never trigger WebGL framebuffer reallocation.
  */
 const ExhibitReelCanvas = memo(function ExhibitReelCanvas({
   trackMapRef,
@@ -361,7 +399,10 @@ const ExhibitReelCanvas = memo(function ExhibitReelCanvas({
         aria-hidden="true"
         style={{
           position: 'fixed',
-          inset: 0,
+          top: 0,
+          left: 0,
+          width: '100%',
+          height: '100lvh',
           zIndex: 1,
           pointerEvents: 'none',
           visibility: active ? 'visible' : 'hidden',
@@ -369,9 +410,9 @@ const ExhibitReelCanvas = memo(function ExhibitReelCanvas({
       >
         <Canvas
           frameloop={active ? 'always' : 'never'}
-          dpr={isMobile ? 1 : [1, 1.5]}
+          dpr={isMobile ? [1, 1.25] : [1, 1.5]}
           gl={{
-            antialias: !isMobile,
+            antialias: true,
             alpha: true,
             powerPreference: 'high-performance',
             toneMapping: THREE.ACESFilmicToneMapping,

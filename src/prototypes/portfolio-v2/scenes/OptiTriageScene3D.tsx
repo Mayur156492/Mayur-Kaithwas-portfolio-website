@@ -317,6 +317,7 @@ export function FacialSensorWorld({
   selectedRoi,
   interactive,
   closeUp,
+  visibleRef,
   dragOrbit,
   onSelectRoi,
   onReady,
@@ -326,6 +327,7 @@ export function FacialSensorWorld({
   selectedRoi: OpticalRoiId | null;
   interactive: boolean;
   closeUp: boolean;
+  visibleRef?: React.RefObject<boolean>;
   dragOrbit: React.MutableRefObject<{ yaw: number; pitch: number }>;
   onSelectRoi?: (id: OpticalRoiId) => void;
   onReady?: () => void;
@@ -383,6 +385,7 @@ export function FacialSensorWorld({
   );
 
   useFrame(({ clock }, rawDelta) => {
+    if (visibleRef && !visibleRef.current && readySent.current) return;
     const delta = Math.min(rawDelta, 0.05);
     const t = clock.getElapsedTime();
 
