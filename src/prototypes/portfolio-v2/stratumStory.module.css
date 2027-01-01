@@ -92,16 +92,51 @@
 .story .note { font-size: 15px; color: var(--muted); min-height: 3em; margin-top: 12px; }
 .controls { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
 .controls button {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   min-height: 44px;
   border: 1px solid var(--line);
-  padding: 6px 11px;
+  padding: 6px 13px;
   color: var(--stone);
   background: transparent;
   cursor: pointer;
   font: inherit;
   font-size: 14px;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 180ms cubic-bezier(.22, .72, .16, 1), color 200ms cubic-bezier(.22, .72, .16, 1), transform 140ms cubic-bezier(.22, .72, .16, 1);
 }
-.controls button[aria-pressed='true'] { background: var(--brass); color: var(--black); border-color: var(--brass); }
+.controls button::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--brass);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 240ms cubic-bezier(.22, .72, .16, 1);
+}
+@media (hover: hover) and (pointer: fine) {
+  .controls button:hover {
+    border-color: var(--brass);
+    color: var(--black);
+  }
+  .controls button:hover::before {
+    transform: scaleY(1);
+  }
+}
+.controls button:active {
+  transform: scale(0.96);
+  border-color: var(--brass);
+}
+.controls button[aria-pressed='true'] {
+  color: var(--black);
+  border-color: var(--brass);
+}
+.controls button[aria-pressed='true']::before {
+  transform: scaleY(1);
+}
 .controls button:focus-visible { outline-color: var(--stone); }
 .evidence { display: grid; gap: 5px; margin-top: 21px; }
 .evidence a { display: inline-flex; align-items: center; min-height: 44px; color: var(--brass); width: fit-content; }
@@ -130,7 +165,11 @@
   min-height: 44px;
   padding: 6px 0;
   text-align: right;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 150ms cubic-bezier(.22, .72, .16, 1);
 }
+.footerNext:active { transform: scale(0.97); }
 .footerNextEyebrow {
   font: 400 .68rem / 1.2 var(--mono);
   letter-spacing: .12em;

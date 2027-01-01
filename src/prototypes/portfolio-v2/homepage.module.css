@@ -305,6 +305,9 @@
 }
 .header nav, .contactLinks { display: flex; flex-wrap: wrap; align-items: center; gap: 4px clamp(16px, 2.8vw, 32px); }
 .soundToggle {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 8px;
@@ -319,16 +322,37 @@
   letter-spacing: .12em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: border-color 160ms ease-out, color 160ms ease-out, background-color 160ms ease-out;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 180ms var(--ease), color 180ms var(--ease), transform 140ms var(--ease);
 }
-.soundToggle:hover {
+.soundToggle::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: color-mix(in srgb, var(--brass) 16%, transparent);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 240ms var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .soundToggle:hover {
+    border-color: var(--brass);
+    color: var(--stone);
+  }
+  .soundToggle:hover::before {
+    transform: scaleY(1);
+  }
+}
+.soundToggle:active {
+  transform: scale(0.95);
   border-color: var(--brass);
-  color: var(--stone);
 }
 .soundToggle[aria-pressed='true'] {
   border-color: var(--brass);
   color: var(--brass);
-  background: color-mix(in srgb, var(--brass) 10%, rgb(14 13 12 / .8));
+  background: color-mix(in srgb, var(--brass) 12%, rgb(14 13 12 / .82));
 }
 .soundBars {
   display: inline-flex;
@@ -482,10 +506,26 @@
   padding: 9px 15px 9px 17px;
   position: relative;
   color: var(--black);
-  background: var(--brass);
+  background-color: var(--brass);
+  background-image: linear-gradient(
+    115deg,
+    transparent 0%,
+    transparent 40%,
+    rgba(255, 246, 224, 0.48) 50%,
+    transparent 60%,
+    transparent 100%
+  );
+  background-size: 260% 100%;
+  background-position: 120% 0;
+  background-repeat: no-repeat;
   font-size: .94rem;
   font-weight: 700;
   touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition:
+    background-position 560ms var(--ease),
+    background-color 160ms ease-out,
+    transform 140ms var(--ease);
 }
 .action::before, .action::after {
   content: '';
@@ -499,7 +539,13 @@
 .action::before { inset: -3px auto auto -3px; border-width: 1px 0 0 1px; }
 .action::after { inset: auto -3px -3px auto; border-width: 0 1px 1px 0; }
 .page .action:focus-visible { outline-color: var(--brass); }
-.page .action:active { background: var(--stone); }
+.page .action:active {
+  transform: translateY(1px) scale(0.97);
+  background-position: -30% 0;
+  background-color: color-mix(in srgb, var(--brass) 82%, var(--stone));
+}
+.page .action:active::before { transform: translate(2px, 2px); }
+.page .action:active::after { transform: translate(-2px, -2px); }
 
 .networkPanel {
   background:
@@ -570,26 +616,52 @@
   gap: 8px;
 }
 .filterPill {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   min-height: 36px;
   padding: 6px 12px;
   border: 1px solid var(--line);
   background: rgb(14 13 12 / .72);
-  color: color-mix(in srgb, var(--stone) 76%, transparent);
+  color: color-mix(in srgb, var(--stone) 78%, transparent);
   font: 400 .68rem / 1 var(--mono);
   letter-spacing: .12em;
   text-transform: uppercase;
   cursor: pointer;
-  transition: border-color 160ms ease-out, color 160ms ease-out, background-color 160ms ease-out;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 180ms var(--ease), color 200ms var(--ease), transform 140ms var(--ease);
 }
-.filterPill:hover {
+.filterPill::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--brass);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 240ms var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .filterPill:hover {
+    border-color: var(--brass);
+    color: var(--black);
+  }
+  .filterPill:hover::before {
+    transform: scaleY(1);
+  }
+}
+.filterPill:active {
+  transform: scale(0.95);
   border-color: var(--brass);
-  color: var(--stone);
 }
 .filterPill[aria-pressed='true'] {
   border-color: var(--brass);
-  background: var(--brass);
   color: var(--black);
   font-weight: 600;
+}
+.filterPill[aria-pressed='true']::before {
+  transform: scaleY(1);
 }
 .reelShell {
   display: grid;
@@ -797,6 +869,9 @@
 }
 .featureCopy p, .indexRow p { color: var(--metal); }
 .projectLink {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   display: grid;
   flex: 0 0 44px;
   width: 44px;
@@ -804,17 +879,48 @@
   place-items: center;
   border: 1px solid var(--line);
   border-radius: 50%;
+  transition: border-color 200ms var(--ease), color 200ms var(--ease), transform 150ms var(--ease);
 }
-:is(.feature, .indexRow):focus-visible .projectLink { background: var(--brass); border-color: var(--brass); color: var(--black); }
+.projectLink::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: 50%;
+  background: var(--brass);
+  transform: scale(0);
+  transition: transform 260ms var(--ease);
+}
+.projectLink > svg {
+  transition: transform 220ms var(--ease);
+}
+:is(.feature, .indexRow):focus-visible .projectLink {
+  border-color: var(--brass);
+  color: var(--black);
+}
+:is(.feature, .indexRow):focus-visible .projectLink::before {
+  transform: scale(1.04);
+}
 @media (hover: hover) and (pointer: fine) {
-  :is(.feature, .indexRow):hover .projectLink { background: var(--brass); border-color: var(--brass); color: var(--black); }
+  :is(.feature, .indexRow):hover .projectLink {
+    border-color: var(--brass);
+    color: var(--black);
+  }
+  :is(.feature, .indexRow):hover .projectLink::before {
+    transform: scale(1.04);
+  }
+  :is(.feature, .indexRow):hover .projectLink > svg {
+    transform: translateX(2px);
+  }
   :is(.feature, .indexRow):hover h3 { text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: .13em; }
 }
 :is(.feature, .indexRow):active .projectLink {
-  background: var(--stone);
-  border-color: var(--stone);
+  transform: scale(0.91);
+  border-color: var(--brass);
   color: var(--black);
-  transition-duration: 0s;
+}
+:is(.feature, .indexRow):active .projectLink::before {
+  transform: scale(1.04);
 }
 
 .indexSection { margin-block-start: clamp(66px, 10vw, 146px); }
@@ -1010,6 +1116,9 @@
   gap: 12px 16px;
 }
 .copyAction {
+  position: relative;
+  overflow: hidden;
+  isolation: isolate;
   display: inline-flex;
   align-items: center;
   gap: 9px;
@@ -1021,11 +1130,36 @@
   font: 400 .78rem / 1 var(--mono);
   letter-spacing: .04em;
   cursor: pointer;
-  transition: border-color 160ms ease-out, color 160ms ease-out, background-color 160ms ease-out;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  transition: border-color 180ms var(--ease), color 200ms var(--ease), transform 140ms var(--ease);
 }
-.copyAction:hover {
+.copyAction::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: var(--brass);
+  transform: scaleY(0);
+  transform-origin: bottom;
+  transition: transform 240ms var(--ease);
+}
+@media (hover: hover) and (pointer: fine) {
+  .copyAction:hover {
+    border-color: var(--brass);
+    color: var(--black);
+  }
+  .copyAction:hover::before {
+    transform: scaleY(1);
+  }
+}
+.copyAction:active {
+  transform: scale(0.96);
   border-color: var(--brass);
-  color: var(--brass);
+  color: var(--black);
+}
+.copyAction:active::before {
+  transform: scaleY(1);
 }
 .contactBar {
   gap: 4px 24px;
@@ -1047,6 +1181,7 @@
   .projectLink, .indexRow { transition: background-color 160ms ease-out, color 160ms ease-out; }
   .previewArtwork { animation: appear 200ms ease-out both; }
   @media (hover: hover) and (pointer: fine) {
+    .action:hover { background-position: -30% 0; }
     .action:hover::before { transform: translate(-2px, -2px); }
     .action:hover::after { transform: translate(2px, 2px); }
     .action:hover > svg { transform: translateY(3px); }
