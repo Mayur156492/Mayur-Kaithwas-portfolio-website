@@ -216,11 +216,11 @@ export default function MotionFooter() {
               href="#top"
               data-cursor="magnetic"
               onClick={(e) => {
-                soundEngine.playConfirm();
+                soundEngine.playAscend();
                 const lenis = getLenis();
                 if (lenis) {
                   e.preventDefault();
-                  lenis.scrollTo(0, { duration: 1.75 });
+                  lenis.scrollTo(0, { duration: 1.85 });
                 }
               }}
             >

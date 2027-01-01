@@ -300,7 +300,11 @@ const ExhibitCard = memo(function ExhibitCard({
             data-network-renderer={exhibit.id === 'stratum' ? (use3D ? '3d' : 'diagram') : undefined}
           >
             <span className={styles.visualLabel}>{exhibit.label}</span>
-            <span className={styles.visualIndex} aria-hidden="true">{exhibit.number}</span>
+            <span className={styles.visualIndex} aria-hidden="true">Chamber {exhibit.number}</span>
+            <span className={styles.chamberCorners} aria-hidden="true">
+              <i />
+              <i />
+            </span>
             {!use3D && renderFallback()}
             {use3D && (
               <>
@@ -452,6 +456,17 @@ export default function HomepagePreview() {
     if (!root) return;
     const media = gsap.matchMedia(root);
     media.add('(prefers-reduced-motion: no-preference)', () => {
+      const openingEl = root.querySelector<HTMLElement>('[data-tower-opening]');
+      const heroInner = root.querySelector<HTMLElement>('[data-tower-hero]');
+      if (openingEl && heroInner) {
+        gsap.to(heroInner, {
+          y: -46,
+          opacity: 0,
+          ease: 'none',
+          scrollTrigger: { trigger: openingEl, start: 'top top', end: 'bottom 25%', scrub: true },
+        });
+      }
+
       root.querySelectorAll('[data-scroll-reveal]').forEach((trigger) => {
         gsap.from(trigger.querySelectorAll('[data-scroll-item]'), {
           y: 34,
@@ -605,6 +620,7 @@ export default function HomepagePreview() {
         <a className={styles.skip} href="#work">Skip to selected work</a>
         <section
           className={styles.opening}
+          data-tower-opening
           aria-labelledby="profile-name"
           onPointerDown={(e) => {
             if (e.button !== 0 || (e.target as Element).closest('a, button')) return;
@@ -630,7 +646,7 @@ export default function HomepagePreview() {
               <SoundToggle />
             </nav>
           </header>
-          <div className={styles.hero}>
+          <div className={styles.hero} data-tower-hero>
             <p className={styles.heroEyebrow}>
               <span className={styles.eyebrowDot} aria-hidden="true" />
               Systems &amp; Interactive Engineering · Pune, IN
@@ -663,6 +679,9 @@ export default function HomepagePreview() {
             </dl>
           </div>
         </section>
+
+        {/* Dedicated unobstructed scroll runway for the Exterior -> Crown Oculus camera plunge */}
+        <div className={styles.crownDiveRunway} aria-hidden="true" />
 
         <main className={styles.content}>
           <section id="about" className={styles.about} aria-labelledby="about-heading" data-scroll-reveal>

@@ -4,6 +4,7 @@ import { useGLTF } from '@react-three/drei';
 import * as THREE from 'three';
 import { palette } from '../palette';
 import { scrollStore } from '../scrollStore';
+import { soundEngine } from '../audio/soundEngine';
 
 export const EXTERIOR_GLB_URL = '/models/obsidian_tower_exterior.glb';
 export const INTERIOR_GLB_URL = '/models/obsidian_tower_interior.glb';
@@ -11,8 +12,8 @@ export const INTERIOR_GLB_URL = '/models/obsidian_tower_interior.glb';
 useGLTF.preload(EXTERIOR_GLB_URL);
 useGLTF.preload(INTERIOR_GLB_URL);
 
-/** Scroll threshold (in viewport heights) where the camera passes through the Crown Oculus into the Tower */
-export const CROWN_DIVE_THRESHOLD_VH = 0.54;
+/** Scroll threshold (in viewport heights) at the climax of the dedicated Crown-Dive runway */
+export const CROWN_DIVE_THRESHOLD_VH = 1.06;
 
 /**
  * Computes normalized interior descent progress [0..1] once below the Crown Dive threshold.
@@ -21,18 +22,144 @@ export function computeTowerPhase(scrollY: number, progress: number) {
   const vh = Math.max(620, typeof window !== 'undefined' ? window.innerHeight : 900);
   const scrollVh = scrollY / vh;
   const inside = scrollVh >= CROWN_DIVE_THRESHOLD_VH;
-  // Exterior dive curve 0..1 across [0 .. CROWN_DIVE_THRESHOLD_VH]
+  // Exterior dive curve 0..1 across the full Hero + Crown-Dive runway
   const diveT = THREE.MathUtils.clamp(scrollVh / CROWN_DIVE_THRESHOLD_VH, 0, 1);
-  // Subtle veil intensity peaking right at the dark stone crown threshold
-  const thresholdPulse = Math.exp(-Math.pow((scrollVh - CROWN_DIVE_THRESHOLD_VH) / 0.11, 2));
+  // Atmospheric fog threshold pulse peaking right as the camera plunges through the brass Crown Oculus
+  const thresholdPulse = Math.exp(-Math.pow((scrollVh - CROWN_DIVE_THRESHOLD_VH) / 0.14, 2));
   // Interior progress remapped cleanly from threshold -> bottom of document
-  const thresholdProgress = Math.min(0.18, (CROWN_DIVE_THRESHOLD_VH * vh) / Math.max(1, (typeof document !== 'undefined' ? document.documentElement.scrollHeight - vh : 6000)));
+  const thresholdProgress = Math.min(
+    0.26,
+    (CROWN_DIVE_THRESHOLD_VH * vh) /
+      Math.max(1, typeof document !== 'undefined' ? document.documentElement.scrollHeight - vh : 6500),
+  );
   const interiorT = THREE.MathUtils.clamp(
     (progress - thresholdProgress) / Math.max(0.01, 1 - thresholdProgress),
     0,
     1,
   );
   return { scrollVh, inside, diveT, thresholdPulse, interiorT };
+}
+
+/**
+ * Lightweight custom GLSL drifting volcanic ground mist sheets hugging the mountain
+ * slopes and stepped Tower plinth (Igloo-style cold terrain atmosphere at ~2-3 draws).
+ */
+function VolcanicGroundMist({ lightweight = false }: { lightweight?: boolean }) {
+  const matRefs = useRef<Array<THREE.ShaderMaterial | null>>([]);
+
+  const layers = useMemo(
+    () =>
+      lightweight
+        ? [
+            { y: -0.35, size: 34, speed: 0.045, opacity: 0.22, tint: '#7a7266', seed: 1.2 },
+            { y: 0.45, size: 30, speed: -0.032, opacity: 0.14, tint: '#b69058', seed: 4.7 },
+          ]
+        : [
+            { y: -0.55, size: 38, speed: 0.048, opacity: 0.26, tint: '#6f695f', seed: 1.2 },
+            { y: 0.15, size: 33, speed: -0.036, opacity: 0.18, tint: '#948977', seed: 3.9 },
+            { y: 0.85, size: 28, speed: 0.026, opacity: 0.12, tint: '#c49a5d', seed: 7.4 },
+          ],
+    [lightweight],
+  );
+
+  const uniformsList = useMemo(
+    () =>
+      layers.map((layer) => ({
+        uTime: { value: 0 },
+        uSpeed: { value: layer.speed },
+        uOpacity: { value: layer.opacity },
+        uColor: { value: new THREE.Color(layer.tint) },
+        uSeed: { value: layer.seed },
+      })),
+    [layers],
+  );
+
+  useFrame(({ clock }) => {
+    const t = clock.getElapsedTime();
+    for (let i = 0; i < matRefs.current.length; i++) {
+      const m = matRefs.current[i];
+      if (m) m.uniforms.uTime.value = t;
+    }
+  });
+
+  return (
+    <group>
+      {layers.map((layer, idx) => (
+        <mesh
+          key={idx}
+          position={[0, layer.y, 1.2]}
+          rotation={[-Math.PI / 2, 0, idx * 0.4]}
+          renderOrder={1}
+        >
+          <planeGeometry args={[layer.size, layer.size, 1, 1]} />
+          <shaderMaterial
+            ref={(el) => {
+              matRefs.current[idx] = el;
+            }}
+            transparent
+            depthWrite={false}
+            side={THREE.DoubleSide}
+            uniforms={uniformsList[idx]}
+            vertexShader={`
+              varying vec2 vUv;
+              void main() {
+                vUv = uv;
+                gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0);
+              }
+            `}
+            fragmentShader={`
+              uniform float uTime;
+              uniform float uSpeed;
+              uniform float uOpacity;
+              uniform vec3 uColor;
+              uniform float uSeed;
+              varying vec2 vUv;
+
+              float hash(vec2 p) {
+                return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453123);
+              }
+
+              float vnoise(vec2 p) {
+                vec2 i = floor(p);
+                vec2 f = fract(p);
+                vec2 u = f * f * (3.0 - 2.0 * f);
+                return mix(
+                  mix(hash(i + vec2(0.0, 0.0)), hash(i + vec2(1.0, 0.0)), u.x),
+                  mix(hash(i + vec2(0.0, 1.0)), hash(i + vec2(1.0, 1.0)), u.x),
+                  u.y
+                );
+              }
+
+              float fbm(vec2 p) {
+                float v = 0.0;
+                float a = 0.55;
+                for (int i = 0; i < 3; i++) {
+                  v += a * vnoise(p);
+                  p = p * 2.08 + vec2(13.4, 7.1);
+                  a *= 0.5;
+                }
+                return v;
+              }
+
+              void main() {
+                vec2 centered = vUv - 0.5;
+                float dist = length(centered);
+                // Fade cleanly at outer horizon and gently clear right around the tower core
+                float outerMask = smoothstep(0.50, 0.16, dist);
+                float innerClear = smoothstep(0.04, 0.15, dist);
+                vec2 windUv = vUv * 4.2 + vec2(uTime * uSpeed, uTime * uSpeed * 0.42) + vec2(uSeed);
+                float wisp1 = fbm(windUv);
+                float wisp2 = fbm(windUv * 1.85 - vec2(uTime * uSpeed * 0.7, 0.0));
+                float density = smoothstep(0.32, 0.78, wisp1 * 0.65 + wisp2 * 0.45);
+                float alpha = density * outerMask * (0.45 + 0.55 * innerClear) * uOpacity;
+                gl_FragColor = vec4(uColor, alpha);
+              }
+            `}
+          />
+        </mesh>
+      ))}
+    </group>
+  );
 }
 
 /**
@@ -273,6 +400,8 @@ export function ObsidianTower({ lightweight = false }: { lightweight?: boolean }
     const t = clock.getElapsedTime();
     const { inside, thresholdPulse } = computeTowerPhase(scrollStore.scrollY, scrollStore.progress);
 
+    soundEngine.setTowerZone(inside ? 'interior' : 'exterior');
+
     if (exteriorRef.current) {
       exteriorRef.current.visible = !inside;
     }
@@ -323,8 +452,11 @@ export function ObsidianTower({ lightweight = false }: { lightweight?: boolean }
           bottomRadius={0.98}
           height={5.2}
           color="#e5b366"
-          opacity={0.11}
+          opacity={0.12}
         />
+
+        {/* Drifting Low-Lying Volcanic Mountain Ground Mist */}
+        <VolcanicGroundMist lightweight={lightweight} />
 
         {/* Distant Dark Volcanic Horizon Floor Extension (blends cleanly into obsidian fog) */}
         <mesh position={[0, -1.7, 0]} rotation={[-Math.PI / 2, 0, 0]}>

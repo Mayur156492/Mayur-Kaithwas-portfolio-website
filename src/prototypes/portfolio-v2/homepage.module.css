@@ -193,7 +193,11 @@
   pointer-events: none;
   background:
     linear-gradient(96deg, rgb(12 12 11 / .86) 0%, rgb(12 12 11 / .58) 38%, rgb(12 12 11 / .12) 66%, transparent 100%),
-    linear-gradient(180deg, rgb(12 12 11 / .36) 0%, transparent 20%, transparent 80%, rgb(12 12 11 / .74) 100%);
+    linear-gradient(180deg, rgb(12 12 11 / .36) 0%, transparent 20%, transparent 80%, rgb(12 12 11 / .26) 100%);
+}
+.crownDiveRunway {
+  height: clamp(320px, 58svh, 580px);
+  pointer-events: none;
 }
 .header, .hero, .content, .footerInner {
   width: min(100%, var(--measure));
@@ -779,6 +783,36 @@
   border-color: color-mix(in srgb, var(--brass) 64%, var(--line));
   box-shadow: 0 28px 70px rgb(0 0 0 / .62), 0 0 0 1px color-mix(in srgb, var(--brass) 22%, transparent);
 }
+.chamberCorners {
+  position: absolute;
+  inset: 7px;
+  z-index: 5;
+  pointer-events: none;
+  opacity: 0.22;
+  transform: scale(0.985);
+  transition: opacity 280ms var(--ease), transform 320ms var(--ease);
+}
+.chamberCorners::before,
+.chamberCorners::after,
+.chamberCorners i::before,
+.chamberCorners i::after {
+  content: '';
+  position: absolute;
+  width: 12px;
+  height: 12px;
+  border-color: var(--brass);
+  border-style: solid;
+}
+.chamberCorners::before { inset: 0 auto auto 0; border-width: 1px 0 0 1px; }
+.chamberCorners::after { inset: 0 0 auto auto; border-width: 1px 1px 0 0; }
+.chamberCorners i { position: absolute; inset: 0; display: block; }
+.chamberCorners i:first-child::before { inset: auto auto 0 0; border-width: 0 0 1px 1px; }
+.chamberCorners i:first-child::after { inset: auto 0 0 auto; border-width: 0 1px 1px 0; }
+.chamberCorners i:last-child { display: none; }
+.reelFrame[data-focused='true'] .chamberCorners {
+  opacity: 1;
+  transform: scale(1);
+}
 .stageVeil {
   position: absolute;
   inset: 0;
@@ -1350,6 +1384,7 @@
     background: linear-gradient(180deg, rgb(12 12 11 / .78) 0%, rgb(12 12 11 / .88) 16%, rgb(12 12 11 / .9) 88%, rgb(12 12 11 / .84) 100%);
   }
   .hero { min-height: clamp(440px, 72svh, 650px); padding-block: 44px 72px; }
+  .crownDiveRunway { height: clamp(190px, 34svh, 300px); }
   .heroTitle { font-size: clamp(52px, 13.5vw, 88px); max-width: 100%; }
   .footerInner { min-height: auto; padding-block: 44px 36px; gap: 28px; }
   .footerLead { grid-template-columns: minmax(0, 1fr); gap: 16px; }
